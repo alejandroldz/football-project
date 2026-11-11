@@ -1,7 +1,7 @@
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
-
+from datetime import date
 
 class MatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -176,7 +176,7 @@ class MatchPrediction(BaseModel):
 
     local: str
     visitante: str
-    fecha: str
+    fecha: date
     probabilidad_local: float
     probabilidad_empate: float
     probabilidad_visitante: float
