@@ -3,6 +3,11 @@
     "model_type": "XGBClassifier",
     "artifact": "football_project/models/model.joblib",
     "target": "resultado_final",
+    "class_labels": [
+        "A",
+        "D",
+        "H"
+    ],
     "feature_columns": [
         "elo_local_pre",
         "elo_visitante_pre",
