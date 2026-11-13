@@ -1,4 +1,4 @@
-from .contracts.contracts import MatchPrediction, MatchRequest
+from football_project.ml.contracts.contracts import MatchPrediction, MatchRequest
 import joblib
 from pathlib import Path
 import pandas as pd
