@@ -17,9 +17,6 @@ class FootballAnalyst:
 
                 No inventes estadísticas ni probabilidades.
                 Diferencia datos objetivos de interpretaciones.
-                Si no hay información suficiente, indícalo claramente.
-                Si el alcance de la pregunta es demasiado amplio, solicita más detalles.
-                Si la pregunta no es relevante para el análisis de fútbol, indícalo y no respondas.
                 """
             },
             {
@@ -33,7 +30,57 @@ class FootballAnalyst:
 
                 Incluye forma reciente, rendimiento ofensivo,
                 rendimiento defensivo, probabilidades 1X2
-                y conclusión.
+                y conclusión. La respuesta debe ser resumida y clara.
+                """
+            }
+        ]
+
+        return self.llm.generate(messages)
+    
+    def analyze_match_bets(self, prediction: MatchPrediction) -> str:
+        messages = [
+            {
+                "role": "system",
+                "content": """
+                Eres un tipster profesional de fútbol especializado
+                en LaLiga. Realiza sugerencias de apuestas basadas en predicciones 1X2.
+                Menciona unicamente apuestas de 1X2 y doble oportunidad
+
+                No inventes estadísticas ni probabilidades.
+                Diferencia datos objetivos de interpretaciones.
+                """
+            },
+            {
+                "role": "user",
+                "content": f"""
+                Dadas las siguientes predicciones 1X2, 
+                proporciona estrategias de apuestas y cuotas asumibles:
+
+                Predicción: {prediction.model_dump()}
+                """
+            }
+        ]
+
+        return self.llm.generate(messages)
+    
+    def answer_question_match(self, match_data: MatchRequest, prediction: MatchPrediction, question: str) -> str:
+        messages = [
+            {
+                "role": "system",
+                "content": """
+                Eres un analista profesional de fútbol especializado
+                en LaLiga. Responde preguntas sobre partidos de fútbol
+                basándote en datos objetivos y análisis de rendimiento.
+                """
+            },
+            {
+                "role": "user",
+                "content": f"""
+                Dadas las siguientes predicciones y datos del partido, responde a la pregunta planteada, en un solo párrafo:
+                
+                Partido: {match_data.model_dump()}
+                Predicción: {prediction.model_dump()}
+                Pregunta: {question}
                 """
             }
         ]
