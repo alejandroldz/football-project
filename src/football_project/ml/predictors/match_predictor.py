@@ -7,7 +7,7 @@ from datetime import date
 import json
 
 
-class MatchPredictor(Predictor):
+class MatchPredictor:
     def __init__(self, model_path: str | Path, manifest_path: str | Path):
         self.model, self.manifest = self.load_bundle(model_path, manifest_path)
 
