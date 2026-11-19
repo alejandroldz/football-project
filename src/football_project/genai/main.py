@@ -23,11 +23,12 @@ if __name__ == "__main__":
     # print("Match Data:", match_request)
     # print("Prediction:", match_prediction)
     # print("Betting Analysis:", analysis) 
-    mensaje = input("Ingrese el mensaje para el analista de fútbol: ")
     match_prediction = predictor.predict(match)
+    print("Match Data:", match_prediction)
+    mensaje = input("Ingrese el mensaje para el analista de fútbol: ")
+    
     response = football_analyst.answer_question_match(match_data=match_request, prediction=match_prediction, question=mensaje)
-    print("Match Data:", match_request)
-    print("Prediction:", match_prediction)
+
     print("Response:", response)
     
     

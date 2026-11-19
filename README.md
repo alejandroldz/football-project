@@ -3,6 +3,18 @@
 Pipeline para descargar partidos de LaLiga, calcular Elo y generar metricas
 historicas para modelos de prediccion.
 
+## Dominio y datos
+
+El dominio es la predicción del resultado 1X2 de partidos de fútbol de LaLiga.
+Los resultados y estadísticas históricas proceden principalmente de
+[Football-Data.co.uk](https://www.football-data.co.uk/) y los datos de xG de
+[Understat](https://understat.com/). Se usan por su disponibilidad histórica y
+porque permiten calcular variables previas al partido sin incluir el resultado
+futuro. Football-Data.co.uk publica sus datos para uso personal y educativo;
+Understat permite consultar sus datos respetando sus condiciones de uso. El
+proyecto se limita a fines educativos y documenta las fuentes para facilitar
+su trazabilidad.
+
 ## Requisitos
 
 - Python 3.12 o superior.
@@ -33,6 +45,22 @@ ANIO_INICIO=2014
 
 ## Ejecucion
 
+El proveedor principal de análisis es **Groq**. Configúralo en `.env` con
+`LLM_PROVIDER=groq`, `GROQ_API_KEY` y el modelo de `GROQ_MODEL`. La tarea es
+`chat.completions`: generar explicaciones breves de una predicción 1X2 a partir
+de los datos del partido. No sustituye al modelo predictivo.
+
+Para ejecutar el analista sin credenciales ni llamadas a servicios externos,
+selecciona el proveedor MOCK:
+
+```text
+LLM_PROVIDER=mock
+```
+
+El proveedor MOCK devuelve una respuesta determinista y conserva el último
+conjunto de mensajes enviado, por lo que resulta útil para desarrollo y
+pruebas locales.
+
 El archivo `--output` es obligatorio. Los archivos intermedios solo se guardan
 si se indican sus opciones:
 
@@ -56,6 +84,39 @@ El pipeline realiza estos pasos:
 3. Calcula los ratings Elo.
 4. Genera las metricas historicas.
 
+El CLI puede ejecutar el flujo completo de limpieza, entrenamiento opcional e
+inferencia:
+
+```bash
+uv run python -m football_project.cli ^
+  --input data/processed/laliga_features.csv ^
+  --output data/processed/laliga_limpio.csv ^
+  --train --model-dir models
+```
+
+Para ejecutar solo limpieza y validación, omite `--train`. El entrenamiento
+también puede ejecutarse de forma independiente y guarda `model.joblib` y
+`manifest.json`:
+
+```bash
+uv run python -m football_project.ml.trainers.match_trainer ^
+  --input data/processed/laliga_features.csv ^
+  --output models --name XGB
+```
+
+El manifiesto incluye las métricas básicas (`accuracy` y `log_loss`). La
+inferencia puede integrarse en la ejecución del CLI indicando el directorio
+del modelo:
+
+```bash
+uv run python -m football_project.cli ^
+  --input data/processed/laliga_features.csv ^
+  --output data/processed/laliga_limpio.csv ^
+  --model-dir models
+```
+
+Los comandos escriben logs de filas procesadas, artefactos y métricas.
+
 ## Estructura
 
 ```text
@@ -63,11 +124,27 @@ football-project/
 ├── data/
 │   ├── raw/
 │   └── processed/
+├── models/
+│   ├── model.joblib
+│   └── manifest.json
 ├── src/football_project/dataset/
 │   ├── descargar_laliga.py
 │   ├── elo.py
 │   ├── main.py
 │   └── metricas_acumuladas.py
+├── src/football_project/ml/
+│   ├── contracts/
+│   ├── predictors/
+│   └── trainers/
+├── src/football_project/repositories/
+│   └── providers/csv_repository.py
+├── src/football_project/genai/
+│   ├── providers/groq.py
+│   ├── providers/huggingface.py
+│   └── providers/mock.py
+├── tests/
+├── AI_USAGE.md
+├── README.md
 ├── pyproject.toml
 └── uv.lock
 ```

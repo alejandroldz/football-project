@@ -13,9 +13,12 @@ from sklearn.metrics import accuracy_score, log_loss
 from sklearn.model_selection import TimeSeriesSplit
 
 import argparse
+import logging
 
 from football_project.ml.interface.trainer import Trainer
 from football_project.repositories.interfaces.match_repository import MatchRepository
+
+logger = logging.getLogger(__name__)
 
 
 class MatchTrainer(Trainer):
@@ -233,6 +236,12 @@ def run():
         test_size=args.test_size,
     )
     trainer.save_bundle(results, args.output)
+    logger.info("Modelo guardado en %s", args.output)
+    logger.info(
+        "Métricas: accuracy=%.4f, log_loss=%.4f",
+        results["test_acc"],
+        results["test_logloss"],
+    )
     
     
 if __name__ == "__main__":

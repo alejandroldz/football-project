@@ -15,7 +15,7 @@ class LLMConfig:
         "llama-3.3-70b-versatile"
     )
 
-    HF_API_KEY = os.getenv("HF_API_KEY")
+    HF_API_KEY = os.getenv("HF_TOKEN") or os.getenv("HF_API_KEY")
     HF_MODEL = os.getenv("HF_MODEL")
     HF_PROVIDER = os.getenv("HF_PROVIDER", "auto")
     

@@ -1,13 +1,15 @@
 from football_project.genai.config import LLMConfig
+from football_project.genai.interfaces.llm_provider import LLMProvider
 from football_project.genai.providers.groq import GroqProvider
 from football_project.genai.providers.huggingface import HuggingFaceProvider
-from football_project.genai.interfaces.llm_provider import LLMProvider
+from football_project.genai.providers.mock import MockProvider
 
 def create_provider() -> LLMProvider:
 
     providers = {
         "groq": GroqProvider,
-        "huggingface": HuggingFaceProvider
+        "huggingface": HuggingFaceProvider,
+        "mock": MockProvider,
     }
 
     provider_class = providers.get(LLMConfig.PROVIDER)
