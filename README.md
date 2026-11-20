@@ -9,6 +9,9 @@ predecir el resultado 1X2.
 
 La fuente principal es [Football-Data.co.uk](https://www.football-data.co.uk/).
 Los datos de xG pueden completarse con [Understat](https://understat.com/).
+
+**Licencia:** los datos provienen de fuentes públicas de terceros. Respeta los términos de uso de cada proveedor antes de usarlos en un proyecto público o comercial.
+
 Si ya existen datos, el dataset se descarga de manera incremental por defecto. (DATASET_INCREMENTAL=true en .env)
 
 El pipeline calcula:
@@ -47,6 +50,20 @@ El proyecto está separado en capas sencillas:
   son `groq`, `huggingface`, `nvidia` y `mock`.
 - **Pipeline de calidad** (`loader.py`, `validate.py`, `metrics.py` y
   `cli.py`): carga, valida, calcula métricas y expone el CLI.
+
+### Modelos de lenguaje disponibles 
+
+El cliente de borde es tipado e intercambiable. Se elige con `LLM_PROVIDER`
+en `.env`:
+
+| Proveedor | Tarea | Modelo ejemplo | Coste |
+|-----------|-------|----------------|-------|
+| **Groq** | `chat.completions` | `qwen/qwen3.8-27b` | Gratis (con límites de rate) |
+| **NVIDIA** | `chat.completions` | `nvidia/nemotron-3.5-super-vl-120b-a12b` | Gratis (con límites de rate) |
+| **Hugging Face** | `chat_completion` (Inference API) | `Qwen/Qwen2.5-72B-Instruct` | No gratuito (requiere `HF_TOKEN` y consumo de la API de HF) |
+| **mock** | Sin llamada externa | Respuesta determinista | Gratis, solo para tests/CI |
+
+**Nota:** Groq y NVIDIA ofrecen tiers gratuitos. Hugging Face Inference API requiere token y puede tener coste según el plan y el modelo. En CI y tests se usa obligatoriamente `LLM_PROVIDER=mock`.
 
 El provider de dataset se configura con `DATASET_PROVIVER` y el de lenguaje
 con `LLM_PROVIDER`.
@@ -153,3 +170,38 @@ módulos principales. El test `integration` usa el CSV real incluido en `data/`.
 El badge de arriba es una imagen que GitHub actualiza automáticamente: muestra
 si el último workflow de GitHub Actions terminó correctamente (`passing`) o
 falló (`failing`). No es un test adicional ni sustituye a ejecutar pytest.
+
+## Modelo sklearn y métricas
+
+El núcleo de predicción es un modelo clásico de **scikit-learn** (actualmente
+`XGBClassifier` dentro de un `Pipeline` con `StandardScaler` + `OneHotEncoder`, aunque no es necesario) entrenado sobre datos históricos de LaLiga.
+
+- Entrenamiento reproducible: `uv run python -m football_project.ml.train`
+- Persistencia: `models/model.joblib` (`joblib`) + `models/manifest.json`
+- Inferencia integrada en el pipeline: `uv run python -m football_project.cli --train --model-dir models`
+
+Métricas del modelo guardado (`models/manifest.json`):
+
+| Métrica | Valor |
+|---------|-------|
+| CV accuracy (TimeSeriesSplit 5) | 0.5204 |
+| Test accuracy | 0.5294 |
+| Test log-loss | 0.9710 |
+
+## Borde Hugging Face / API
+
+El flujo puede enriquecer la predicción del modelo sklearn con un análisis
+textual generado por un modelo de lenguaje a través de una API externa.
+
+- **Tarea:** `chat_completion` (chat / generación de texto)
+- **Modelo Hub (Hugging Face):** `Qwen/Qwen2.5-72B-Instruct`
+- **Proveedor alternativo:** Groq o NVIDIA (ver tabla de modelos arriba)
+- **Para qué:** generar un análisis explicativo del partido usando las métricas
+  y la predicción 1X2 calculadas por el modelo sklearn. La predicción y sus
+  probabilidades siempre provienen del modelo local; el LLM solo añade texto de
+  apoyo.
+- **En CI/tests:** se usa obligatoriamente `LLM_PROVIDER=mock` (sin llamadas
+  externas).
+- **Configuración:** `HF_API_KEY`, `HF_MODEL`, `HF_PROVIDER` en `.env` (ver`.env.example`). Nunca se suben tokens al repositorio.
+
+
