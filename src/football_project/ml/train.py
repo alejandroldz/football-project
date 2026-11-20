@@ -1,5 +1,8 @@
 from football_project.repositories.factory import create_repository
-from football_project.ml.trainers.match_trainer import MatchTrainer
+from football_project.ml.trainers.match_trainer import (
+    DEFAULT_PARAM_GRID,
+    MatchTrainer,
+)
 import argparse
 from pathlib import Path
 import logging
@@ -15,25 +18,12 @@ def run():
     args = parser.parse_args()
     
 
-    # por ahora dejo este param grid fijo, pero se puede hacer que sea un argumento de entrada
-    xgb_param_grid = {
-        "classifier__n_estimators": [120],
-        "classifier__max_depth": [5],
-        "classifier__min_child_weight": [38],
-        "classifier__subsample": [0.7],
-        "classifier__colsample_bytree": [0.55],
-        "classifier__reg_lambda": [0.4],
-        "classifier__learning_rate": [0.05],
-        "classifier__reg_alpha": [0.001],
-        "classifier__gamma": [5],
-    }
-    
     trainer = MatchTrainer(name=args.name, version=args.version)
     
     repository = create_repository(path=args.input)
     results = trainer.train_from_repository(
         repository,
-        xgb_param_grid,
+        DEFAULT_PARAM_GRID,
         random_state=args.random_state,
         test_size=args.test_size,
     )

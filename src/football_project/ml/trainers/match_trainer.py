@@ -15,6 +15,17 @@ from sklearn.model_selection import TimeSeriesSplit
 from football_project.repositories.interfaces.match_repository import MatchRepository
 
 
+DEFAULT_PARAM_GRID = {
+    "classifier__n_estimators": [120],
+    "classifier__max_depth": [5],
+    "classifier__min_child_weight": [38],
+    "classifier__subsample": [0.7],
+    "classifier__colsample_bytree": [0.55],
+    "classifier__reg_lambda": [0.4],
+    "classifier__learning_rate": [0.05],
+    "classifier__reg_alpha": [0.001],
+    "classifier__gamma": [5],
+}
 
 
 class MatchTrainer:
@@ -165,11 +176,17 @@ class MatchTrainer:
             json.dump(manifest, f, indent=4)   
             
     def create_manifest(self, results, output_path: Path):
+        model_path = (output_path / "model.joblib").resolve()
+        try:
+            artifact = str(model_path.relative_to(Path.cwd().resolve()))
+        except ValueError:
+            artifact = str(model_path)
+
         manifest = {
             "name": results["Name"],
             "version": results["version"],
             "model_type": results["model"].named_steps["classifier"].__class__.__name__,
-            "artifact": str((output_path / "model.joblib").relative_to(Path.cwd())),
+            "artifact": artifact,
             "target": self.TARGET,
             "class_labels": results["class_labels"],
             "feature_columns": results["feature_columns"],

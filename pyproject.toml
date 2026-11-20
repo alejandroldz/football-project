@@ -18,6 +18,7 @@ dependencies = [
     "optuna>=5.0.0",
     "pandas>=3.0.6",
     "pydantic>=2.14.1",
+    "pytest-cov>=7.1.0",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
     "scikit-learn>=1.9.1",
@@ -36,9 +37,13 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+    "pytest-cov>=7.0.0",
     "ruff>=0.17.0",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+markers = [
+    "integration: prueba que usa una muestra real incluida en data/",
+]
 
