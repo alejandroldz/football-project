@@ -34,7 +34,7 @@ def media(partidos, campo):
     return float(np.mean(valores))
 
 
-def proporcion(partidos, campos, condicion):
+def proporcionar(partidos, campos, condicion):
     """Calcula la proporción de partidos que cumplen una condición entre los que tienen los campos necesarios."""
     total_validos = 0
     total_cumplen = 0
@@ -153,7 +153,7 @@ def empatando_descanso(partido):
     return partido["htgf"] == partido["htgc"]
 
 
-def proporcion_mas_goles(partidos, umbral):
+def proporcionar_mas_goles(partidos, umbral):
     """Calculcula la proporción de partidos cuyos goles totales superan el umbral indicado."""
     total_validos = 0
     total_cumplen = 0
@@ -348,15 +348,15 @@ def metricas_equipo(estado, fecha):
         metricas[f"elo_medio_rivales_{n}"] = media(partidos, "elo_rival")
 
     # Porterías a cero y partidos sin marcar
-    metricas["porterias_cero_proporcion_10"] = proporcion(ultimos10, ["gc"], porteria_cero)
-    metricas["sin_marcar_proporcion_10"] = proporcion(ultimos10, ["gf"], sin_marcar)
+    metricas["porterias_cero_proporcion_10"] = proporcionar(ultimos10, ["gc"], porteria_cero)
+    metricas["sin_marcar_proporcion_10"] = proporcionar(ultimos10, ["gf"], sin_marcar)
 
     # Partidos que superan cada umbral de goles
     for umbral in (1.5, 2.5, 3.5):
         nombre = str(umbral).replace(".", "_")
-        metricas[f"mas_{nombre}_goles_proporcion_10"] = proporcion_mas_goles(ultimos10, umbral)
+        metricas[f"mas_{nombre}_goles_proporcion_10"] = proporcionar_mas_goles(ultimos10, umbral)
 
-    metricas["ambos_marcan_proporcion_10"] = proporcion(ultimos10, ["gf", "gc"], ambos_marcan)
+    metricas["ambos_marcan_proporcion_10"] = proporcionar(ultimos10, ["gf", "gc"], ambos_marcan)
 
     # Rendimiento en casa y fuera
     grupos = {
@@ -375,7 +375,7 @@ def metricas_equipo(estado, fecha):
         for nombre, campo in campos:
             metricas[f"{nombre}_media_{condicion}_5"] = media(partidos, campo)
 
-        metricas[f"sin_perder_proporcion_{condicion}_5"] = proporcion(partidos, ["gf", "gc"], sin_perder)
+        metricas[f"sin_perder_proporcion_{condicion}_5"] = proporcionar(partidos, ["gf", "gc"], sin_perder)
 
     # Diferencia entre goles reales y esperados
     metricas["goles_menos_xg_media_5"] = media_diferencia(ultimos5, "gf", "xgf")
@@ -400,13 +400,13 @@ def metricas_equipo(estado, fecha):
     for campo in ("faltas", "amarillas", "rojas", "corners_favor", "corners_contra"):
         metricas[f"{campo}_media_10"] = media(ultimos10, campo)
 
-    metricas["partidos_con_roja_proporcion_10"] = proporcion(ultimos10, ["rojas"], con_roja)
+    metricas["partidos_con_roja_proporcion_10"] = proporcionar(ultimos10, ["rojas"], con_roja)
 
     # Primera parte
     metricas["goles_favor_descanso_media_10"] = media(ultimos10, "htgf")
     metricas["goles_contra_descanso_media_10"] = media(ultimos10, "htgc")
-    metricas["ganando_descanso_proporcion_10"] = proporcion(ultimos10, ["htgf", "htgc"], ganando_descanso)
-    metricas["empatando_descanso_proporcion_10"] = proporcion(ultimos10, ["htgf", "htgc"], empatando_descanso)
+    metricas["ganando_descanso_proporcion_10"] = proporcionar(ultimos10, ["htgf", "htgc"], ganando_descanso)
+    metricas["empatando_descanso_proporcion_10"] = proporcionar(ultimos10, ["htgf", "htgc"], empatando_descanso)
 
     return metricas
 

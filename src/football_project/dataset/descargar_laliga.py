@@ -1,25 +1,20 @@
-import json
-import re
-import unicodedata
-from datetime import date
-from io import StringIO
-from os import getenv
 from pathlib import Path
-from typing import Any
-
 
 import pandas as pd
-import requests
-from dotenv import load_dotenv
 
-load_dotenv()
+from football_project.dataset.client import DatasetClient
+from football_project.dataset.config import DatasetConfig
 
-ANIO_INICIO = int(getenv("ANIO_INICIO", "2014"))
-FECHA_INICIO = pd.Timestamp(f"{ANIO_INICIO}-07-01")
-FECHA_FIN = pd.Timestamp(date.today())
-OUTPUT_FILE = Path("data/raw/laliga.csv")
+OUTPUT_FILE = Path(DatasetConfig.OUTPUT_RAW)
 
-COLUMNAS = {
+COLUMNAS_NUMERICAS_INT = [
+    "FTHG", "FTAG", "HTHG", "HTAG",
+    "HS", "AS", "HST", "AST",
+    "HF", "AF", "HC", "AC",
+    "HY", "AY", "HR", "AR",
+]
+
+COLUMNAS_RENOMBRAR = {
     "Date": "fecha_partido",
     "Time": "hora_inicio",
     "HomeTeam": "equipo_local",
@@ -46,250 +41,68 @@ COLUMNAS = {
     "AR": "tarjetas_rojas_visitante",
 }
 
-NUMERICAS = [
-    "FTHG", "FTAG", "HTHG", "HTAG", "HxG", "AxG",
-    "HS", "AS", "HST", "AST", "HF", "AF",
-    "HC", "AC", "HY", "AY", "HR", "AR",
-]
 
-OBLIGATORIAS = [
-    "Date", "HomeTeam", "AwayTeam",
-    "FTHG", "FTAG", "FTR",
-]
+def descargar_dataset(client: DatasetClient | None = None, incremental: bool | None = None) -> tuple[pd.DataFrame, bool]:
+    """Descarga el dataset crudo de partidos usando el proveedor configurado.
 
-EQUIVALENCIAS = {
-    "ath bilbao": "athletic bilbao",
-    "athletic club": "athletic bilbao",
-    "athletic club bilbao": "athletic bilbao",
-    "ath madrid": "atletico madrid",
-    "atletico de madrid": "atletico madrid",
-    "sociedad": "real sociedad",
-    "la coruna": "deportivo la coruna",
-    "deportivo de la coruna": "deportivo la coruna",
-    "sp gijon": "sporting gijon",
-    "sporting de gijon": "sporting gijon",
-    "espanol": "espanyol",
-    "rcd espanyol": "espanyol",
-    "vallecano": "rayo vallecano",
-    "betis": "real betis",
-    "real betis balompie": "real betis",
-    "celta vigo": "celta",
-    "celta de vigo": "celta",
-    "deportivo alaves": "alaves",
-    "real valladolid": "valladolid",
-    "ud las palmas": "las palmas",
-    "sd eibar": "eibar",
-    "sd huesca": "huesca",
-    "real oviedo": "oviedo",
-    "rcd mallorca": "mallorca",
-    "sevilla fc": "sevilla",
-    "fc barcelona": "barcelona",
-}
+    No calcula Elo ni métricas: solo devuelve el DataFrame crudo con todas las columnas.
 
+    Devuelve (df, hubo_cambios). hubo_cambios es True solo si se añadieron partidos nuevos.
+    """
+    if client is None:
+        client = DatasetClient()
 
-def descargar_texto(url: str, sesion: requests.Session) -> str:
-    """Descarga el contenido de la URL y lo devuelve como texto."""
-    respuesta = sesion.get(url, timeout=60)
-    respuesta.raise_for_status()
-    return respuesta.text
+    if incremental is None:
+        incremental = DatasetConfig.INCREMENTAL
 
+    fecha_hoy = pd.Timestamp(pd.Timestamp.now().date())
+    anio_actual = fecha_hoy.year if fecha_hoy.month >= 8 else fecha_hoy.year - 1
 
-def normalizar_equipo(nombre: object) -> str:
-    """Convierte el nombre del equipo a minúsculas y sin acentos."""
-    nombre = unicodedata.normalize("NFKD", str(nombre)).encode("ascii", "ignore").decode()
+    df_existente = None
+    fecha_corte = None
 
-    nombre = re.sub(r"[^a-z0-9]+", " ", nombre.lower()).strip()
+    if incremental and OUTPUT_FILE.exists():
+        df_existente = pd.read_csv(OUTPUT_FILE, encoding="utf-8-sig")
+        df_existente["fecha_partido"] = pd.to_datetime(df_existente["fecha_partido"])
+        fecha_corte = df_existente["fecha_partido"].max()
+        print(f"Dataset existente: {len(df_existente)} partidos hasta {fecha_corte.date()}")
 
-    return EQUIVALENCIAS.get(nombre, nombre)
+    anio_inicio = DatasetConfig.ANIO_INICIO
+    if fecha_corte is not None:
+        anio_inicio = max(DatasetConfig.ANIO_INICIO, fecha_corte.year - 1)
 
+    df_nuevos = client.descargar_dataset(anio_inicio, anio_actual)
 
-def descargar_temporada(anio: int, sesion: requests.Session) -> pd.DataFrame:
-    codigo = f"{anio % 100:02d}{(anio + 1) % 100:02d}"
-    url = f"https://www.football-data.co.uk/mmz4281/{codigo}/SP1.csv"
+    hubo_cambios = False
 
-    df = pd.read_csv(StringIO(descargar_texto(url, sesion)))
-    df.columns = df.columns.str.strip()
-    df = df.dropna(how="all")
+    if fecha_corte is not None and not df_nuevos.empty:
+        df_nuevos = df_nuevos.loc[df_nuevos["Date"] > fecha_corte]
+        if df_nuevos.empty:
+            print("Sin partidos nuevos")
+        else:
+            hubo_cambios = True
 
-    faltantes = set(OBLIGATORIAS) - set(df.columns)
-    if faltantes:
-        raise ValueError(f"{anio}/{anio + 1}: faltan {sorted(faltantes)}")
+    # Renombrar los nuevos a los nombres que espera el resto del pipeline
+    if not df_nuevos.empty:
+        columnas_presentes = {k: v for k, v in COLUMNAS_RENOMBRAR.items() if k in df_nuevos.columns}
+        df_nuevos = df_nuevos.rename(columns=columnas_presentes)
 
-    # Conservar las columnas elegidas y limpiar espacios
-    df = df.reindex(columns=list(COLUMNAS)).astype("string")
+    if df_existente is not None:
+        df = pd.concat([df_existente, df_nuevos], ignore_index=True)
+    else:
+        df = df_nuevos
+        hubo_cambios = True
 
-    for columna in df.columns:
-        df[columna] = (df[columna].str.strip().replace("", pd.NA))
+    if df.empty:
+        raise ValueError("No se descargó ningún partido.")
 
-    # Admitir años de dos o cuatro cifras
-    fechas = df["Date"]
-    df["Date"] = pd.to_datetime(
-        fechas, format="%d/%m/%Y", errors="coerce").fillna(
-        pd.to_datetime(
-            fechas, format="%d/%m/%y", errors="coerce"
-        )
-    )
-
-    if df["Date"].isna().any():
-        raise ValueError(f"{anio}: hay fechas inválidas.")
-
-    for columna in NUMERICAS:
-        df[columna] = pd.to_numeric(df[columna])
-
-    for columna in ["FTR", "HTR"]:
-        df[columna] = df[columna].str.upper()
-
-    df = df.loc[df["Date"].between(FECHA_INICIO, FECHA_FIN)].copy()
-
-
-    if df[OBLIGATORIAS].isna().any().any():
-        raise ValueError(f"{anio}: hay datos esenciales incompletos.")
-
-    df.insert(0, "temporada", f"{anio}/{anio + 1}")
-    return df
-
-
-def descargar_xg(anio: int,sesion: requests.Session) -> dict[tuple[pd.Timestamp, str, str], dict[str, Any]]:
-    pagina_url = f"https://understat.com/league/La_liga/{anio}"
-
-    respuesta = sesion.get(
-        f"https://understat.com/getLeagueData/La%20liga/{anio}",
-        headers={
-            "Referer": pagina_url,
-            "X-Requested-With": "XMLHttpRequest",
-        },
-        timeout=60,
-    )
-    respuesta.raise_for_status()
-    partidos = respuesta.json()["dates"]
-
-    indice = {}
-
-    for partido in partidos:
-        goles = partido.get("goals") or {}
-        xg = partido.get("xG") or {}
-
-        valores = [goles.get("h"), goles.get("a"), xg.get("h"), xg.get("a")]
-        if any(valor in (None, "") for valor in valores):
-            continue
-
-        clave = (
-            pd.Timestamp(partido["datetime"]).normalize(),
-            normalizar_equipo(partido["h"]["title"]),
-            normalizar_equipo(partido["a"]["title"]),
-        )
-
-        xg_local = float(xg["h"])
-        xg_visitante = float(xg["a"])
-
-        indice[clave] = {
-            "goles_local": int(goles["h"]),
-            "goles_visitante": int(goles["a"]),
-            "xg_local": xg_local,
-            "xg_visitante": xg_visitante,
-        }
-
-    return indice
-
-
-def enriquecer_xg(df: pd.DataFrame, sesion: requests.Session) -> pd.DataFrame: 
-    for temporada, grupo in df.groupby("temporada"):
-        pendientes = grupo.loc[
-            grupo[["HxG", "AxG"]].isna().all(axis=1)
-        ]
-
-        if pendientes.empty:
-            continue
-
-        partidos = descargar_xg(int(temporada.split("/")[0]), sesion)
-
-        for indice, fila in pendientes.iterrows():
-            fecha = fila["Date"].normalize()
-            local = normalizar_equipo(fila["HomeTeam"])
-            visitante = normalizar_equipo(fila["AwayTeam"])
-
-            partido = partidos.get((fecha, local, visitante))
-
-            # Buscar a ±1 día si no coincide la fecha exacta
-            if partido is None:
-                candidatos = [
-                    datos
-                    for clave, datos in partidos.items()
-                    if (
-                        clave[1] == local
-                        and clave[2] == visitante
-                        and abs(clave[0] - fecha) <= pd.Timedelta(days=1)
-                        and datos["goles_local"] == fila["FTHG"]
-                        and datos["goles_visitante"] == fila["FTAG"]
-                    )
-                ]
-
-                if len(candidatos) != 1:
-                    continue
-
-                partido = candidatos[0]
-
-            # Comprobar también el marcador de las coincidencias exactas
-            if (
-                partido["goles_local"] != fila["FTHG"]
-                or partido["goles_visitante"] != fila["FTAG"]
-            ):
-                continue
-
-            df.at[indice, "HxG"] = partido["xg_local"]
-            df.at[indice, "AxG"] = partido["xg_visitante"]
-
-    return df
-
-
-def descargar_dataset() -> pd.DataFrame:
-    ultima_temporada = (
-        FECHA_FIN.year
-        if FECHA_FIN.month >= 8
-        else FECHA_FIN.year - 1
-    )
-
-    if not 2014 <= ANIO_INICIO <= ultima_temporada:
-        raise ValueError("ANIO_INICIO está fuera del intervalo válido.")
-
-    with requests.Session() as sesion:
-        datasets = []
-
-        for anio in range(ANIO_INICIO, ultima_temporada + 1):
-            temporada = descargar_temporada(anio, sesion)
-            datasets.append(temporada)
-            print(f"{anio}/{anio + 1}: {len(temporada)} partidos")
-
-        df = pd.concat(datasets, ignore_index=True)
-
-        print("\nObteniendo goles esperados de Understat...")
-        df = enriquecer_xg(df, sesion)
-
-    completos = df[["HxG", "AxG"]].notna().all(axis=1)
-
-    for columna in NUMERICAS:
-        if columna not in ["HxG", "AxG"]:
+    for columna in COLUMNAS_NUMERICAS_INT:
+        if columna in df.columns:
             df[columna] = df[columna].astype("Int64")
 
-    # Mantener las fechas y nombres originales de Football-Data
-    df = df.sort_values(["Date", "HomeTeam", "AwayTeam"]).reset_index(drop=True)
+    df = df.sort_values(["fecha_partido", "equipo_local", "equipo_visitante"]).reset_index(drop=True)
 
-    df = df.rename(columns=COLUMNAS)
+    print(f"\nPartidos totales: {len(df)}")
+    print(f"Con ambos xG: {df[['goles_esperados_local', 'goles_esperados_visitante']].notna().all(axis=1).sum()} de {len(df)}")
 
-    print(f"\nPartidos con ambos xG: {completos.sum()} de {len(df)}")
-    print(f"Partidos pendientes de xG: {(~completos).sum()}")
-
-    return df
-
-
-def main() -> None:
-    df = descargar_dataset()
-
-    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(OUTPUT_FILE, index=False, date_format="%Y-%m-%d")
-
-    print(f"Archivo generado: {OUTPUT_FILE}")
-
-
-if __name__ == "__main__":
-    main()
+    return df, hubo_cambios

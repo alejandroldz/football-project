@@ -106,7 +106,7 @@ def calcular_elo(df: pd.DataFrame) -> pd.DataFrame:
         )
 
         # Todos los partidos del día usan los ratings previos a ese día
-        for _, partidos_dia in temporada.groupby( "fecha_partido", sort=True):
+        for _, partidos_dia in temporada.groupby("fecha_partido", sort=True):
             actualizaciones = {}
 
             for indice, partido in partidos_dia.iterrows():

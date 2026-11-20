@@ -3,9 +3,11 @@ from pathlib import Path
 
 import pandas as pd
 
+from football_project.dataset.client import DatasetClient
+from football_project.dataset.config import DatasetConfig
 from football_project.dataset.descargar_laliga import descargar_dataset
-from football_project.dataset.elo import calcular_elo
-from football_project.dataset.metricas_acumuladas import calcular_metricas
+from football_project.dataset.scripts.elo import calcular_elo
+from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
 
 
 def guardar(df: pd.DataFrame, ruta: Path) -> None:
@@ -26,18 +28,20 @@ def argumentos() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        required=True,
+        default=Path(DatasetConfig.OUTPUT_FEATURES),
         help="Ruta del archivo final con las metricas acumuladas.",
     )
     parser.add_argument(
         "--output-raw",
         type=Path,
-        help="Ruta opcional para guardar el dataset descargado.",
+        default=Path(DatasetConfig.OUTPUT_RAW),
+        help="Ruta del dataset crudo descargado.",
     )
     parser.add_argument(
         "--output-elo",
         type=Path,
-        help="Ruta opcional para guardar el dataset con Elo.",
+        default=Path(DatasetConfig.OUTPUT_ELO),
+        help="Ruta del dataset con Elo.",
     )
     return parser.parse_args()
 
@@ -45,17 +49,21 @@ def argumentos() -> argparse.Namespace:
 def main() -> None:
     opciones = argumentos()
 
-    # Descarga y prepara los partidos.
-    df_raw = descargar_dataset()
-    if opciones.output_raw is not None:
+    # 1. Descarga datos crudos usando el proveedor configurado (football_data por defecto).
+    client = DatasetClient()
+    df_raw, hubo_cambios = descargar_dataset(client=client)
+
+    # Solo reescribir el CSV crudo si hubo partidos nuevos (evita tocar el disco si no hay nada nuevo).
+    if hubo_cambios:
         guardar(df_raw, opciones.output_raw)
+    else:
+        print("Sin cambios en el dataset crudo: no se reescribe el archivo.")
 
-    # Calcula el Elo usando solo los datos anteriores a cada partido.
+    # 2. Calcula Elo (desacoplado del proveedor: solo recibe un DataFrame).
     df_elo = calcular_elo(df_raw)
-    if opciones.output_elo is not None:
-        guardar(df_elo, opciones.output_elo)
+    guardar(df_elo, opciones.output_elo)
 
-    # Calcula las metricas historicas y guarda siempre el resultado final.
+    # 3. Calcula metricas historicas (desacoplado del proveedor).
     df_final = calcular_metricas(df_elo)
     guardar(df_final, opciones.output)
 

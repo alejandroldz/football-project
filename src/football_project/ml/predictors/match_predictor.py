@@ -29,18 +29,13 @@ class MatchPredictor(Predictor):
 
     def validate_features(self, input_data: MatchRequest) -> None:
         expected = self.manifest["feature_columns"]
-        received = list(input_data.model_dump().keys())
+        received = list(input_data.model_dump(exclude_unset=True).keys())
 
         missing = [column for column in expected if column not in received]
-        extra = [column for column in received if column not in expected]
 
-        if missing or extra:
+        if missing:
             raise ValueError(
-                f"Feature mismatch. Missing: {missing}, Extra: {extra}"
-            )    
-        if received != expected:
-            raise ValueError(
-                f"Feature order mismatch. Expected: {expected}, Received: {received}"
+                f"Feature mismatch. Missing: {missing}"
             )
 
     def predict(self, row: pd.Series) -> MatchPrediction:
@@ -62,7 +57,11 @@ class MatchPredictor(Predictor):
         if len(class_labels) != len(prediction_proba[0]):
             raise ValueError("Mismatch between class labels and prediction probabilities")
         probabilities = dict(zip(class_labels, prediction_proba[0]))
-        label = class_labels[int(prediction[0])]
+        prediction_value = prediction[0]
+        if isinstance(prediction_value, str):
+            label = prediction_value
+        else:
+            label = class_labels[int(prediction_value)]
         
         return MatchPrediction(
             local=local,
