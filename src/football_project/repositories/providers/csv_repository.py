@@ -1,11 +1,10 @@
 from datetime import date
 from pathlib import Path
+
 import pandas as pd
-from football_project.repositories.interfaces.match_repository import MatchRepository
 
 
-
-class CsvMatchRepository(MatchRepository):
+class CsvMatchRepository:
     """Reads match data from a CSV file."""
 
     def __init__(self, path: str | Path):
