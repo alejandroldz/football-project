@@ -64,7 +64,7 @@ class MatchTrainer:
     def train_from_repository(
         self,
         repository: MatchRepository,
-        param_grid,
+        param_grid = DEFAULT_PARAM_GRID,
         modelo="xgb",
         min_matches=3,
         random_state=42,
@@ -109,7 +109,7 @@ class MatchTrainer:
         self._label_encoder = le
         return X_train, X_test, y_train, y_test
 
-    def train(self, df, param_grid, modelo="xgb", min_matches=3, random_state=42, test_size=0.2):
+    def train(self, df, param_grid=DEFAULT_PARAM_GRID, modelo="xgb", min_matches=3, random_state=42, test_size=0.2):
         if modelo != "xgb":
             raise ValueError(f"Unsupported model: {modelo}")
 

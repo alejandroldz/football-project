@@ -1,7 +1,7 @@
 from football_project.genai.football_analyst import FootballAnalyst
 from football_project.ml.contracts.contracts import MatchRequest, MatchPrediction
 from football_project.repositories.factory import create_repository
-from football_project.ml.predictors.match_predictor import MatchPredictor
+from football_project.ml.predictor import Predictor as MatchPredictor
 
 if __name__ == "__main__":
     football_analyst = FootballAnalyst()
