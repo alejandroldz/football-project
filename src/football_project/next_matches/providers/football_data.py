@@ -5,24 +5,27 @@ import re
 import pandas as pd
 import requests
 
-from football_project.dataset.scripts.equipos import EQUIVALENCIAS, normalizar_equipo
+from football_project.dataset.scripts.equipos import (
+    EQUIPOS_CONOCIDOS,
+    equipos_desconocidos,
+    normalizar_equipo,
+)
 
 FIXTURES_URL = "https://www.football-data.co.uk/fixtures.csv"
 DIVISION = "SP1"
 
 # Nombres de equipo reconocidos: alias (claves) y canónicos (valores).
-EQUIPOS_VALIDOS = set(EQUIVALENCIAS.keys()) | set(EQUIVALENCIAS.values())
+EQUIPOS_VALIDOS = EQUIPOS_CONOCIDOS
 
 
-def _validar_equipo(nombre: str) -> str:
-    """Devuelve el nombre normalizado si existe en el diccionario, o lanza error."""
+def _validar_equipo(nombre: str) -> str | None:
+    """Devuelve el nombre normalizado si está reconocido, o None si no lo está.
+
+    No lanza excepción: los equipos desconocidos se omiten y se reportan.
+    """
     normalizado = normalizar_equipo(nombre)
     if normalizado not in EQUIPOS_VALIDOS:
-        raise ValueError(
-            f"Equipo no reconocido en el diccionario de equipos: '{nombre}' "
-            f"(normalizado: '{normalizado}'). Añádelo a EQUIVALENCIAS en "
-            "football_project/dataset/scripts/equipos.py."
-        )
+        return None
     return normalizado
 
 
@@ -76,6 +79,16 @@ class FootballDataNextMatchesProvider:
             df["Date"], format="%d/%m/%Y", errors="coerce"
         )
         df = df.dropna(subset=["fecha_partido"])
+
+        # Reportar equipos no reconocidos antes de filtrar, para no abortar la jornada.
+        desconocidos = equipos_desconocidos(
+            list(df["HomeTeam"]) + list(df["AwayTeam"])
+        )
+        if desconocidos:
+            print(
+                "Advertencia: equipos no reconocidos en el diccionario de equipos "
+                f"(se omiten sus partidos): {sorted(desconocidos)}"
+            )
 
         df["equipo_local"] = df["HomeTeam"].map(_validar_equipo)
         df["equipo_visitante"] = df["AwayTeam"].map(_validar_equipo)

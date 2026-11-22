@@ -2,6 +2,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from football_project.dataset.scripts.equipos import normalizar_equipo
+
 INPUT_FILE = Path("data/raw/laliga.csv")
 OUTPUT_FILE = Path("data/raw/laliga_elo.csv")
 
@@ -84,6 +86,10 @@ def iniciar_temporada(ratings: dict[str, float], equipos_actuales: set[str], equ
 def calcular_elo(df: pd.DataFrame) -> pd.DataFrame:
     """Añade los ratings previos a cada encuentro."""
     df = df.copy()
+    if "equipo_local" in df.columns:
+        df["equipo_local"] = df["equipo_local"].map(normalizar_equipo)
+    if "equipo_visitante" in df.columns:
+        df["equipo_visitante"] = df["equipo_visitante"].map(normalizar_equipo)
     df["fecha_partido"] = pd.to_datetime(df["fecha_partido"])
 
     df = df.sort_values(["fecha_partido", "equipo_local", "equipo_visitante"]).reset_index(drop=True)

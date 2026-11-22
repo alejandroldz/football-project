@@ -4,6 +4,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from football_project.dataset.scripts.equipos import normalizar_equipo
+
 
 INPUT_FILE = Path("data/raw/laliga_elo.csv")
 OUTPUT_FILE = Path("data/processed/laliga_features.csv")
@@ -257,7 +259,7 @@ def registro_equipo(partido, es_local):
     }
 
     for campo, columna in campos.items():
-        registro[campo] = valor(partido[columna])
+        registro[campo] = valor(partido.get(columna, np.nan))
 
     return registro
 
@@ -430,10 +432,14 @@ def metricas_comparacion(local, visitante, partido):
     ]
 
     for campo in campos:
-        metricas[f"diferencia_{campo}_pre"] = local[campo] - visitante[campo]
+        valor_local = local.get(campo, np.nan) if isinstance(local, dict) else np.nan
+        valor_visitante = visitante.get(campo, np.nan) if isinstance(visitante, dict) else np.nan
+        metricas[f"diferencia_{campo}_pre"] = valor_local - valor_visitante
 
     for campo in ("goles_favor_media_5", "goles_contra_media_5", "xg_favor_media_5", "xg_contra_media_5"):
-        metricas[f"suma_{campo}_pre"] = local[campo] + visitante[campo]
+        valor_local = local.get(campo, np.nan) if isinstance(local, dict) else np.nan
+        valor_visitante = visitante.get(campo, np.nan) if isinstance(visitante, dict) else np.nan
+        metricas[f"suma_{campo}_pre"] = valor_local + valor_visitante
 
     metricas["elo_diferencia_ajustada_pre"] = partido["elo_local_pre"] - partido["elo_visitante_pre"] + VENTAJA_LOCAL
 
@@ -495,6 +501,10 @@ def actualizar_equipo(estado, registro):
 def calcular_metricas(df):
     """Calcula todas las variables prepartido usando únicamente los encuentros de fechas anteriores."""
     df = df.copy()
+    if "equipo_local" in df.columns:
+        df["equipo_local"] = df["equipo_local"].map(normalizar_equipo)
+    if "equipo_visitante" in df.columns:
+        df["equipo_visitante"] = df["equipo_visitante"].map(normalizar_equipo)
     df["fecha_partido"] = pd.to_datetime(df["fecha_partido"])
     df = df.sort_values(["fecha_partido", "equipo_local", "equipo_visitante"]).reset_index(drop=True)
 

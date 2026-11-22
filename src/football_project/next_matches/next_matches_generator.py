@@ -14,7 +14,10 @@ from football_project.dataset.scripts.elo import (
 from football_project.dataset.scripts.elo import (
     iniciar_temporada as iniciar_temporada_elo,
 )
-from football_project.dataset.scripts.equipos import normalizar_equipo
+from football_project.dataset.scripts.equipos import (
+    equipos_desconocidos,
+    normalizar_equipo,
+)
 from football_project.dataset.scripts.metricas_acumuladas import (
     actualizar_equipo,
     metricas_comparacion,
@@ -73,6 +76,14 @@ class NextMatchesGenerator:
         """Recorre el histórico jugado y deja el rating ELO y el estado de métricas
         acumuladas finales de cada equipo, más el historial de enfrentamientos."""
         df = pd.read_csv(self._historico, encoding="utf-8-sig")
+        desconocidos = equipos_desconocidos(
+            list(df.get("equipo_local", [])) + list(df.get("equipo_visitante", []))
+        )
+        if desconocidos:
+            print(
+                "Advertencia: equipos no reconocidos en el histórico "
+                f"(se tratan como equipos nuevos): {sorted(desconocidos)}"
+            )
         df["equipo_local"] = df["equipo_local"].map(normalizar_equipo)
         df["equipo_visitante"] = df["equipo_visitante"].map(normalizar_equipo)
 
