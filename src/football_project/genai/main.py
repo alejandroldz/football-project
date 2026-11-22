@@ -1,34 +1,46 @@
-from football_project.genai.football_analyst import FootballAnalyst
-from football_project.ml.contracts.contracts import MatchRequest, MatchPrediction
-from football_project.repositories.factory import create_repository
-from football_project.ml.predictor import Predictor as MatchPredictor
+from pathlib import Path
+
+from football_project.genai.agent import FootballAgent
+from football_project.genai.client import LLMClient
+from football_project.ml.predictor import Predictor
+from football_project.repositories.factory import (
+    create_next_matches_repository,
+    create_repository,
+)
+
+
+def build_agent() -> FootballAgent:
+    root = Path.cwd()
+    repository = create_repository(path=root / "data" / "processed" / "laliga_features.csv")
+    next_repository = create_next_matches_repository(base_dir=root / "data" / "next")
+    predictor = Predictor(
+        model_path=root / "models" / "model.joblib",
+        manifest_path=root / "models" / "manifest.json",
+    )
+    return FootballAgent(
+        llm=LLMClient(),
+        repository=repository,
+        predictor=predictor,
+        next_repository=next_repository,
+    )
+
+
+def main() -> None:
+    agent = build_agent()
+    print("Asistente de análisis de fútbol listo. Escribe 'salir' para terminar.")
+    while True:
+        try:
+            user_input = input("Tú: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        if not user_input:
+            continue
+        if user_input.lower() in {"salir", "exit", "quit"}:
+            break
+        response = agent.chat(user_input)
+        print(f"Asistente: {response}")
+
 
 if __name__ == "__main__":
-    football_analyst = FootballAnalyst()
-    predictor = MatchPredictor(
-        model_path="models/model.joblib",
-        manifest_path="models/manifest.json"
-    )
-    manifest = predictor.manifest
-    match = create_repository().get_random_match()
-    match_request = MatchRequest(**match[manifest["feature_columns"]].to_dict())
-    # response = football_analyst.analyze_match(match_data=match_request, prediction=predictor.predict(match))
-    # print("Match Data:", match_request)
-    # print("Prediction:", predictor.predict(match))
-    # print("Analysis:", response)
-    
-    
-    # match_prediction = predictor.predict(match)
-    # analysis = football_analyst.analyze_match_bets(prediction=match_prediction)
-    # print("Match Data:", match_request)
-    # print("Prediction:", match_prediction)
-    # print("Betting Analysis:", analysis) 
-    match_prediction = predictor.predict(match)
-    print("Match Data:", match_prediction)
-    mensaje = input("Ingrese el mensaje para el analista de fútbol: ")
-    
-    response = football_analyst.answer_question_match(match_data=match_request, prediction=match_prediction, question=mensaje)
-
-    print("Response:", response)
-    
-    
+    main()
