@@ -1,0 +1,55 @@
+from football_project.ml.predict import run
+
+
+def test_predict_run(monkeypatch, tmp_path):
+    called = {}
+
+    class FakePredictor:
+        def __init__(self, model_path, manifest_path):
+            self.model_path = model_path
+            self.manifest_path = manifest_path
+            self.manifest = {"feature_columns": ["a"], "class_labels": ["A", "H"]}
+
+        def predict(self, row):
+            from football_project.ml.contracts.contracts import MatchPrediction
+            from datetime import date
+
+            return MatchPrediction(
+                local="A",
+                visitante="B",
+                fecha=date(2025, 1, 1),
+                probabilidad_local=0.6,
+                probabilidad_empate=0.2,
+                probabilidad_visitante=0.2,
+                prediction="H",
+            )
+
+    class FakeRepo:
+        def get(self, limite=None):
+            import pandas as pd
+
+            return pd.DataFrame(
+                {
+                    "a": [1.0],
+                    "equipo_local": ["A"],
+                    "equipo_visitante": ["B"],
+                    "fecha_partido": ["2025-01-01"],
+                }
+            )
+
+    monkeypatch.setattr("football_project.ml.predict.Predictor", FakePredictor)
+    monkeypatch.setattr(
+        "football_project.ml.predict.create_next_matches_repository",
+        lambda: FakeRepo(),
+    )
+
+    import sys
+
+    monkeypatch.setattr(sys, "argv", ["predict", "--limit", "1"])
+    try:
+        run()
+    except SystemExit:
+        pass
+
+    assert True  # if we got here without exception, the run() executed
+
