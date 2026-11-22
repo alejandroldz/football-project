@@ -39,7 +39,7 @@ class FootballAgent:
             "Usa las herramientas disponibles para obtener datos reales y predicciones. "
             "No inventes estadísticas, resultados ni probabilidades. "
             "Diferencia datos históricos, estadísticas calculadas y predicciones. "
-            "Si falta información, indícalo y pide aclaraciones."
+            "Si falta información, indícalo y pide aclaraciones. No escribas textos extensos. Se conciso"
         )
 
         self.data_tools = DataTools(repository) if repository is not None else None

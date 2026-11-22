@@ -50,6 +50,9 @@ El proyecto está separado en capas sencillas:
   son `groq`, `huggingface`, `nvidia` y `mock`.
 - **Pipeline de calidad** (`loader.py`, `validate.py`, `metrics.py` y
   `cli.py`): carga, valida, calcula métricas y expone el CLI.
+- **API** (`api/`): expone los servicios de datos, ML y GenAI mediante FastAPI.
+- **Frontend** (`frontend/`): aplicación Streamlit (`LaLiga Insights`) que
+  consume la API.
 
 ### Modelos de lenguaje disponibles 
 
@@ -73,7 +76,7 @@ con `LLM_PROVIDER`.
 Descargar datos, calcular Elo y generar métricas:
 
 ```bash
-uv run python -m football_project.dataset.main --output data/processed/laliga_features.csv --output-raw data/raw/laliga.csv --output-elo data/raw/laliga_elo.csv
+uv run python -m football_project.dataset.main --output data/processed/laliga_features.csv 
 ```
 
 Limpiar y validar un CSV:
@@ -99,6 +102,48 @@ Para usar el analista GenAI, configura primero `LLM_PROVIDER` y su clave en
 
 ```bash
 uv run python -m football_project.genai.main
+```
+
+## API y Frontend
+
+### Levantar la API (FastAPI)
+
+```bash
+uv run football-api
+```
+
+La API queda en `http://localhost:8000` con documentación automática en
+`/docs` y `/redoc`. Principales endpoints:
+
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| `GET` | `/` o `/health` | Health check |
+| `GET` | `/metrics` | Resumen del dataset cargado |
+| `GET` | `/matches/{local}/{visitante}?fecha=…` | Partido histórico del repositorio |
+| `GET` | `/next-matches` | Próximos partidos de LaLiga |
+| `POST` | `/predict` | Predicción 1X2 de un partido |
+| `POST` | `/next-matches/predict` | Predicción de todos los próximos partidos |
+| `POST` | `/next-matches/analyze` | Predicción + análisis LLM de un próximo partido |
+| `POST` | `/next-matches/bets` | Predicción + estrategia de apuestas LLM |
+| `POST` | `/chat` | Conversación libre con el agente de lenguaje |
+
+### Levantar el frontend (Streamlit)
+
+```bash
+streamlit run frontend/streamlit_app.py
+```
+
+Abre `LaLiga Insights` en `http://localhost:8501`. Muestra los próximos partidos,
+las predicciones 1X2 del modelo, y tiene un botón por partido para pedir el
+análisis LLM y otro para las apuestas recomendadas. Incluye una pestaña de chat
+para hacer preguntas al agente. Todo consume exclusivamente la API FastAPI.
+
+Para usar el analista GenAI real (análisis, apuestas y chat), configura primero
+`LLM_PROVIDER` y su clave en `.env`. `mock` funciona sin credenciales:
+
+```bash
+copy .env.example .env
+# edita .env con tus claves si quieres usar groq/nvidia/huggingface
 ```
 
 ## Estructura
@@ -149,6 +194,14 @@ football-project/
 │       ├── football_analyst.py
 │       ├── interfaces/llm_provider.py
 │       └── providers/{groq.py,huggingface.py,mock.py,nvidia.py}
+│   ├── api/
+│   │   ├── app.py
+│   │   ├── deps.py
+│   │   ├── main.py
+│   │   └── schemas.py
+├── frontend/
+│   ├── __init__.py
+│   └── streamlit_app.py
 ├── tests/
 ├── .env.example
 ├── AI_USAGE.md

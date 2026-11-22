@@ -25,10 +25,15 @@ dependencies = [
     "soccerdata>=2026.43.0",
     "transfermarkt-api>=5.0.0",
     "xgboost>=3.4.1",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "streamlit>=1.40.0",
+    "requests>=2.34.2",
 ]
 
 [project.scripts]
 football-project = "football_project:main"
+football-api = "football_project.api.main:main"
 
 [build-system]
 requires = ["uv_build>=0.12.9,<0.13.0"]
