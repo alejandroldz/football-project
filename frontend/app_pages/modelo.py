@@ -119,8 +119,6 @@ with right:
         f'<div class="lali-muted" style="font-size:.75rem;">Log loss</div>'
         f'<div style="font-size:1.9rem;font-weight:800;color:{VIOLET};line-height:1.1;">'
         f"{num(log_loss, 3)}</div>"
-        f'<div class="lali-muted" style="font-size:.72rem;margin-top:.25rem;">'
-        "Penaliza la confianza mal calibrada: 1.0 equivale a azar puro en 3 clases."
         "</div></div>"
     )
 
