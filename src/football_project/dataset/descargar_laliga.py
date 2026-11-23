@@ -82,11 +82,7 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     hubo_cambios = False
 
     if fecha_corte is not None and not df_nuevos.empty:
-        df_nuevos = df_nuevos.loc[df_nuevos["Date"] > fecha_corte]
-        if df_nuevos.empty:
-            print("Sin partidos nuevos")
-        else:
-            hubo_cambios = True
+        df_nuevos = df_nuevos.loc[df_nuevos["Date"] >= fecha_corte].copy()
 
     # Renombrar los nuevos a los nombres que espera el resto del pipeline
     if not df_nuevos.empty:
@@ -96,6 +92,15 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
             df_nuevos["equipo_local"] = df_nuevos["equipo_local"].map(normalizar_equipo)
         if "equipo_visitante" in df_nuevos.columns:
             df_nuevos["equipo_visitante"] = df_nuevos["equipo_visitante"].map(normalizar_equipo)
+
+    if df_existente is not None and not df_nuevos.empty:
+        claves = ["fecha_partido", "equipo_local", "equipo_visitante"]
+        existentes = pd.MultiIndex.from_frame(df_existente[claves])
+        candidatas = pd.MultiIndex.from_frame(df_nuevos[claves])
+        df_nuevos = df_nuevos.loc[~candidatas.isin(existentes)].drop_duplicates(claves)
+        hubo_cambios = not df_nuevos.empty
+    if df_existente is not None and not hubo_cambios:
+        print("Sin partidos nuevos")
 
     if df_existente is not None:
         df = pd.concat([df_existente, df_nuevos], ignore_index=True)
