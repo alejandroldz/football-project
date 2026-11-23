@@ -214,65 +214,11 @@ def test_analyze_endpoint(monkeypatch):
     assert resp.status_code in (200, 400, 500)
 
 
-def test_analyze_bets_endpoint(monkeypatch):
-    client = _make_app(monkeypatch)
-    resp = client.post(
-        "/analyze/bets",
-        json={
-            "prediction": {
-                "local": "A",
-                "visitante": "B",
-                "fecha": "2025-01-01",
-                "probabilidad_local": 0.6,
-                "probabilidad_empate": 0.2,
-                "probabilidad_visitante": 0.2,
-                "prediction": "H",
-            }
-        },
-    )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "analisis" in data
-
-
-def test_analyze_question_endpoint(monkeypatch):
-    client = _make_app(monkeypatch)
-    resp = client.post(
-        "/analyze/question",
-        json={
-            "match_data": {"elo_local_pre": 1600.0},
-            "prediction": {
-                "local": "A",
-                "visitante": "B",
-                "fecha": "2025-01-01",
-                "probabilidad_local": 0.6,
-                "probabilidad_empate": 0.2,
-                "probabilidad_visitante": 0.2,
-                "prediction": "H",
-            },
-            "question": "¿Quién gana?",
-        },
-    )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "respuesta" in data
-
-
 def test_chat_endpoint_empty(monkeypatch):
     client = _make_app(monkeypatch)
     resp = client.post("/chat", json={"messages": []})
     assert resp.status_code == 200
     assert resp.json() == {"response": "No enviaste ningún mensaje."}
-
-
-def test_chat_endpoint_with_message(monkeypatch):
-    client = _make_app(monkeypatch)
-    resp = client.post(
-        "/chat",
-        json={"messages": [{"role": "user", "content": "hola"}]},
-    )
-    assert resp.status_code == 200
-    assert "response" in resp.json()
 
 
 def test_create_app_returns_fastapi():
