@@ -14,6 +14,10 @@ jobs:
     name: Desplegar en Render
     runs-on: ubuntu-latest
     # Solo desplegar si los tests pasan (se puede reutilizar el job de CI si se desea)
+    # Los secretos no se pueden usar en el if de un paso: se pasan por env.
+    env:
+      RENDER_DEPLOY_HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+      RENDER_DEPLOY_HOOK_FRONTEND: ${{ secrets.RENDER_DEPLOY_HOOK_FRONTEND }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,14 +31,14 @@ jobs:
           echo "✅ render.yaml presente"
 
       - name: Trigger Render deploy (API)
-        if: ${{ secrets.RENDER_DEPLOY_HOOK_API != '' }}
+        if: ${{ env.RENDER_DEPLOY_HOOK_API != '' }}
         run: |
           curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_API }}" \
             --fail --silent --show-error \
             && echo "✅ Despliegue de API disparado en Render"
 
       - name: Trigger Render deploy (Frontend)
-        if: ${{ secrets.RENDER_DEPLOY_HOOK_FRONTEND != '' }}
+        if: ${{ env.RENDER_DEPLOY_HOOK_FRONTEND != '' }}
         run: |
           curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_FRONTEND }}" \
             --fail --silent --show-error \
