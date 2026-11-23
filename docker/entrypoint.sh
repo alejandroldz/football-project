@@ -1,0 +1,35 @@
+#!/bin/sh
+# entrypoint.sh — Punto de entrada de la API en contenedor (Render y local).
+#
+# Pobla los volúmenes persistentes (/app/data, /app/models) desde la semilla
+# incluida en la imagen (/app/data_seed, /app/models_seed) si están vacíos.
+# Así los CSV y el modelo ML persisten entre despliegues sin perder los datos
+# ya presentes en el volumen.
+
+set -e
+
+SEED_DATA="/app/data_seed"
+SEED_MODELS="/app/models_seed"
+
+if [ -d "$SEED_DATA" ]; then
+  echo "==> Verificando volumen de datos en /app/data ..."
+  if [ ! -f /app/data/processed/laliga_features.csv ]; then
+    echo "    Volumen de datos vacío. Poblando desde semilla..."
+    cp -n "$SEED_DATA"/. /app/data/ 2>/dev/null || true
+  else
+    echo "    Volumen de datos ya poblado. Se conserva."
+  fi
+fi
+
+if [ -d "$SEED_MODELS" ]; then
+  echo "==> Verificando volumen de modelos en /app/models ..."
+  if [ ! -f /app/models/model.joblib ]; then
+    echo "    Volumen de modelos vacío. Poblando desde semilla..."
+    cp -n "$SEED_MODELS"/. /app/models/ 2>/dev/null || true
+  else
+    echo "    Volumen de modelos ya poblado. Se conserva."
+  fi
+fi
+
+echo "==> Iniciando API en puerto ${PORT:-8000} ..."
+exec uvicorn football_project.api.app:create_app --factory --host 0.0.0.0 --port "${PORT:-8000}"

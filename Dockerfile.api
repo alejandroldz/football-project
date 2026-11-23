@@ -1,0 +1,73 @@
+# syntax=docker/dockerfile:1
+# Dockerfile para la API FastAPI (backend)
+# Build multi-etapa: uv para dependencias, imagen slim para runtime.
+
+# -----------------------------------------------------------------------------
+# Etapa 1: builder (instala dependencias con uv)
+# -----------------------------------------------------------------------------
+FROM ghcr.io/astral-sh/uv:latest AS builder
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_NO_CACHE=0 \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
+
+WORKDIR /app
+
+# Copiar solo los archivos de dependencias primero (capa de cache)
+COPY pyproject.toml uv.lock ./
+
+# Instalar dependencias de producción (sin dev)
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-editable
+
+# -----------------------------------------------------------------------------
+# Etapa 2: runtime (imagen ligera)
+# -----------------------------------------------------------------------------
+FROM python:3.12-slim AS runtime
+
+# No escribir .pyc, no bufferar logs (mejor para contenedores/K8s)
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src \
+    PATH=/app/.venv/bin:$PATH
+
+WORKDIR /app
+
+# Dependencias del sistema mínimas (ninguna extra necesaria por ahora)
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copiar entorno virtual desde builder
+COPY --from=builder /app/.venv /app/.venv
+
+# Copiar código de la aplicación
+COPY src/ ./src/
+
+# Copiar datos y modelo como "semilla" (se usarán para poblar el volumen
+# persistente si este está vacío; no se copian directamente a data/ ni models/
+# porque en Render/local se montan volúmenes sobre esas rutas).
+COPY data/ ./data_seed/
+COPY models/ ./models_seed/
+
+# Copiar entrypoint que popula el volumen persistente si está vacío
+COPY docker/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+
+# Nota: no se copia .env en la imagen. La configuración se inyecta en runtime
+# mediante variables de entorno (docker-compose env_file o Render env vars).
+# load_dotenv() es un no-op si no hay .env.
+
+# Usuario no root para seguridad
+RUN useradd --create-home --shell /bin/bash appuser \
+    && chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8000
+
+# Health check (usa $PORT si está definido, p. ej. en Render; 8000 en local)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${PORT:-8000}/health')" || exit 1
+
+# Entrypoint: popula volumen si está vacío y arranca uvicorn
+ENTRYPOINT ["/app/entrypoint.sh"]

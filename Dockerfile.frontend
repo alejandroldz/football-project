@@ -1,0 +1,55 @@
+# syntax=docker/dockerfile:1
+# Dockerfile para el frontend Streamlit.
+# Se conecta a la API a través de la variable API_URL.
+
+FROM ghcr.io/astral-sh/uv:latest AS builder
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_NO_CACHE=0 \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock ./
+
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-editable
+
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src \
+    PATH=/app/.venv/bin:$PATH \
+    # Streamlit en modo headless (sin navegador) y sin checks de actualización
+    STREAMLIT_SERVER_HEADLESS=true \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
+    STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION=false
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /app/.venv /app/.venv
+
+COPY src/ ./src/
+COPY frontend/ ./frontend/
+
+# El frontend solo consume la API; no necesita data/ ni models/
+# .env no se copia en la imagen; API_URL se inyecta vía docker-compose environment.
+
+RUN useradd --create-home --shell /bin/bash appuser \
+    && chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8501
+
+# Health check (usa $PORT si está definido, p. ej. en Render; 8501 en local)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${PORT:-8501}/')" || exit 1
+
+# Ejecutar Streamlit.
+# Render inyecta la variable PORT; en local docker-compose usa 8501 por defecto.
+CMD streamlit run frontend/streamlit_app.py --server.port ${PORT:-8501} --server.address=0.0.0.0
