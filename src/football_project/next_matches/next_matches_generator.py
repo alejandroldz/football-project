@@ -200,6 +200,7 @@ def generar_next_matches(
     proveedor: NextMatchesProvider | None = None,
     limite: int | None = None,
     repositorio: NextMatchesRepository | None = None,
+    historico: Path = HISTORICO,
 ) -> Path:
     """Función de conveniencia: construye el generador y ejecuta la jornada."""
     if proveedor is None:
@@ -214,4 +215,4 @@ def generar_next_matches(
 
         repositorio = create_next_matches_repository()
 
-    return NextMatchesGenerator(proveedor, repositorio).generar(limite=limite)
+    return NextMatchesGenerator(proveedor, repositorio, historico=historico).generar(limite=limite)
