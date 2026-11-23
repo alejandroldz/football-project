@@ -7,6 +7,7 @@ constructores de gráficos ECharts. Las páginas de `app_pages/` importan de aqu
 from __future__ import annotations
 
 import html
+import json
 import os
 import time
 from queue import Queue
@@ -19,6 +20,7 @@ from typing import Any, Iterable, Sequence
 import pandas as pd
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 
 # ---------------------------------------------------------------------------
 # Configuración y paleta
@@ -284,6 +286,36 @@ def load_jornada():
 def load_health(timeout: float = 15):
     # Always probe live health. A previous successful probe is not readiness now.
     return _call("/health", timeout=timeout)
+
+
+def wake_backend_in_browser():
+    # A simple no-cors GET can wake the public service without reading its response.
+    parsed = urlsplit(API_URL)
+    host = parsed.hostname or ""
+    if ":" in host:
+        host = f"[{host}]"
+    port = f":{parsed.port}" if parsed.port is not None else ""
+    health_url = json.dumps(
+        f"{parsed.scheme}://{host}{port}{parsed.path.rstrip('/')}/health"
+    ).replace("<", "\\u003c")
+    st.html("""<style>
+    [data-testid="stElementContainer"]:has(iframe[srcdoc*="laliga-backend-wake"]) {
+        display: none;
+    }
+    </style>""")
+    components.html(
+        f"""<script>/* laliga-backend-wake */
+        fetch({health_url}, {{
+            mode: "no-cors",
+            credentials: "omit",
+            cache: "no-store",
+            referrerPolicy: "no-referrer"
+        }}).catch(() => {{}});
+        </script>""",
+        height=0,
+        scrolling=False,
+        tab_index=-1,
+    )
 
 
 def wait_for_backend(max_wait: float = 240, delay: float = 5):
