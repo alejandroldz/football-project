@@ -29,7 +29,7 @@ st.write("")
 
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
-        st.write(message["content"])
+        st.markdown(message["content"])
 
 prompt: str | None = None
 
@@ -62,9 +62,10 @@ if prompt:
         with st.spinner("Consultando el histórico y el modelo…"):
             response, failure = chat_agent(st.session_state.messages)
         if response:
-            st.write(response)
+            texto = response.get("response", "") if isinstance(response, dict) else str(response)
+            st.markdown(texto)
             st.session_state.messages.append(
-                {"role": "assistant", "content": response}
+                {"role": "assistant", "content": texto}
             )
         else:
             st.error(
