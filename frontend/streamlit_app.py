@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from common import API_URL, clear_cache, inject_css, load_health  # noqa: E402
+from common import API_URL, LOADING_HTML, clear_cache, inject_css, wait_for_backend  # noqa: E402
 
 st.set_page_config(
     page_title="LaLiga Intelligence",
@@ -59,6 +59,11 @@ pages = {
 
 navigation = st.navigation(pages, position="sidebar", expanded=True)
 
+loading = st.empty()
+loading.html(LOADING_HTML)
+health, health_error = wait_for_backend()
+loading.empty()
+
 with st.sidebar:
     st.html(
         """
@@ -69,7 +74,6 @@ with st.sidebar:
         """
     )
 
-    health, _ = load_health()
     ok = bool(health)
     dot = "lali-dot-ok" if ok else "lali-dot-off"
     label = "API conectada" if ok else "API sin conexión"
@@ -77,15 +81,19 @@ with st.sidebar:
         f'<div class="lali-status"><i class="{dot}"></i>{label}</div>'
     )
 
-    if st.button(
+    st.button(
         "Actualizar datos",
         width="stretch",
         icon=":material/refresh:",
         key="refresh_data",
-    ):
-        clear_cache()
-        st.rerun()
+        on_click=clear_cache,
+    )
 
     st.caption(f"Modelo XGBoost · 1X2\n\n`{API_URL}`")
+
+if not ok:
+    st.info("La API está arrancando o no está disponible. Todavía no se han pedido datos.")
+    st.button("Reintentar conexión", icon=":material/refresh:")
+    st.stop()
 
 navigation.run()
