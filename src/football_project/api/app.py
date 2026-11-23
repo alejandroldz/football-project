@@ -1,8 +1,10 @@
 from datetime import date
+from functools import lru_cache
 
 import pandas as pd
 from fastapi import FastAPI, Depends, HTTPException
 
+from football_project.api import analytics
 from football_project.api.deps import (
     get_analyst,
     get_llm_client,
@@ -41,6 +43,12 @@ def _to_date(value) -> date:
     return pd.to_datetime(value).date()
 
 
+@lru_cache(maxsize=4)
+def _history(repository) -> pd.DataFrame:
+    """Dataset histórico normalizado y cacheado (una entrada por repositorio)."""
+    return analytics.prepare(repository.get_all())
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="LaLiga_Insights", version="0.1.0")
 
@@ -54,6 +62,82 @@ def create_app() -> FastAPI:
         """Resumen del dataset cargado en el repositorio."""
         df = repository.get_all()
         return {"filas": int(len(df)), "columnas": list(df.columns)}
+
+    # -------------------------------------------------------------------------
+    # Analítica (clasificación, equipos, liga, modelo)
+    # -------------------------------------------------------------------------
+
+    @app.get("/seasons", tags=["analytics"])
+    def seasons(repository=Depends(get_repository)):
+        """Temporadas disponibles con número de partidos y rango de fechas."""
+        return {"temporadas": analytics.seasons_summary(_history(repository))}
+
+    @app.get("/teams", tags=["analytics"])
+    def teams(repository=Depends(get_repository)):
+        """Catálogo de equipos con temporadas disputadas y rango de fechas."""
+        return {"equipos": analytics.teams_index(_history(repository))}
+
+    @app.get("/league/overview", tags=["analytics"])
+    def league_overview(repository=Depends(get_repository)):
+        """KPIs globales, evolución por temporada y ranking Elo."""
+        return analytics.league_overview(_history(repository))
+
+    @app.get("/standings", tags=["analytics"])
+    def standings(temporada: str | None = None, repository=Depends(get_repository)):
+        """Clasificación calculada de una temporada (por defecto la última)."""
+        df = _history(repository)
+        season = temporada or analytics.latest_season(df)
+        try:
+            return analytics.standings(df, season)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.get("/standings/evolution", tags=["analytics"])
+    def standings_evolution(
+        temporada: str | None = None, repository=Depends(get_repository)
+    ):
+        """Evolución de la posición de cada equipo jornada a jornada."""
+        df = _history(repository)
+        season = temporada or analytics.latest_season(df)
+        try:
+            return analytics.standings_evolution(df, season)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.get("/teams/{equipo}/profile", tags=["analytics"])
+    def team_profile(
+        equipo: str,
+        temporada: str | None = None,
+        ultimos: int = 12,
+        repository=Depends(get_repository),
+    ):
+        """Perfil de un equipo: resumen, partidos, splits y radar vs la liga."""
+        df = _history(repository)
+        season = temporada or analytics.latest_season(df)
+        try:
+            return analytics.team_profile(df, equipo, season, ultimos=ultimos)
+        except KeyError:
+            seasons_team = df[
+                (df["equipo_local"] == equipo) | (df["equipo_visitante"] == equipo)
+            ]["temporada"]
+            if seasons_team.empty:
+                raise HTTPException(
+                    status_code=404, detail=f"Equipo no encontrado: {equipo}"
+                )
+            season = sorted(seasons_team.unique())[-1]
+            return analytics.team_profile(df, equipo, season, ultimos=ultimos)
+
+    @app.get("/h2h/{local}/{visitante}", tags=["analytics"])
+    def head_to_head(
+        local: str, visitante: str, repository=Depends(get_repository)
+    ):
+        """Historial de enfrentamientos directos entre dos equipos."""
+        return analytics.head_to_head(_history(repository), local, visitante)
+
+    @app.get("/model/info", tags=["ml"])
+    def model_info(predictor=Depends(get_predictor)):
+        """Metadatos del modelo: métricas, parámetros e importancias."""
+        return analytics.model_info(predictor)
 
     @app.get("/matches/{local}/{visitante}", tags=["data"])
     def get_match(
@@ -113,6 +197,35 @@ def create_app() -> FastAPI:
             )
             results.append(pred)
         return results
+
+    @app.post("/next-matches/summary", tags=["next-matches"])
+    def next_matches_summary(
+        limite: int | None = None,
+        predictor=Depends(get_predictor),
+        repo=Depends(get_next_matches_repository),
+    ):
+        """Próxima jornada: fixtures, predicciones 1X2 y KPIs agregados."""
+        try:
+            df = repo.get(limite=limite)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+        feature_columns = predictor.predictor.manifest["feature_columns"]
+        predictions: list[MatchPrediction] = []
+        for _, row in df.iterrows():
+            request = _row_to_match_request(row, feature_columns)
+            try:
+                predictions.append(
+                    predictor.predict_request(
+                        request,
+                        str(row["equipo_local"]),
+                        str(row["equipo_visitante"]),
+                        _to_date(row["fecha_partido"]),
+                    )
+                )
+            except ValueError:
+                continue
+        return analytics.next_matches_summary(df, predictions)
 
     def _next_match_row(payload: dict, repo) -> pd.Series:
         """Busca un próximo partido por identidad (local, visitante, fecha)."""

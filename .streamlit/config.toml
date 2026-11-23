@@ -8,11 +8,59 @@ linkColor = "#a3d99e"
 borderColor = "rgba(163, 217, 158, 0.16)"
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
 headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@700;800&display=swap"
-baseRadius = "12px"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+baseFontSize = 15
+baseRadius = "14px"
 buttonRadius = "10px"
 showWidgetBorder = true
-paddingTop = "1rem"
-paddingBottom = "2rem"
+paddingTop = "1.5rem"
+paddingBottom = "3rem"
+metricValueFontSize = "2.1rem"
+metricValueFontWeight = 800
+headingFontSizes = ["34px", "26px", "21px", "17px", "15px", "13px"]
+headingFontWeights = [800, 800, 700, 600, 600, 600]
+linkUnderline = false
+greenColor = "#a3d99e"
+blueColor = "#63b3ed"
+violetColor = "#b794f4"
+orangeColor = "#f6ad55"
+redColor = "#fc8181"
+chartCategoricalColors = [
+  "#a3d99e",
+  "#63b3ed",
+  "#f6ad55",
+  "#fc8181",
+  "#b794f4",
+  "#4fd1c5",
+  "#f6e05e",
+]
+chartSequentialColors = [
+  "#0b1a10",
+  "#12301c",
+  "#184628",
+  "#1e5c34",
+  "#2a7341",
+  "#3d8a50",
+  "#57a163",
+  "#74b87a",
+  "#8fcb92",
+  "#a3d99e",
+]
+chartDivergingColors = [
+  "#5b1f1f",
+  "#8f2f2f",
+  "#c14a3f",
+  "#e07a5f",
+  "#f2b39a",
+  "#b7e0c0",
+  "#7fc493",
+  "#4fa46e",
+  "#2f7f52",
+  "#1b5c3a",
+]
+dataframeBorderColor = "rgba(163, 217, 158, 0.14)"
+dataframeHeaderBackgroundColor = "#12231a"
+dataframeHeaderTextColor = "#eaf7ec"
 
 [theme.sidebar]
 backgroundColor = "#060b08"
@@ -21,3 +69,5 @@ textColor = "#f3faf4"
 borderColor = "rgba(163, 217, 158, 0.16)"
 primaryColor = "#a3d99e"
 linkColor = "#a3d99e"
+paddingTop = "1rem"
+paddingBottom = "1.5rem"
