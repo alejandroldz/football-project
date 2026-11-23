@@ -139,6 +139,7 @@ EQUIVALENCIAS = {
     "racing": "racing santander",
     "racing santander": "racing santander",
     "real racing club": "racing santander",
+    "r racing club": "racing santander",
     "real racing club de santander": "racing santander",
     # Rayo Vallecano
     "rayo": "rayo vallecano",
