@@ -1,5 +1,8 @@
 from datetime import date
-from functools import lru_cache
+from contextlib import asynccontextmanager
+from asyncio import to_thread
+
+from football_project.api.cache import history as _history, summary
 
 import pandas as pd
 from fastapi import FastAPI, Depends, HTTPException
@@ -43,14 +46,14 @@ def _to_date(value) -> date:
     return pd.to_datetime(value).date()
 
 
-@lru_cache(maxsize=4)
-def _history(repository) -> pd.DataFrame:
-    """Dataset histórico normalizado y cacheado (una entrada por repositorio)."""
-    return analytics.prepare(repository.get_all())
-
-
 def create_app() -> FastAPI:
-    app = FastAPI(title="LaLiga_Insights", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(app):
+        loader = app.dependency_overrides.get(get_predictor, get_predictor)
+        await to_thread(loader)
+        yield
+
+    app = FastAPI(title="LaLiga_Insights", version="0.1.0", lifespan=lifespan)
 
     @app.get("/", tags=["health"])
     @app.get("/health", tags=["health"])
@@ -60,8 +63,7 @@ def create_app() -> FastAPI:
     @app.get("/metrics", tags=["data"])
     def metrics(repository=Depends(get_repository)):
         """Resumen del dataset cargado en el repositorio."""
-        df = repository.get_all()
-        return {"filas": int(len(df)), "columnas": list(df.columns)}
+        return summary(repository, "metrics")
 
     # -------------------------------------------------------------------------
     # Analítica (clasificación, equipos, liga, modelo)
@@ -70,7 +72,7 @@ def create_app() -> FastAPI:
     @app.get("/seasons", tags=["analytics"])
     def seasons(repository=Depends(get_repository)):
         """Temporadas disponibles con número de partidos y rango de fechas."""
-        return {"temporadas": analytics.seasons_summary(_history(repository))}
+        return summary(repository, "seasons")
 
     @app.get("/teams", tags=["analytics"])
     def teams(repository=Depends(get_repository)):
@@ -80,7 +82,7 @@ def create_app() -> FastAPI:
     @app.get("/league/overview", tags=["analytics"])
     def league_overview(repository=Depends(get_repository)):
         """KPIs globales, evolución por temporada y ranking Elo."""
-        return analytics.league_overview(_history(repository))
+        return summary(repository, "overview")
 
     @app.get("/standings", tags=["analytics"])
     def standings(temporada: str | None = None, repository=Depends(get_repository)):
