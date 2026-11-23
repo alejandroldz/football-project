@@ -21,6 +21,7 @@ from common import (
     load_overview,
     pct,
     section,
+    season_rates,
     team,
     thousands,
 )
@@ -151,24 +152,26 @@ with right:
 
 st.write("")
 
-section("Goles frente a goles esperados", "¿Quién rinde por encima de su xG?")
+section("Goles frente a goles esperados", "Por partido y temporada · ejes ampliados al rango de datos")
 left, right = st.columns(2, gap="large")
 with left:
-    scatter = seasons.dropna(subset=["xg_total", "goles"]) if not seasons.empty else seasons
+    scatter = season_rates(seasons) if not seasons.empty else seasons
     if not scatter.empty:
         chart_scatter(
             scatter,
-            "xg_total",
-            "goles",
+            "xG por partido",
+            "Goles por partido",
             "temporada",
             color=BLUE,
             height=360,
-            x_name="xG total",
-            y_name="Goles",
-            alt="Goles totales frente a goles esperados por temporada",
+            x_name="xG por partido",
+            y_name="Goles/partido",
+            scale=True,
+            alt="Goles por partido frente a xG por partido, por temporada",
         )
     else:
         st.caption("No hay datos de xG para comparar.")
+    st.caption("Cada punto es una temporada. Goles y xG se dividen por sus partidos jugados; la temporada en curso también se compara por partido.")
 with right:
     evolution, ev_error = load_evolution()
     if evolution and evolution.get("series"):
