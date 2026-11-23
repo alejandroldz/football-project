@@ -17,6 +17,7 @@ class FootballAnalyst:
 
                 No inventes estadísticas ni probabilidades.
                 Diferencia datos objetivos de interpretaciones.
+                Escribe unicamente un parrafo conciso y claro, con análisis con los datos
                 """
             },
             {
@@ -48,6 +49,7 @@ class FootballAnalyst:
 
                 No inventes estadísticas ni probabilidades.
                 Diferencia datos objetivos de interpretaciones.
+                Escribe unicamente un parrafo conciso y claro, con estrategias de apuestas y cuotas asumibles.
                 """
             },
             {

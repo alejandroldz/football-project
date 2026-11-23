@@ -4,6 +4,7 @@ import pandas as pd
 
 from football_project.dataset.client import DatasetClient
 from football_project.dataset.config import DatasetConfig
+from football_project.dataset.scripts.equipos import normalizar_equipo
 
 OUTPUT_FILE = Path(DatasetConfig.OUTPUT_RAW)
 
@@ -64,6 +65,11 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     if incremental and OUTPUT_FILE.exists():
         df_existente = pd.read_csv(OUTPUT_FILE, encoding="utf-8-sig")
         df_existente["fecha_partido"] = pd.to_datetime(df_existente["fecha_partido"])
+        # Normalizar nombres para consistencia con el proveedor (que ya normaliza).
+        if "equipo_local" in df_existente.columns:
+            df_existente["equipo_local"] = df_existente["equipo_local"].map(normalizar_equipo)
+        if "equipo_visitante" in df_existente.columns:
+            df_existente["equipo_visitante"] = df_existente["equipo_visitante"].map(normalizar_equipo)
         fecha_corte = df_existente["fecha_partido"].max()
         print(f"Dataset existente: {len(df_existente)} partidos hasta {fecha_corte.date()}")
 
@@ -76,16 +82,25 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     hubo_cambios = False
 
     if fecha_corte is not None and not df_nuevos.empty:
-        df_nuevos = df_nuevos.loc[df_nuevos["Date"] > fecha_corte]
-        if df_nuevos.empty:
-            print("Sin partidos nuevos")
-        else:
-            hubo_cambios = True
+        df_nuevos = df_nuevos.loc[df_nuevos["Date"] >= fecha_corte].copy()
 
     # Renombrar los nuevos a los nombres que espera el resto del pipeline
     if not df_nuevos.empty:
         columnas_presentes = {k: v for k, v in COLUMNAS_RENOMBRAR.items() if k in df_nuevos.columns}
         df_nuevos = df_nuevos.rename(columns=columnas_presentes)
+        if "equipo_local" in df_nuevos.columns:
+            df_nuevos["equipo_local"] = df_nuevos["equipo_local"].map(normalizar_equipo)
+        if "equipo_visitante" in df_nuevos.columns:
+            df_nuevos["equipo_visitante"] = df_nuevos["equipo_visitante"].map(normalizar_equipo)
+
+    if df_existente is not None and not df_nuevos.empty:
+        claves = ["fecha_partido", "equipo_local", "equipo_visitante"]
+        existentes = pd.MultiIndex.from_frame(df_existente[claves])
+        candidatas = pd.MultiIndex.from_frame(df_nuevos[claves])
+        df_nuevos = df_nuevos.loc[~candidatas.isin(existentes)].drop_duplicates(claves)
+        hubo_cambios = not df_nuevos.empty
+    if df_existente is not None and not hubo_cambios:
+        print("Sin partidos nuevos")
 
     if df_existente is not None:
         df = pd.concat([df_existente, df_nuevos], ignore_index=True)
@@ -99,6 +114,11 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     for columna in COLUMNAS_NUMERICAS_INT:
         if columna in df.columns:
             df[columna] = df[columna].astype("Int64")
+
+    if "equipo_local" in df.columns:
+        df["equipo_local"] = df["equipo_local"].map(normalizar_equipo)
+    if "equipo_visitante" in df.columns:
+        df["equipo_visitante"] = df["equipo_visitante"].map(normalizar_equipo)
 
     df = df.sort_values(["fecha_partido", "equipo_local", "equipo_visitante"]).reset_index(drop=True)
 

@@ -1,0 +1,47 @@
+# Git
+.git/
+.github/
+
+# Entornos virtuales y caches de Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Configuración local (no se sube al repo; se genera desde .env.example)
+.env
+.env.local
+
+# Datos y modelos: se copian en la imagen para que sea autocontenida.
+# En docker-compose se montan volumes con el mismo nombre, lo que permite
+# sobrescribirlos/persistirlos en el servidor sin reconstruir la imagen.
+
+
+# IDE / editores
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Documentación / misc
+README.md
+AI_USAGE.md
+pipeline.drawio.png
+tests/
+.coverage
+
+# UV
+.uv-cache/

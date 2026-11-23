@@ -1,0 +1,49 @@
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:  # despliegue manual desde la pestaña Actions
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Desplegar en Render
+    runs-on: ubuntu-latest
+    # Solo desplegar si los tests pasan (se puede reutilizar el job de CI si se desea)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validar render.yaml
+        run: |
+          if [ ! -f render.yaml ]; then
+            echo "❌ render.yaml no encontrado"
+            exit 1
+          fi
+          echo "✅ render.yaml presente"
+
+      - name: Trigger Render deploy (API)
+        if: ${{ secrets.RENDER_DEPLOY_HOOK_API != '' }}
+        run: |
+          curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_API }}" \
+            --fail --silent --show-error \
+            && echo "✅ Despliegue de API disparado en Render"
+
+      - name: Trigger Render deploy (Frontend)
+        if: ${{ secrets.RENDER_DEPLOY_HOOK_FRONTEND != '' }}
+        run: |
+          curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_FRONTEND }}" \
+            --fail --silent --show-error \
+            && echo "✅ Despliegue de Frontend disparado en Render"
+
+      - name: Nota de despliegue automático
+        if: ${{ always() }}
+        run: |
+          echo "ℹ️ Render hace auto-despliegue (CD nativo) en cada push a main"
+          echo "   cuando el repositorio está conectado al dashboard de Render."
+          echo "   Si usas deploy hooks, configura RENDER_DEPLOY_HOOK_API y"
+          echo "   RENDER_DEPLOY_HOOK_FRONTEND como secretos del repositorio."

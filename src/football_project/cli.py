@@ -51,21 +51,18 @@ def save_quality_report(output: Path, data, validos, errores, metrics) -> None:
 
 
 def train_model(validos, model_dir: Path) -> None:
-    from football_project.ml.trainers.match_trainer import (
-        DEFAULT_PARAM_GRID,
-        MatchTrainer,
-    )
+    from football_project.ml.trainer import Trainer
 
-    trainer = MatchTrainer(name="XGB", version="1.0.0")
-    results = trainer.train(validos, DEFAULT_PARAM_GRID)
+    trainer = Trainer(name="XGB", version="1.0.0")
+    results = trainer.train(validos)
     trainer.save_bundle(results, model_dir)
     logger.info("Modelo guardado en: %s", model_dir)
 
 
 def predict_last_match(validos, model_dir: Path) -> None:
-    from football_project.ml.predictors.match_predictor import MatchPredictor
+    from football_project.ml.predictor import Predictor
 
-    predictor = MatchPredictor(
+    predictor = Predictor(
         model_dir / "model.joblib",
         model_dir / "manifest.json",
     )

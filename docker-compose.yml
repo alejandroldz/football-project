@@ -1,0 +1,83 @@
+# docker-compose.yml
+# Orquesta la API (FastAPI) y el frontend (Streamlit) para despliegue en servidor.
+#
+# Uso rápido:
+#   1. cp .env.docker.example .env
+#   2. edita .env con tus claves (NVIDIA_API_KEY, GROQ_API_KEY, etc.)
+#   3. docker compose up -d --build
+#
+# Servicios expuestos:
+#   - API:    http://localhost:8000  (docs en /docs)
+#   - Front:  http://localhost:8501  (Streamlit)
+
+services:
+  # ---------------------------------------------------------------------------
+  # API — FastAPI + uvicorn
+  # ---------------------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: football-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - PYTHONPATH=/app/src
+    volumes:
+      # Persistir datos y modelo entre reinicios (opcional; comenta si no necesitas persistencia)
+      - football_data:/app/data
+      - football_models:/app/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - football-net
+
+  # ---------------------------------------------------------------------------
+  # Frontend — Streamlit
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: football-frontend
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    environment:
+      - PYTHONPATH=/app/src
+      # La frontend llama a la API por el nombre del servicio en la red Docker
+      - API_URL=http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - football-net
+
+# -----------------------------------------------------------------------------
+# Volumes con nombre (persistencia de datos y modelo)
+# -----------------------------------------------------------------------------
+volumes:
+  football_data:
+  football_models:
+
+# -----------------------------------------------------------------------------
+# Red interna
+# -----------------------------------------------------------------------------
+networks:
+  football-net:
+    driver: bridge
