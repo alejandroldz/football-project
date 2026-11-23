@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import html
 import os
+import time
+from functools import wraps
 from datetime import datetime
 from typing import Any, Iterable, Sequence
 
@@ -89,6 +91,7 @@ def _call(
     method: str = "GET",
     payload: Any = None,
     params: dict | None = None,
+    timeout: int = REQUEST_TIMEOUT,
 ) -> tuple[Any, str | None]:
     try:
         response = requests.request(
@@ -96,9 +99,11 @@ def _call(
             f"{API_URL}{path}",
             json=payload,
             params=params,
-            timeout=REQUEST_TIMEOUT,
+            timeout=timeout,
         )
         response.raise_for_status()
+        if path == "/health" and response.status_code != 200:
+            return None, f"Health HTTP {response.status_code}"
         return response.json(), None
     except requests.HTTPError as exc:
         detail = ""
@@ -119,34 +124,86 @@ def post(path: str, payload: Any = None, params: dict | None = None):
     return _call(path, method="POST", payload=payload, params=params)
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+LOADING_HTML = """
+<style>
+.lali-loading {padding:clamp(30px,7vw,78px) 20px; margin:24px auto;
+ max-width:680px; text-align:center; color:#f3faf4; background:#0d1611;
+ border:1px solid rgba(163,217,158,.16); border-radius:24px;}
+.lali-loading-ring {width:44px; height:44px; margin:0 auto 22px;
+ border:3px solid rgba(163,217,158,.16); border-top-color:#a3d99e;
+ border-radius:50%; animation:lali-loading-spin 1s linear infinite;}
+.lali-loading h2 {font-size:clamp(24px,5vw,32px); margin:0 0 12px; padding:0;}
+.lali-loading p {color:#94a89a; font-size:15px; line-height:1.6; margin:0;}
+@keyframes lali-loading-spin {to {transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce) {
+ .lali-loading-ring {animation-duration:3s;}}
+</style>
+<div class="lali-loading" role="status" aria-live="polite">
+ <div class="lali-loading-ring" aria-hidden="true"></div>
+ <h2>Cargando…</h2>
+ <p>Estamos conectando con el servidor.<br>El primer arranque puede tardar un poco.</p>
+</div>
+"""
+
+
+class _UncachedResult(Exception):
+    def __init__(self, data, error):
+        super().__init__(error or "Respuesta vacía")
+        self.data = data
+        self.error = error
+
+
+def cache_success(ttl: int):
+    """Keep the existing (data, error) API, but never cache failed/empty results."""
+    def decorate(func):
+        @st.cache_data(ttl=ttl, show_spinner=False)
+        @wraps(func)
+        def cached(*args, **kwargs):
+            data, error = func(*args, **kwargs)
+            if error is not None or data is None or data == {} or data == []:
+                raise _UncachedResult(data, error)
+            return data, error
+
+        @wraps(func)
+        def load(*args, **kwargs):
+            try:
+                return cached(*args, **kwargs)
+            except _UncachedResult as exc:
+                return exc.data, exc.error
+
+        load.clear = cached.clear
+        return load
+    return decorate
+
+
+@cache_success(ttl=300)
 def load_overview():
     return _call("/league/overview")
 
 
-@st.cache_data(ttl=600, show_spinner=False)
+@cache_success(ttl=600)
 def load_seasons():
     return _call("/seasons")
 
 
-@st.cache_data(ttl=600, show_spinner=False)
+@cache_success(ttl=600)
 def load_teams():
     return _call("/teams")
 
 
-@st.cache_data(ttl=180, show_spinner=False)
+@cache_success(ttl=180)
 def load_standings(temporada: str | None = None):
     return _call("/standings", params={"temporada": temporada} if temporada else None)
 
 
-@st.cache_data(ttl=180, show_spinner=False)
+@cache_success(ttl=180)
 def load_evolution(temporada: str | None = None):
     return _call(
         "/standings/evolution", params={"temporada": temporada} if temporada else None
     )
 
 
-@st.cache_data(ttl=180, show_spinner=False)
+@cache_success(ttl=180)
 def load_team(equipo: str, temporada: str | None = None, ultimos: int = 12):
     params: dict[str, Any] = {"ultimos": ultimos}
     if temporada:
@@ -154,24 +211,37 @@ def load_team(equipo: str, temporada: str | None = None, ultimos: int = 12):
     return _call(f"/teams/{equipo}/profile", params=params)
 
 
-@st.cache_data(ttl=600, show_spinner=False)
+@cache_success(ttl=600)
 def load_h2h(local: str, visitante: str):
     return _call(f"/h2h/{local}/{visitante}")
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+@cache_success(ttl=3600)
 def load_model_info():
     return _call("/model/info")
 
 
-@st.cache_data(ttl=120, show_spinner=False)
+@cache_success(ttl=120)
 def load_jornada():
     return _call("/next-matches/summary", method="POST")
 
 
-@st.cache_data(ttl=60, show_spinner=False)
 def load_health():
-    return _call("/health")
+    # Always probe live health. A previous successful probe is not readiness now.
+    return _call("/health", timeout=30)
+
+
+def wait_for_backend(attempts: int = 3, delay: float = 2):
+    """Bounded retries: only health is called until the backend is ready."""
+    health, error = None, None
+    for attempt in range(attempts):
+        health, error = load_health()
+        if error is None and health:
+            return health, None
+        if attempt + 1 < attempts:
+            time.sleep(delay)
+    return None, error or "El backend todavía no está listo."
+
 
 
 def clear_cache() -> None:
@@ -185,7 +255,6 @@ def clear_cache() -> None:
         load_h2h,
         load_model_info,
         load_jornada,
-        load_health,
     ):
         loader.clear()
 
