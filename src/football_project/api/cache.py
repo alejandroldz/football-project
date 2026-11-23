@@ -37,24 +37,24 @@ def history(repository):
         return _history(repository, stamp)
 
 
-@lru_cache(maxsize=24)
-def _summary(repository, stamp, kind):
-    df = _history(repository, stamp)
+def _summarize(df, kind):
     if kind == 'metrics':
-        return {'filas': len(df), 'columnas': list(repository.get_all().columns)}
+        return {'filas': len(df), 'columnas': list(df.columns)}
     if kind == 'seasons':
         return {'temporadas': analytics.seasons_summary(df)}
     return analytics.league_overview(df)
+
+
+@lru_cache(maxsize=24)
+def _summary(repository, stamp, kind):
+    df = repository.get_all() if kind == 'metrics' else _history(repository, stamp)
+    return _summarize(df, kind)
 
 
 def summary(repository, kind):
     stamp = version(repository)
     with _lock:
         if stamp is None:
-            df = repository.get_all()
-            if kind == 'metrics':
-                return {'filas': len(df), 'columnas': list(df.columns)}
-            df = analytics.prepare(df)
-            return ({'temporadas': analytics.seasons_summary(df)} if kind == 'seasons'
-                    else analytics.league_overview(df))
+            df = repository.get_all() if kind == 'metrics' else history(repository)
+            return _summarize(df, kind)
         return deepcopy(_summary(repository, stamp, kind))
