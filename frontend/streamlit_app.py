@@ -22,7 +22,7 @@ st.set_page_config(
     page_title="LaLiga Intelligence",
     page_icon=":material/sports_soccer:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 inject_css()
