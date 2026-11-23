@@ -46,6 +46,10 @@ COPY --from=builder /app/.venv /app/.venv
 COPY src/ ./src/
 COPY frontend/ ./frontend/
 
+# Tema de Streamlit (colores, tipografía, radios). Sin esto, en Docker/Render
+# el frontend se vería con el tema por defecto de Streamlit.
+COPY .streamlit/ ./.streamlit/
+
 # El frontend solo consume la API; no necesita data/ ni models/
 # .env no se copia en la imagen; API_URL se inyecta vía docker-compose environment.
 
