@@ -133,3 +133,27 @@ def test_descargar_dataset_with_existing(tmp_path, monkeypatch):
             assert hubo is True
             assert len(df) >= 1
 
+
+
+def test_incremental_recovers_missing_matches_on_last_date(tmp_path, monkeypatch):
+    """Una jornada publicada parcialmente se completa sin duplicar los ya guardados."""
+    from football_project.dataset import descargar_laliga as module
+    output = tmp_path / 'laliga.csv'
+    full = pd.DataFrame({
+        'Date': pd.to_datetime(['2025-01-05'] * 5),
+        'HomeTeam': ['A', 'B', 'C', 'D', 'E'],
+        'AwayTeam': ['F', 'G', 'H', 'I', 'J'],
+        'FTHG': [1] * 5, 'FTAG': [0] * 5, 'FTR': ['H'] * 5,
+        'HxG': [1.] * 5, 'AxG': [.5] * 5, 'temporada': ['2024/2025'] * 5,
+    })
+    existing = full.iloc[:3].rename(columns=module.COLUMNAS_RENOMBRAR)
+    existing.to_csv(output, index=False)
+    monkeypatch.setattr(module, 'OUTPUT_FILE', output)
+    recovered, changed = descargar_dataset(FakeDatasetClient(full), incremental=True)
+    assert changed is True
+    assert len(recovered) == 5
+    assert not recovered.duplicated(['fecha_partido','equipo_local','equipo_visitante']).any()
+    recovered.to_csv(output,index=False)
+    repeated, changed = descargar_dataset(FakeDatasetClient(full), incremental=True)
+    assert changed is False
+    assert len(repeated) == 5
