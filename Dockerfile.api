@@ -18,7 +18,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 
 # Instalar dependencias de producción (sin dev)
-RUN uv sync --frozen --no-dev --no-editable
+# Forma exec: la imagen uv:latest no tiene /bin/sh, así que no se puede usar
+# la forma shell RUN <comando>. Se ejecuta uv directamente.
+RUN ["uv", "sync", "--frozen", "--no-dev", "--no-editable"]
 
 # -----------------------------------------------------------------------------
 # Etapa 2: runtime (imagen ligera)
