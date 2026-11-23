@@ -40,7 +40,7 @@ class NvidiaProvider:
             max_tokens=max_tokens if max_tokens is not None else self.max_tokens,
             parallel_tool_calls=True,
             seed=42,
-            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+            extra_body={"chat_template_kwargs": {"enable_thinking": True}},
         )
         msg = completion.choices[0].message
         tool_calls = []
