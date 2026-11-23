@@ -55,6 +55,7 @@ class NextMatchesGenerator:
         self,
         limite: int | None = None,
         despues_de: pd.Timestamp | None = None,
+        guardar_como_defecto: bool = False,
     ) -> Path:
         """Obtiene los próximos partidos ordenados por fecha, les computa ELO y
         métricas acumuladas y los guarda por el repositorio. Devuelve la ruta.
@@ -65,6 +66,10 @@ class NextMatchesGenerator:
         `despues_de`, si se indica, descarta los partidos con fecha menor o
         igual a esa marca y solo devuelve los partidos jugados a partir de ese
         momento (útil para saltarse el histórico ya procesado).
+
+        `guardar_como_defecto` guarda el resultado en el archivo por defecto
+        (next_matches.csv) aunque haya `limite`, en vez del archivo con el
+        sufijo del límite.
         """
         # Si filtramos por fecha, no limitamos en el proveedor: así no perdemos
         # partidos futuros que queden por detrás de partidos pasados en el CSV
@@ -95,7 +100,9 @@ class NextMatchesGenerator:
         ]
         df_out = pd.DataFrame(filas)
 
-        return self._repositorio.save(df_out, limite=limite)
+        return self._repositorio.save(
+            df_out, limite=None if guardar_como_defecto else limite
+        )
 
     def _cargar_estados(self):
         """Recorre el histórico jugado y deja el rating ELO y el estado de métricas
@@ -227,6 +234,7 @@ def generar_next_matches(
     repositorio: NextMatchesRepository | None = None,
     historico: Path = HISTORICO,
     despues_de: pd.Timestamp | None = None,
+    guardar_como_defecto: bool = False,
 ) -> Path:
     """Función de conveniencia: construye el generador y ejecuta la jornada."""
     if proveedor is None:
@@ -243,4 +251,8 @@ def generar_next_matches(
 
     return NextMatchesGenerator(
         proveedor, repositorio, historico=historico
-    ).generar(limite=limite, despues_de=despues_de)
+    ).generar(
+        limite=limite,
+        despues_de=despues_de,
+        guardar_como_defecto=guardar_como_defecto,
+    )
