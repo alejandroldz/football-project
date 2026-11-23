@@ -52,7 +52,7 @@ def test_convenience_generator_forwards_custom_history(tmp_path, monkeypatch):
     monkeypatch.setattr(next_matches, 'NextMatchesGenerator', constructor)
     result = next_matches.generar_next_matches(provider, 3, repository, history)
     constructor.assert_called_once_with(provider, repository, historico=history)
-    generator.generar.assert_called_once_with(limite=3)
+    generator.generar.assert_called_once_with(limite=3, despues_de=None)
     assert result is generator.generar.return_value
 
 
@@ -65,4 +65,4 @@ def test_convenience_generator_keeps_existing_defaults(monkeypatch):
     monkeypatch.setattr(next_matches, 'NextMatchesGenerator', constructor)
     next_matches.generar_next_matches()
     constructor.assert_called_once_with(provider, repository, historico=next_matches.HISTORICO)
-    constructor.return_value.generar.assert_called_once_with(limite=None)
+    constructor.return_value.generar.assert_called_once_with(limite=None, despues_de=None)
