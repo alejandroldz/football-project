@@ -459,6 +459,20 @@ CSS = """
 .lali-status i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
 .lali-dot-ok { background: #a3d99e; box-shadow: 0 0 10px #a3d99e; }
 .lali-dot-off { background: #fc8181; box-shadow: 0 0 10px #fc8181; }
+/* Keep the desktop layout, but let narrow cards and headings wrap. */
+.lali-crest { flex-shrink: 0; }
+.lali-match-team { min-width: 0; flex: 1; }
+.lali-match-team .lali-strong { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .lali-hero { padding: 1.4rem 1.2rem; border-radius: 20px; }
+  .lali-hero h1 { font-size: clamp(1.65rem, 7.2vw, 2.4rem); overflow-wrap: anywhere; }
+  .lali-section { flex-direction: column; align-items: flex-start; gap: .25rem; }
+  .lali-section h3, .lali-section span { overflow-wrap: anywhere; }
+  .lali-chip { max-width: 100%; flex-wrap: wrap; }
+  .lali-match-header { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .lali-match-date { grid-column: 1 / -1; grid-row: 1; }
+  .lali-kv div { flex-wrap: wrap; gap: .3rem; }
+}
 </style>
 """
 
@@ -570,19 +584,19 @@ def match_card(
     details = kv_list(meta) if meta else ""
     return f"""
     <div class="lali-match">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;">
-        <div style="display:flex;align-items:center;gap:.55rem;">
+      <div class="lali-match-header" style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;">
+        <div class="lali-match-team" style="display:flex;align-items:center;gap:.55rem;">
           {crest(local, 34)}
           <div style="line-height:1.1;">
             <div class="lali-strong" style="font-size:.95rem;">{html.escape(team(local))}</div>
             <div class="lali-muted" style="font-size:.72rem;">local</div>
           </div>
         </div>
-        <div style="text-align:center;color:#94a89a;font-size:.72rem;">
+        <div class="lali-match-date" style="text-align:center;color:#94a89a;font-size:.72rem;">
           {html.escape(weekday(fecha))}<br>
           <span class="lali-strong">{html.escape(short_date(fecha))}</span>
         </div>
-        <div style="display:flex;align-items:center;gap:.55rem;flex-direction:row-reverse;">
+        <div class="lali-match-team" style="display:flex;align-items:center;gap:.55rem;flex-direction:row-reverse;">
           {crest(visitante, 34)}
           <div style="line-height:1.1;text-align:right;">
             <div class="lali-strong" style="font-size:.95rem;">{html.escape(team(visitante))}</div>
@@ -610,6 +624,52 @@ def error_banner(message: str | None) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _is_ranking(option: dict) -> bool:
+    return (
+        isinstance(option.get("yAxis"), dict)
+        and option["yAxis"].get("type") == "category"
+        and len(option.get("series", [])) == 1
+        and option["series"][0].get("type") == "bar"
+    )
+
+
+def season_rates(seasons: pd.DataFrame) -> pd.DataFrame:
+    """Compare complete and partial seasons using the same per-match unit."""
+    valid = seasons.dropna(subset=["partidos", "goles", "xg_total"])
+    valid = valid.loc[valid["partidos"] > 0].copy()
+    valid["xG por partido"] = (valid["xg_total"] / valid["partidos"]).round(3)
+    valid["Goles por partido"] = (valid["goles"] / valid["partidos"]).round(3)
+    return valid
+
+
+def _render_chart(option: dict, *, height: int, alt: str) -> None:
+    """Keep labels inside narrow chart containers without changing the data."""
+    mobile: dict[str, Any] = {}
+    if "legend" in option:
+        mobile["legend"] = {
+            "type": "scroll",
+            "top": "auto" if "bottom" in option["legend"] else 0,
+            "bottom": option["legend"].get("bottom", "auto"),
+        }
+    if "radar" in option:
+        mobile["radar"] = {
+            "radius": "50%",
+            "axisName": {"width": 64, "overflow": "break", "fontSize": 10},
+        }
+    series = option.get("series", [])
+    if not _is_ranking(option) and any(item.get("type") in ("bar", "scatter") for item in series):
+        mobile["series"] = [
+            {"label": {"show": False}, "emphasis": {"label": {"show": False}}}
+            for item in series
+        ]
+    # An empty fallback restores desktop options when the container grows again.
+    responsive = {
+        "baseOption": option,
+        "media": [{"query": {"maxWidth": 360 if _is_ranking(option) else 480}, "option": mobile}, {"option": {}}],
+    }
+    st.echarts_chart(responsive, height=height, alt=alt)
+
+
 def _base(legend: bool = True, tooltip: str = "axis") -> dict:
     option: dict[str, Any] = {
         "backgroundColor": "transparent",
@@ -633,7 +693,7 @@ def _axis(label_color: str = MUTED) -> dict:
     return {
         "axisLine": {"lineStyle": {"color": GRID}},
         "axisTick": {"show": False},
-        "axisLabel": {"color": label_color, "fontSize": 11},
+        "axisLabel": {"color": label_color, "fontSize": 11, "hideOverlap": True},
         "splitLine": {"lineStyle": {"color": GRID}},
     }
 
@@ -686,15 +746,15 @@ def chart_ranking(
             },
             "label": {
                 "show": True,
-                "position": "right",
-                "color": TEXT,
-                "fontSize": 11,
+                "position": "insideRight",
+                "color": "#06120a",
+                "fontSize": 10,
                 "fontWeight": 700,
-                "formatter": f"{{c}}{suffix}",
+                "formatter": f"{{@[1]}}{suffix}",
             },
         }
     ]
-    st.echarts_chart(option, height=height, alt=alt or f"{value_col} por {label_col}")
+    _render_chart(option, height=height, alt=alt or f"{value_col} por {label_col}")
 
 
 def chart_season_goals(df: pd.DataFrame, height: int = 380) -> None:
@@ -736,7 +796,7 @@ def chart_season_goals(df: pd.DataFrame, height: int = 380) -> None:
             "areaStyle": {"color": gradient("rgba(99,179,237,0.28)", "rgba(99,179,237,0)", horizontal=False)},
         },
     ]
-    st.echarts_chart(option, height=height, alt="Goles totales y media por partido en cada temporada")
+    _render_chart(option, height=height, alt="Goles totales y media por partido en cada temporada")
 
 
 def chart_donut(
@@ -785,7 +845,7 @@ def chart_donut(
                 },
             }
         ]
-    st.echarts_chart(option, height=height, alt=alt or "Distribución")
+    _render_chart(option, height=height, alt=alt or "Distribución")
 
 
 def chart_line(
@@ -828,7 +888,7 @@ def chart_line(
             }
         series.append(item)
     option["series"] = series
-    st.echarts_chart(
+    _render_chart(
         option,
         height=height,
         alt=alt or f"Evolución de {', '.join(ys)}",
@@ -874,7 +934,7 @@ def chart_gauge(value: float | None, label: str, color: str, height: int = 190) 
             }
         ],
     }
-    st.echarts_chart(option, height=height, alt=f"{label}: {share:.0f}%")
+    _render_chart(option, height=height, alt=f"{label}: {share:.0f}%")
 
 
 def chart_radar(
@@ -927,7 +987,7 @@ def chart_radar(
             }
         ],
     }
-    st.echarts_chart(option, height=height, alt=alt or "Comparativa radar")
+    _render_chart(option, height=height, alt=alt or "Comparativa radar")
 
 
 def chart_scatter(
@@ -940,24 +1000,27 @@ def chart_scatter(
     height: int = 380,
     x_name: str = "",
     y_name: str = "",
+    scale: bool = False,
     alt: str = "",
 ) -> None:
     data = df[[x, y, label]].dropna().copy()
     option = _base(legend=False, tooltip="item")
-    option["grid"] = {"left": 8, "right": 24, "top": 34, "bottom": 8, "containLabel": True}
+    option["grid"] = {"left": 8, "right": 24, "top": 34, "bottom": 36, "containLabel": True}
     option["dataset"] = {"source": data}
     option["xAxis"] = {
         "type": "value",
         "name": x_name,
+        "scale": scale,
         "nameLocation": "middle",
         "nameGap": 26,
-        "nameTextStyle": {"color": MUTED, "fontSize": 11},
+        "nameTextStyle": {"color": MUTED, "fontSize": 11, "align": "left"},
         **_axis(),
     }
     option["yAxis"] = {
         "type": "value",
         "name": y_name,
-        "nameTextStyle": {"color": MUTED, "fontSize": 11},
+        "scale": scale,
+        "nameTextStyle": {"color": MUTED, "fontSize": 11, "align": "left"},
         **_axis(),
     }
     option["series"] = [
@@ -981,7 +1044,7 @@ def chart_scatter(
             },
         }
     ]
-    st.echarts_chart(option, height=height, alt=alt or f"{y} frente a {x}")
+    _render_chart(option, height=height, alt=alt or f"{y} frente a {x}")
 
 
 def chart_grouped_bars(
@@ -1014,12 +1077,12 @@ def chart_grouped_bars(
                 "position": "top",
                 "color": MUTED,
                 "fontSize": 10,
-                "formatter": f"{{c}}{suffix}",
+                "formatter": f"{{@{column}}}{suffix}",
             },
         }
         for index, column in enumerate(ys)
     ]
-    st.echarts_chart(option, height=height, alt=alt or f"{', '.join(ys)} por {x}")
+    _render_chart(option, height=height, alt=alt or f"{', '.join(ys)} por {x}")
 
 
 def chart_stacked_bars(
@@ -1034,7 +1097,10 @@ def chart_stacked_bars(
 ) -> None:
     """Barras 100% apiladas (porcentajes por categoría)."""
     option = _base(legend=True)
-    option["dataset"] = {"source": df}
+    data = df.copy()
+    for index, column in enumerate(ys):
+        data[f"label_{index}"] = data[column].round(0)
+    option["dataset"] = {"source": data}
     option["xAxis"] = {"type": "category", **_axis()}
     option["yAxis"] = {
         "type": "value",
@@ -1059,13 +1125,13 @@ def chart_stacked_bars(
                 "color": "#06120a",
                 "fontSize": 10,
                 "fontWeight": 700,
-                "formatter": f"{{c}}{suffix}",
+                "formatter": f"{{@label_{index}}}{suffix}",
             },
             "emphasis": {"focus": "series"},
         }
         for index, column in enumerate(ys)
     ]
-    st.echarts_chart(
+    _render_chart(
         option, height=height, alt=alt or f"Composición porcentual de {', '.join(ys)}"
     )
 
@@ -1122,7 +1188,7 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
             for index, item in enumerate(series)
         ],
     }
-    st.echarts_chart(option, height=height, alt="Evolución de la posición de cada equipo por jornada")
+    _render_chart(option, height=height, alt="Evolución de la posición de cada equipo por jornada")
 
 
 def chart_probabilities(
@@ -1168,6 +1234,6 @@ def chart_probabilities(
         }
         for index, column in enumerate(columns)
     ]
-    st.echarts_chart(
+    _render_chart(
         option, height=height, alt=alt or "Probabilidades 1X2 por partido"
     )
