@@ -110,8 +110,9 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     fake_trainer.save_bundle.side_effect = lambda result, path: events.append('save')
     factory = Mock(return_value=fake_trainer)
     monkeypatch.setattr(trainer, 'Trainer', factory)
-    def fixtures(self, limite=None, despues_de=None):
-        assert limite is None
+    def fixtures(self, limite=None, despues_de=None, guardar_como_defecto=False):
+        assert limite == pipeline.PROXIMOS_PARTIDOS
+        assert guardar_como_defecto is True
         assert len(pd.read_csv(self._historico)) == len(data)
         events.append('fixtures')
         path = Path('data/next/next_matches.csv')
