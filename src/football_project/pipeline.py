@@ -1,0 +1,135 @@
+"""Actualización incremental aislada. Nada se publica hasta completar los pasos."""
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import logging
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from football_project.cache_config import CACHE_VERSION_PATH
+
+log = logging.getLogger(__name__)
+
+
+def update():
+    from football_project.dataset.config import DatasetConfig
+    from football_project.dataset.descargar_laliga import descargar_dataset
+    from football_project.dataset.scripts.elo import calcular_elo
+    from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
+    from football_project.ml.trainer import Trainer
+    from football_project.ml.predictor import Predictor
+    from football_project.next_matches.factory import create_next_matches_provider
+    from football_project.next_matches.next_matches_generator import NextMatchesGenerator
+    from football_project.repositories.factory import create_repository, create_next_matches_repository
+
+    raw = Path(DatasetConfig.OUTPUT_RAW)
+    features = Path(DatasetConfig.OUTPUT_FEATURES)
+    for path in (raw, features, Path(DatasetConfig.OUTPUT_ELO)):
+        if path.is_absolute() or '..' in path.parts:
+            raise ValueError('Las rutas del pipeline deben ser relativas al repositorio')
+    if not raw.is_file() or not features.is_file():
+        raise FileNotFoundError('Se requiere el histórico existente: no se permite descarga completa')
+    repository = create_repository(path=features)
+    old = create_repository(path=raw).get_all()
+    log.info('1/4 Dataset incremental: %s partidos existentes', len(old))
+    data, changed = descargar_dataset(incremental=True)
+    keys = ['fecha_partido', 'equipo_local', 'equipo_visitante']
+    import pandas as pd
+    def match_keys(frame):
+        values = frame[keys].copy()
+        values['fecha_partido'] = pd.to_datetime(values['fecha_partido']).dt.strftime('%Y-%m-%d')
+        return set(values.astype(str).itertuples(index=False, name=None))
+    old_keys, new_keys = match_keys(old), match_keys(data)
+    if len(data) < len(old) or data.duplicated(keys).any() or not old_keys <= new_keys:
+        raise ValueError('Histórico reducido o con partidos duplicados')
+    if changed:
+        repository.save(data, raw)
+        elo = calcular_elo(data)
+        repository.save(elo, DatasetConfig.OUTPUT_ELO)
+        repository.save(calcular_metricas(elo), features)
+        log.info('2/4 Reentrenamiento con %s partidos', len(data))
+        manifest = json.loads(Path('models/manifest.json').read_text())
+        version = datetime.now(timezone.utc).strftime('%Y.%m.%d.%H%M%S%f')
+        trainer = Trainer(name=manifest['name'], version=version)
+        result = trainer.train_from_repository(repository)
+        trainer.save_bundle(result, Path('models'))
+    else:
+        log.info('2/4 Sin partidos nuevos: no se reentrena')
+    log.info('3/4 Próximos partidos con histórico actualizado')
+    target = NextMatchesGenerator(
+        create_next_matches_provider(), create_next_matches_repository(), historico=raw
+    ).generar()
+    fixtures = create_repository(path=target).get_all()
+    predictor = Predictor(Path('models/model.joblib'), Path('models/manifest.json'))
+    missing = set(predictor.manifest['feature_columns']) - set(fixtures.columns)
+    if missing:
+        raise ValueError(f'Próximos partidos sin features: {sorted(missing)}')
+    for _, row in fixtures.iterrows():
+        prediction = predictor.predict(row)
+        probs = [prediction.probabilidad_local, prediction.probabilidad_empate, prediction.probabilidad_visitante]
+        if not all(0 <= p <= 1 for p in probs) or abs(sum(probs) - 1) > 1e-5:
+            raise ValueError('Probabilidades inválidas')
+    log.info('4/4 Validado: %s próximos partidos', len(fixtures))
+
+
+def run(root=Path.cwd(), timeout=1800):
+    """Ejecuta en copia temporal; restaura bytes originales si la publicación falla."""
+    root = Path(root).resolve()
+    with tempfile.TemporaryDirectory(prefix='football-update-') as tmp:
+        stage = Path(tmp)
+        for folder in ('data', 'models'):
+            shutil.copytree(root / folder, stage / folder)
+        env = os.environ.copy()
+        env['PYTHONPATH'] = str(Path(__file__).resolve().parents[1])
+        subprocess.run([sys.executable, '-m', 'football_project.pipeline', '--worker'],
+                       cwd=stage, env=env, check=True, timeout=timeout)
+        changes = [p.relative_to(stage) for folder in ('data', 'models')
+                   for p in (stage / folder).rglob('*') if p.is_file()
+                   and (not (root / p.relative_to(stage)).exists()
+                        or p.read_bytes() != (root / p.relative_to(stage)).read_bytes())]
+        if not changes:
+            log.info('Sin cambios: no se publica nada')
+            return []
+        flag = CACHE_VERSION_PATH
+        digest = hashlib.sha256()
+        for p in sorted(changes):
+            digest.update(str(p).encode())
+            digest.update((stage / p).read_bytes())
+        (stage / flag).write_text(json.dumps({'version': digest.hexdigest()}) + '\n')
+        changes.append(flag)
+        originals = {p: (root / p).read_bytes() if (root / p).exists() else None for p in changes}
+        try:
+            for p in changes:
+                (root / p).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(stage / p, root / p)
+        except BaseException:
+            for p, content in originals.items():
+                if content is None:
+                    (root / p).unlink(missing_ok=True)
+                else:
+                    (root / p).write_bytes(content)
+            raise
+        log.info('Publicados %s archivos: %s', len(changes), ', '.join(map(str, changes)))
+        return changes
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--worker', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--timeout', type=int, default=1800)
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
+    try:
+        update() if args.worker else run(timeout=args.timeout)
+    except Exception:
+        log.exception('Pipeline fallido. No se publican resultados parciales.')
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()
