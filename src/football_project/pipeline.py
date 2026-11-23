@@ -23,9 +23,8 @@ def update():
     from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
     from football_project.ml.trainer import Trainer
     from football_project.ml.predictor import Predictor
-    from football_project.next_matches.factory import create_next_matches_provider
-    from football_project.next_matches.next_matches_generator import NextMatchesGenerator
-    from football_project.repositories.factory import create_repository, create_next_matches_repository
+    from football_project.next_matches.next_matches_generator import generar_next_matches
+    from football_project.repositories.factory import create_repository
 
     raw = Path(DatasetConfig.OUTPUT_RAW)
     features = Path(DatasetConfig.OUTPUT_FEATURES)
@@ -61,9 +60,7 @@ def update():
     else:
         log.info('2/4 Sin partidos nuevos: no se reentrena')
     log.info('3/4 Próximos partidos con histórico actualizado')
-    target = NextMatchesGenerator(
-        create_next_matches_provider(), create_next_matches_repository(), historico=raw
-    ).generar()
+    target = generar_next_matches(historico=raw)
     fixtures = create_repository(path=target).get_all()
     predictor = Predictor(Path('models/model.joblib'), Path('models/manifest.json'))
     missing = set(predictor.manifest['feature_columns']) - set(fixtures.columns)
