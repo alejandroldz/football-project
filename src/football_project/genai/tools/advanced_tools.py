@@ -126,6 +126,15 @@ class AdvancedTools:
             "data": tabla.to_dict(orient="records"),
         }
 
+    def get_temporadas_disponibles(self) -> dict[str, Any]:
+        """Devuelve la lista de temporadas disponibles en el dataset."""
+        df = _df(self.repository)
+        temporadas = sorted(df["temporada"].dropna().astype(str).unique().tolist())
+        return {
+            "temporadas": temporadas,
+            "total": len(temporadas),
+        }
+
     def get_clasificacion_casa(
         self, temporada: str | None = None
     ) -> dict[str, Any]:
@@ -762,6 +771,10 @@ def get_clasificacion(repository, temporada: str | None = None) -> dict[str, Any
     return AdvancedTools(repository).get_clasificacion(temporada=temporada)
 
 
+def get_temporadas_disponibles(repository) -> dict[str, Any]:
+    return AdvancedTools(repository).get_temporadas_disponibles()
+
+
 def get_clasificacion_casa(repository, temporada: str | None = None) -> dict[str, Any]:
     return AdvancedTools(repository).get_clasificacion_casa(temporada=temporada)
 
@@ -839,6 +852,14 @@ def get_peores_equipos_por_metrica(repository, **kwargs) -> dict[str, Any]:
 # ======================================================================
 
 ADVANCED_TOOL_DEFINITIONS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_temporadas_disponibles",
+            "description": "Devuelve la lista de temporadas disponibles en el dataset.",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
     {
         "type": "function",
         "function": {
