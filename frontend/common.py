@@ -226,20 +226,28 @@ def load_jornada():
     return _call("/next-matches/summary", method="POST")
 
 
-def load_health():
+def load_health(timeout: float = 15):
     # Always probe live health. A previous successful probe is not readiness now.
-    return _call("/health", timeout=30)
+    return _call("/health", timeout=timeout)
 
 
-def wait_for_backend(attempts: int = 3, delay: float = 2):
-    """Bounded retries: only health is called until the backend is ready."""
-    health, error = None, None
-    for attempt in range(attempts):
-        health, error = load_health()
+def wait_for_backend(max_wait: float = 240, delay: float = 5):
+    """Wait through cold starts, even when the platform returns fast HTTP 503s."""
+    if max_wait <= 0 or delay <= 0:
+        raise ValueError("max_wait and delay must be positive")
+    deadline = time.monotonic() + max_wait
+    error = None
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        health, error = load_health(timeout=min(15, remaining))
         if error is None and health:
             return health, None
-        if attempt + 1 < attempts:
-            time.sleep(delay)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(delay, remaining))
     return None, error or "El backend todavía no está listo."
 
 
@@ -1306,4 +1314,3 @@ def chart_probabilities(
     _render_chart(
         option, height=height, alt=alt or "Probabilidades 1X2 por partido"
     )
-
