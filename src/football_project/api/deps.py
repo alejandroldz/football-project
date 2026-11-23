@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from football_project.api.cache import cache_flag
 from football_project.genai.client import LLMClient
 from football_project.genai.football_analyst import FootballAnalyst
 from football_project.ml.predictor import Predictor
@@ -19,11 +20,20 @@ def get_next_matches_repository():
     return create_next_matches_repository()
 
 
-@lru_cache(maxsize=1)
 def get_predictor():
     """Predictor del modelo ML cargado desde models/."""
     model_dir = Path("models")
-    return Predictor(model_dir / "model.joblib", model_dir / "manifest.json")
+    paths = (model_dir / "model.joblib", model_dir / "manifest.json")
+    stamp = tuple((p.stat().st_mtime_ns, p.stat().st_size, p.stat().st_ino) for p in paths)
+    return _load_predictor((stamp, cache_flag()))
+
+
+@lru_cache(maxsize=1)
+def _load_predictor(stamp):
+    return Predictor(Path("models/model.joblib"), Path("models/manifest.json"))
+
+
+get_predictor.cache_clear = _load_predictor.cache_clear
 
 
 @lru_cache(maxsize=1)
