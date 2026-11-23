@@ -1,8 +1,8 @@
 {
     "name": "model",
-    "version": "1.0.0",
+    "version": "2026.11.23.182719056195",
     "model_type": "XGBClassifier",
-    "artifact": "models\\model.joblib",
+    "artifact": "models/model.joblib",
     "target": "resultado_final",
     "class_labels": [
         "A",
@@ -201,8 +201,8 @@
         }
     },
     "metrics": {
-        "cv_accuracy": 0.5251748251748252,
-        "test_accuracy": 0.5333333333333333,
-        "test_log_loss": 0.9663205742835999
+        "cv_accuracy": 0.5270506108202444,
+        "test_accuracy": 0.536046511627907,
+        "test_log_loss": 0.966844379901886
     }
 }
