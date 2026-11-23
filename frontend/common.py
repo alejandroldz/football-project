@@ -9,8 +9,11 @@ from __future__ import annotations
 import html
 import os
 import time
+from queue import Queue
+from threading import Thread
+from urllib.parse import urlsplit
 from functools import wraps
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Iterable, Sequence
 
 import pandas as pd
@@ -86,6 +89,50 @@ TEAM_NAMES = {
 # ---------------------------------------------------------------------------
 
 
+# Best-effort diagnostics must never block the readiness loop.
+_PROBE_LOGS = Queue(maxsize=128)
+
+
+def _write_probe_log(message):
+    try:
+        print(message, flush=True)
+    except Exception:
+        pass
+
+
+def _probe_log_writer(queue=_PROBE_LOGS):
+    while True:
+        message = queue.get()
+        try:
+            _write_probe_log(message)
+        finally:
+            queue.task_done()
+
+
+try:
+    Thread(target=_probe_log_writer, daemon=True, name="readiness-log").start()
+except Exception:
+    pass
+
+
+def _log_probe(url, started, result):
+    try:
+        parsed = urlsplit(url)
+        host = parsed.hostname or "unknown"
+        if ":" in host:
+            host = f"[{host}]"
+        port = f":{parsed.port}" if parsed.port is not None else ""
+        safe_url = f"{parsed.scheme}://{host}{port}{parsed.path}"
+        safe_url = "".join(c for c in safe_url if c.isprintable())[:200]
+        _PROBE_LOGS.put_nowait(
+            f"[backend-readiness] at={datetime.now(timezone.utc).isoformat()} "
+            f"url={safe_url} duration_s={time.monotonic() - started:.3f} "
+            f"result={result}"
+        )
+    except Exception:
+        pass
+
+
 def _call(
     path: str,
     method: str = "GET",
@@ -93,6 +140,8 @@ def _call(
     params: dict | None = None,
     timeout: int = REQUEST_TIMEOUT,
 ) -> tuple[Any, str | None]:
+    probe_started = time.monotonic() if path == "/health" else None
+    probe_result = "no response"
     try:
         response = requests.request(
             method,
@@ -101,11 +150,13 @@ def _call(
             params=params,
             timeout=timeout,
         )
+        probe_result = f"HTTP {response.status_code}"
         response.raise_for_status()
         if path == "/health" and response.status_code != 200:
             return None, f"Health HTTP {response.status_code}"
         return response.json(), None
     except requests.HTTPError as exc:
+        probe_result = f"{probe_result}; exception={type(exc).__name__}"
         detail = ""
         try:
             detail = str(exc.response.json().get("detail", ""))
@@ -113,7 +164,11 @@ def _call(
             detail = ""
         return None, detail or f"HTTP {exc.response.status_code}"
     except requests.RequestException as exc:
+        probe_result = f"{probe_result}; exception={type(exc).__name__}"
         return None, str(exc)
+    finally:
+        if probe_started is not None:
+            _log_probe(f"{API_URL}{path}", probe_started, probe_result)
 
 
 def get(path: str, params: dict | None = None):
@@ -248,7 +303,9 @@ def wait_for_backend(max_wait: float = 240, delay: float = 5):
         if remaining <= 0:
             break
         time.sleep(min(delay, remaining))
-    return None, error or "El backend todavía no está listo."
+    error = error or "El backend todavía no está listo."
+    _log_probe(f"{API_URL}/health", deadline - max_wait, "wait_exhausted; last_health_error=see_previous_probe")
+    return None, error
 
 
 
