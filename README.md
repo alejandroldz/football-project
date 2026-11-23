@@ -50,6 +50,9 @@ El proyecto está separado en capas sencillas:
   son `groq`, `huggingface`, `nvidia` y `mock`.
 - **Pipeline de calidad** (`loader.py`, `validate.py`, `metrics.py` y
   `cli.py`): carga, valida, calcula métricas y expone el CLI.
+- **API** (`api/`): expone los servicios de datos, ML y GenAI mediante FastAPI.
+- **Frontend** (`frontend/`): aplicación Streamlit (`LaLiga Insights`) que
+  consume la API.
 
 ### Modelos de lenguaje disponibles 
 
@@ -73,7 +76,7 @@ con `LLM_PROVIDER`.
 Descargar datos, calcular Elo y generar métricas:
 
 ```bash
-uv run python -m football_project.dataset.main --output data/processed/laliga_features.csv --output-raw data/raw/laliga.csv --output-elo data/raw/laliga_elo.csv
+uv run python -m football_project.dataset.main --output data/processed/laliga_features.csv 
 ```
 
 Limpiar y validar un CSV:
@@ -99,6 +102,48 @@ Para usar el analista GenAI, configura primero `LLM_PROVIDER` y su clave en
 
 ```bash
 uv run python -m football_project.genai.main
+```
+
+## API y Frontend
+
+### Levantar la API (FastAPI)
+
+```bash
+uv run football-api
+```
+
+La API queda en `http://localhost:8000` con documentación automática en
+`/docs` y `/redoc`. Principales endpoints:
+
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| `GET` | `/` o `/health` | Health check |
+| `GET` | `/metrics` | Resumen del dataset cargado |
+| `GET` | `/matches/{local}/{visitante}?fecha=…` | Partido histórico del repositorio |
+| `GET` | `/next-matches` | Próximos partidos de LaLiga |
+| `POST` | `/predict` | Predicción 1X2 de un partido |
+| `POST` | `/next-matches/predict` | Predicción de todos los próximos partidos |
+| `POST` | `/next-matches/analyze` | Predicción + análisis LLM de un próximo partido |
+| `POST` | `/next-matches/bets` | Predicción + estrategia de apuestas LLM |
+| `POST` | `/chat` | Conversación libre con el agente de lenguaje |
+
+### Levantar el frontend (Streamlit)
+
+```bash
+streamlit run frontend/streamlit_app.py
+```
+
+Abre `LaLiga Insights` en `http://localhost:8501`. Muestra los próximos partidos,
+las predicciones 1X2 del modelo, y tiene un botón por partido para pedir el
+análisis LLM y otro para las apuestas recomendadas. Incluye una pestaña de chat
+para hacer preguntas al agente. Todo consume exclusivamente la API FastAPI.
+
+Para usar el analista GenAI real (análisis, apuestas y chat), configura primero
+`LLM_PROVIDER` y su clave en `.env`. `mock` funciona sin credenciales:
+
+```bash
+copy .env.example .env
+# edita .env con tus claves si quieres usar groq/nvidia/huggingface
 ```
 
 ## Estructura
@@ -149,6 +194,14 @@ football-project/
 │       ├── football_analyst.py
 │       ├── interfaces/llm_provider.py
 │       └── providers/{groq.py,huggingface.py,mock.py,nvidia.py}
+│   ├── api/
+│   │   ├── app.py
+│   │   ├── deps.py
+│   │   ├── main.py
+│   │   └── schemas.py
+├── frontend/
+│   ├── __init__.py
+│   └── streamlit_app.py
 ├── tests/
 ├── .env.example
 ├── AI_USAGE.md
@@ -164,7 +217,7 @@ uv run python -m pytest -q -m "not integration"
 uv run python -m pytest -q --cov=football_project.loader --cov=football_project.validate --cov=football_project.metrics --cov=football_project.cli --cov-report=term-missing --cov-fail-under=60
 ```
 
-La CI ejecuta los tests y exige al menos un 60 % de cobertura en los cuatro
+La CI ejecuta los tests y exige al menos un 60 % de cobertura en los 
 módulos principales. El test `integration` usa el CSV real incluido en `data/`.
 
 El badge de arriba es una imagen que GitHub actualiza automáticamente: muestra
@@ -203,5 +256,143 @@ textual generado por un modelo de lenguaje a través de una API externa.
 - **En CI/tests:** se usa obligatoriamente `LLM_PROVIDER=mock` (sin llamadas
   externas).
 - **Configuración:** `HF_API_KEY`, `HF_MODEL`, `HF_PROVIDER` en `.env` (ver`.env.example`). Nunca se suben tokens al repositorio.
+
+## Despliegue con Docker
+
+El proyecto incluye dos imágenes (API y frontend) orquestadas con Docker Compose, listas para desplegar en un servidor.
+
+### 1. Preparar la configuración
+
+```bash
+cp .env.docker.example .env
+# edita .env con tus claves reales (NVIDIA_API_KEY, GROQ_API_KEY, etc.)
+```
+
+### 2. Construir y levantar
+
+```bash
+docker compose up -d --build
+```
+
+Esto levanta dos servicios:
+
+| Servicio | Puerto | Descripción |
+|----------|--------|-------------|
+| `api` | 8000 | FastAPI + uvicorn (docs en `/docs`) |
+| `frontend` | 8501 | Streamlit (consumió la API) |
+
+La frontend se conecta a la API a través de la red interna Docker (`http://api:8000`), por lo que no necesitas publicar el puerto de la API si solo usas el frontend.
+
+### 3. Comandos útiles
+
+```bash
+# Ver logs
+docker compose logs -f
+
+# Parar servicios
+docker compose stop
+
+# Parar y eliminar contenedores (mantiene volumes)
+docker compose down
+
+# Parar y eliminar todo incl. volumes (borra datos/modelos persistidos)
+docker compose down -v
+
+# Reconstruir tras cambios de código
+docker compose up -d --build
+```
+
+### 4. Estructura de archivos Docker
+
+```
+Dockerfile.api        # Imagen del backend (FastAPI/uvicorn)
+Dockerfile.frontend   # Imagen del frontend (Streamlit)
+docker-compose.yml    # Orquestación de ambos servicios
+.dockerignore         # Archivos excluidos del contexto de build
+.env.docker.example   # Ejemplo de variables de entorno
+```
+
+### 5. Notas de despliegue en servidor
+
+- **Persistencia:** `docker-compose.yml` define volumes nombrados (`football_data`, `football_models`) para que los datos y el modelo ML persistan entre reinicios sin reconstruir la imagen.
+- **Variables de entorno:** el `.env` se monta en ambos contenedores. Cambia `LLM_PROVIDER` y sus claves según el proveedor que quieras usar (`mock` funciona sin credenciales).
+- **Puertos:** expone solo los puertos que necesites (`8000` para la API, `8501` para el frontend). Usa un reverse proxy (Nginx, Traefik, Caddy) frente a ellos si quieres HTTPS o un dominio.
+- **Imagen ligera:** se usa `python:3.12-slim` y `uv` para dependencias, con usuario no root y healthchecks en ambos servicios.
+
+## Despliegue en Render (CD)
+
+Render es una plataforma cloud que despliega directamente desde GitHub. El proyecto incluye un **blueprint** (`render.yaml`) que crea dos servicios web (API + frontend) y un **workflow de CD** (`.github/workflows/cd.yml`).
+
+### 1. Conectar el repositorio a Render
+
+1. Entra en [Render Dashboard](https://dashboard.render.com).
+2. Crea un **Blueprint** o conecta el repositorio de GitHub.
+3. Render detectará `render.yaml` y provisionará dos servicios:
+   - `football-api` (FastAPI, expone `/health`)
+   - `football-frontend` (Streamlit)
+
+### 2. Variables de entorno en Render
+
+En **Render Dashboard > cada servicio > Environment**, añade:
+
+**API (`football-api`)** — variables obligatorias (no las subas a Git):
+- `NVIDIA_API_KEY` (o `GROQ_API_KEY` / `HF_API_KEY` según el proveedor)
+- `NVIDIA_MODEL`, `GROQ_MODEL`, `HF_MODEL`
+- `LLM_PROVIDER` (por defecto `mock` si no quieres claves)
+- `DATABASE_PROVIDER=csv`, `DATABASE_PATH=data/processed/laliga_features.csv`
+- `PYTHONPATH=/app/src`
+
+**Frontend (`football-frontend`)**:
+- `API_URL=https://football-api.onrender.com` (usa la URL real que te asigne Render)
+
+> Las variables no sensibles ya están en `render.yaml`; las sensibles (API keys) configúralas solo en el dashboard de Render.
+
+### 3. CD automático
+
+- **Render hace auto-despliegue** en cada `push` a `main` cuando el repo está conectado (CD nativo).
+- El workflow `.github/workflows/cd.yml` puede disparar desplegues manuales o vía deploy hooks si configuras los secretos `RENDER_DEPLOY_HOOK_API` y `RENDER_DEPLOY_HOOK_FRONTEND` en GitHub.
+
+### 4. Archivos de Render
+
+```
+render.yaml          # Blueprint de Render (dos servicios web + discos persistentes)
+.github/workflows/cd.yml  # Workflow de CD (despliegue opcional vía hook)
+docker/entrypoint.sh # Pobla los volúmenes si están vacíos y arranca uvicorn
+```
+
+### 5. Persistencia de datos y modelos en Render
+
+Los servicios web de Render tienen un sistema de archivos efímero por defecto: al reiniciar o redplegar, se pierden los cambios. Para que los **CSV** (`data/`) y el **modelo ML** (`models/`) persistan, `render.yaml` define dos discos persistentes montados en la API:
+
+| Disco | Ruta montada | Tamaño | Contenido |
+|-------|-------------|--------|-----------|
+| `football-data` | `/app/data` | 1 GB | CSV de entrada, procesados y próximos partidos |
+| `football-models` | `/app/models` | 1 GB | `model.joblib` y `manifest.json` |
+
+El `docker/entrypoint.sh` se encarga de:
+
+1. Si el disco está vacío (primer despliegue), copia los datos y el modelo desde la semilla incluida en la imagen (`/app/data_seed`, `/app/models_seed`).
+2. Si el disco ya tiene datos, los respeta y no los sobrescribe.
+3. Arranca uvicorn.
+
+Esto significa que:
+- El primer despliegue usa los CSV y modelo incluidos en el repositorio.
+- En despliegues posteriores, los datos y el modelo generados o actualizados en el servidor se conservan.
+- Los datos y modelos viajan en la imagen como semilla de respaldo, pero el volumen persistente tiene prioridad en runtime.
+
+> Si prefieres crear los discos desde la UI de Render en lugar de `render.yaml`, ve a **Dashboard > Servicio football-api > Disks** y añade dos discos de 1 GB montados en `/app/data` y `/app/models`.
+
+### 6. Despliegue local con Docker Compose (volumes)
+
+Para probar localmente con persistencia, `docker-compose.yml` ya monta volumes nombrados:
+
+```bash
+cp .env.docker.example .env
+docker compose up -d --build
+```
+
+Los volumes `football_data` y `football_models` se montan en `/app/data` y `/app/models`, igual que en Render.
+
+
 
 

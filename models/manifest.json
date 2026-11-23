@@ -201,8 +201,8 @@
         }
     },
     "metrics": {
-        "cv_accuracy": 0.5204225352112676,
-        "test_accuracy": 0.5294117647058824,
-        "test_log_loss": 0.971031904220581
+        "cv_accuracy": 0.5251748251748252,
+        "test_accuracy": 0.5333333333333333,
+        "test_log_loss": 0.9663205742835999
     }
 }

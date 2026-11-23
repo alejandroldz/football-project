@@ -16,6 +16,7 @@ Uso:
 
 import json
 import re
+import sys
 import unicodedata
 from datetime import date
 from io import StringIO
@@ -23,6 +24,10 @@ from pathlib import Path
 
 import pandas as pd
 import requests
+
+# Permitir importar el diccionario centralizado de equipos al ejecutar el script.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from football_project.dataset.scripts.equipos import EQUIVALENCIAS, normalizar_equipo  # noqa: E402
 
 ANIO_INICIO = 2014
 
@@ -64,35 +69,6 @@ OBLIGATORIAS = [
     "FTHG", "FTAG", "FTR",
 ]
 
-EQUIVALENCIAS = {
-    "ath bilbao": "athletic bilbao",
-    "athletic club": "athletic bilbao",
-    "athletic club bilbao": "athletic bilbao",
-    "ath madrid": "atletico madrid",
-    "atletico de madrid": "atletico madrid",
-    "sociedad": "real sociedad",
-    "la coruna": "deportivo la coruna",
-    "deportivo de la coruna": "deportivo la coruna",
-    "sp gijon": "sporting gijon",
-    "sporting de gijon": "sporting gijon",
-    "espanol": "espanyol",
-    "rcd espanyol": "espanyol",
-    "vallecano": "rayo vallecano",
-    "betis": "real betis",
-    "real betis balompie": "real betis",
-    "celta vigo": "celta",
-    "celta de vigo": "celta",
-    "deportivo alaves": "alaves",
-    "real valladolid": "valladolid",
-    "ud las palmas": "las palmas",
-    "sd eibar": "eibar",
-    "sd huesca": "huesca",
-    "real oviedo": "oviedo",
-    "rcd mallorca": "mallorca",
-    "sevilla fc": "sevilla",
-    "fc barcelona": "barcelona",
-}
-
 OUTPUT_FILE = Path("data/raw/laliga.csv")
 
 
@@ -101,13 +77,6 @@ def descargar_texto(url: str, sesion: requests.Session) -> str:
     respuesta = sesion.get(url, timeout=60)
     respuesta.raise_for_status()
     return respuesta.text
-
-
-def normalizar_equipo(nombre: object) -> str:
-    """Convierte el nombre del equipo a minúsculas y sin acentos."""
-    nombre = unicodedata.normalize("NFKD", str(nombre)).encode("ascii", "ignore").decode()
-    nombre = re.sub(r"[^a-z0-9]+", " ", nombre.lower()).strip()
-    return EQUIVALENCIAS.get(nombre, nombre)
 
 
 def descargar_temporada(anio: int, sesion: requests.Session) -> pd.DataFrame:

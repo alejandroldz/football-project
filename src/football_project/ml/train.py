@@ -1,12 +1,11 @@
 from football_project.repositories.factory import create_repository
-from football_project.ml.trainers.match_trainer import (
-    DEFAULT_PARAM_GRID,
-    MatchTrainer,
-)
+from football_project.ml.trainer import Trainer
 import argparse
 from pathlib import Path
 import logging
 logger = logging.getLogger(__name__)
+
+
 def run():
     parser = argparse.ArgumentParser(description="Train a model for LaLiga match prediction.")
     parser.add_argument("--input", required=False, type=Path, default=None, help="Optional CSV path override.")
@@ -18,12 +17,11 @@ def run():
     args = parser.parse_args()
     
 
-    trainer = MatchTrainer(name=args.name, version=args.version)
+    trainer = Trainer(name=args.name, version=args.version)
     
     repository = create_repository(path=args.input)
     results = trainer.train_from_repository(
         repository,
-        DEFAULT_PARAM_GRID,
         random_state=args.random_state,
         test_size=args.test_size,
     )

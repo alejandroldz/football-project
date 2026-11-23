@@ -1,0 +1,217 @@
+from __future__ import annotations
+
+from collections import deque
+from pathlib import Path
+
+import pandas as pd
+
+from football_project.dataset.scripts.elo import (
+    ELO_INICIAL,
+    actualizar_elo,
+    calcular_elo,
+    expectativa_local,
+)
+from football_project.dataset.scripts.elo import (
+    iniciar_temporada as iniciar_temporada_elo,
+)
+from football_project.dataset.scripts.equipos import (
+    equipos_desconocidos,
+    normalizar_equipo,
+)
+from football_project.dataset.scripts.metricas_acumuladas import (
+    actualizar_equipo,
+    metricas_comparacion,
+    metricas_equipo,
+    metricas_h2h,
+    registro_equipo,
+)
+from football_project.dataset.scripts.metricas_acumuladas import (
+    iniciar_temporada as iniciar_temporada_metricas,
+)
+from football_project.next_matches.interfaces.next_matches_provider import (
+    NextMatchesProvider,
+)
+from football_project.repositories.interfaces.next_matches_repository import (
+    NextMatchesRepository,
+)
+
+HISTORICO = Path("data/raw/laliga.csv")
+
+
+class NextMatchesGenerator:
+    """Calcula ELO y métricas acumuladas de los próximos partidos de LaLiga."""
+
+    def __init__(
+        self,
+        proveedor: NextMatchesProvider,
+        repositorio: NextMatchesRepository,
+        historico: Path = HISTORICO,
+    ) -> None:
+        self._proveedor = proveedor
+        self._repositorio = repositorio
+        self._historico = historico
+
+    def generar(self, limite: int | None = None) -> Path:
+        """Obtiene los próximos partidos ordenados por fecha, les computa ELO y
+        métricas acumuladas y los guarda por el repositorio. Devuelve la ruta.
+
+        `limite` es el número máximo de partidos a devolver (None = todos los
+        disponibles en la fuente).
+        """
+        proximos = self._proveedor.obtener_proximos(limite=limite)
+        if proximos.empty:
+            raise ValueError("No hay próximos partidos disponibles.")
+
+        ratings, estados, enfrentamientos = self._cargar_estados()
+
+        filas = [
+            self._fila_partido(p, ratings, estados, enfrentamientos)
+            for _, p in proximos.iterrows()
+        ]
+        df_out = pd.DataFrame(filas)
+
+        return self._repositorio.save(df_out, limite=limite)
+
+    def _cargar_estados(self):
+        """Recorre el histórico jugado y deja el rating ELO y el estado de métricas
+        acumuladas finales de cada equipo, más el historial de enfrentamientos."""
+        df = pd.read_csv(self._historico, encoding="utf-8-sig")
+        desconocidos = equipos_desconocidos(
+            list(df.get("equipo_local", [])) + list(df.get("equipo_visitante", []))
+        )
+        if desconocidos:
+            print(
+                "Advertencia: equipos no reconocidos en el histórico "
+                f"(se tratan como equipos nuevos): {sorted(desconocidos)}"
+            )
+        df["equipo_local"] = df["equipo_local"].map(normalizar_equipo)
+        df["equipo_visitante"] = df["equipo_visitante"].map(normalizar_equipo)
+
+        df_elo = calcular_elo(df)
+        df_elo["fecha_partido"] = pd.to_datetime(df_elo["fecha_partido"])
+        df_elo = df_elo.sort_values(
+            ["fecha_partido", "equipo_local", "equipo_visitante"]
+        ).reset_index(drop=True)
+
+        ratings: dict[str, float] = {}
+        estados: dict[str, dict] = {}
+        enfrentamientos: dict[tuple[str, str], deque] = {}
+        equipos_anteriores: set[str] = set()
+
+        for temporada, partidos_temporada in df_elo.groupby("temporada", sort=True):
+            equipos = (
+                set(partidos_temporada["equipo_local"])
+                | set(partidos_temporada["equipo_visitante"])
+            )
+            anio = int(temporada.split("/")[0])
+
+            ratings = iniciar_temporada_elo(ratings, equipos, equipos_anteriores)
+            iniciar_temporada_metricas(estados, equipos, anio)
+
+            for fecha, partidos_dia in partidos_temporada.groupby(
+                "fecha_partido", sort=True
+            ):
+                for _, partido in partidos_dia.iterrows():
+                    local = partido["equipo_local"]
+                    visitante = partido["equipo_visitante"]
+
+                    elo_local = ratings[local]
+                    elo_visitante = ratings[visitante]
+                    expectativa = expectativa_local(elo_local, elo_visitante)
+
+                    nuevo_local, nuevo_visitante = actualizar_elo(
+                        elo_local,
+                        elo_visitante,
+                        partido["goles_local"],
+                        partido["goles_visitante"],
+                        expectativa,
+                    )
+                    ratings[local] = nuevo_local
+                    ratings[visitante] = nuevo_visitante
+
+                    actualizar_equipo(estados[local], registro_equipo(partido, True))
+                    actualizar_equipo(estados[visitante], registro_equipo(partido, False))
+
+                    clave = tuple(sorted((local, visitante)))
+                    if clave not in enfrentamientos:
+                        enfrentamientos[clave] = deque(maxlen=3)
+                    r_local = registro_equipo(partido, True)
+                    r_visitante = registro_equipo(partido, False)
+                    enfrentamientos[clave].append(
+                        {
+                            "fecha": fecha,
+                            "local": local,
+                            "visitante": visitante,
+                            "goles_totales": r_local["gf"] + r_local["gc"],
+                            "puntos_local": r_local["puntos"],
+                            "puntos_visitante": r_visitante["puntos"],
+                        }
+                    )
+
+            equipos_anteriores = equipos
+
+        return ratings, estados, enfrentamientos
+
+    def _fila_partido(
+        self, proximo: pd.Series, ratings, estados, enfrentamientos
+    ) -> dict:
+        """Construye la fila de un próximo partido con ELO y métricas previas."""
+        local = proximo["equipo_local"]
+        visitante = proximo["equipo_visitante"]
+        fecha = proximo["fecha_partido"]
+
+        elo_local = ratings.get(local, ELO_INICIAL)
+        elo_visitante = ratings.get(visitante, ELO_INICIAL)
+        expectativa = expectativa_local(elo_local, elo_visitante)
+
+        met_local = metricas_equipo(estados[local], fecha) if local in estados else {}
+        met_visitante = (
+            metricas_equipo(estados[visitante], fecha)
+            if visitante in estados
+            else {}
+        )
+
+        fila = {
+            "fecha_partido": fecha,
+            "equipo_local": local,
+            "equipo_visitante": visitante,
+            "elo_local_pre": elo_local,
+            "elo_visitante_pre": elo_visitante,
+            "elo_diferencia_pre": elo_local - elo_visitante,
+            "elo_expectativa_local_pre": expectativa,
+        }
+
+        for campo, valor in met_local.items():
+            fila[f"{campo}_local_pre"] = valor
+        for campo, valor in met_visitante.items():
+            fila[f"{campo}_visitante_pre"] = valor
+
+        partido_aux = {"elo_local_pre": elo_local, "elo_visitante_pre": elo_visitante}
+        fila.update(metricas_comparacion(met_local, met_visitante, partido_aux))
+
+        clave = tuple(sorted((local, visitante)))
+        historial_h2h = enfrentamientos.get(clave, ())
+        fila.update(metricas_h2h(historial_h2h, local, fecha))
+
+        return fila
+
+
+def generar_next_matches(
+    proveedor: NextMatchesProvider | None = None,
+    limite: int | None = None,
+    repositorio: NextMatchesRepository | None = None,
+) -> Path:
+    """Función de conveniencia: construye el generador y ejecuta la jornada."""
+    if proveedor is None:
+        from football_project.next_matches.factory import create_next_matches_provider
+
+        proveedor = create_next_matches_provider()
+
+    if repositorio is None:
+        from football_project.repositories.factory import (
+            create_next_matches_repository,
+        )
+
+        repositorio = create_next_matches_repository()
+
+    return NextMatchesGenerator(proveedor, repositorio).generar(limite=limite)
