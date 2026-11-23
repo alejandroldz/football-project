@@ -1,0 +1,7 @@
+# Git attributes para evitar problemas de CRLF en Linux/Docker
+# Los Dockerfiles y scripts de shell deben usar LF siempre
+
+Dockerfile* text eol=lf
+docker/entrypoint.sh text eol=lf
+*.sh text eol=lf
+.github/workflows/*.yml text eol=lf
