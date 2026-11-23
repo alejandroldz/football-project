@@ -15,6 +15,8 @@ from football_project.cache_config import CACHE_VERSION_PATH
 
 log = logging.getLogger(__name__)
 
+PROXIMOS_PARTIDOS = 10
+
 
 def update():
     from football_project.dataset.config import DatasetConfig
@@ -75,6 +77,8 @@ def update():
     target = generar_next_matches(
         historico=raw,
         despues_de=despues_de,
+        limite=PROXIMOS_PARTIDOS,
+        guardar_como_defecto=True,
     )
     fixtures = create_repository(path=target).get_all()
     predictor = Predictor(Path('models/model.joblib'), Path('models/manifest.json'))
