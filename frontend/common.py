@@ -1314,3 +1314,4 @@ def chart_probabilities(
     _render_chart(
         option, height=height, alt=alt or "Probabilidades 1X2 por partido"
     )
+
