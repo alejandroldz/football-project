@@ -6,6 +6,10 @@ from typing import Any
 
 from football_project.genai.client import LLMClient
 from football_project.genai.interfaces.llm_provider import LLMProvider
+from football_project.genai.tools.advanced_tools import (
+    ADVANCED_TOOL_DEFINITIONS,
+    AdvancedTools,
+)
 from football_project.genai.tools.data_tools import DATA_TOOL_DEFINITIONS, DataTools
 from football_project.genai.tools.prediction_tools import (
     PREDICTION_TOOL_DEFINITIONS,
@@ -46,8 +50,13 @@ class FootballAgent:
         self.prediction_tools = (
             PredictionTools(predictor, next_repository) if predictor is not None else None
         )
+        self.advanced_tools = (
+            AdvancedTools(repository) if repository is not None else None
+        )
         self.tool_functions = self._build_tool_functions()
-        self.tool_definitions = DATA_TOOL_DEFINITIONS + PREDICTION_TOOL_DEFINITIONS
+        self.tool_definitions = (
+            DATA_TOOL_DEFINITIONS + PREDICTION_TOOL_DEFINITIONS + ADVANCED_TOOL_DEFINITIONS
+        )
 
     def _build_tool_functions(self) -> dict[str, Any]:
         functions: dict[str, Any] = {}
@@ -71,6 +80,30 @@ class FootballAgent:
                         self.repository, **kwargs
                     ),
                     "list_next_matches": self.prediction_tools.list_next_matches,
+                }
+            )
+        if self.advanced_tools is not None:
+            functions.update(
+                {
+                    "get_clasificacion": self.advanced_tools.get_clasificacion,
+                    "get_clasificacion_casa": self.advanced_tools.get_clasificacion_casa,
+                    "get_clasificacion_fuera": self.advanced_tools.get_clasificacion_fuera,
+                    "get_team_stats_extended": self.advanced_tools.get_team_stats_extended,
+                    "get_formulario": self.advanced_tools.get_formulario,
+                    "get_head_to_head": self.advanced_tools.get_head_to_head,
+                    "get_trend_goles": self.advanced_tools.get_trend_goles,
+                    "get_over_under_stats": self.advanced_tools.get_over_under_stats,
+                    "get_ambos_marcan_stats": self.advanced_tools.get_ambos_marcan_stats,
+                    "get_porteria_cero_stats": self.advanced_tools.get_porteria_cero_stats,
+                    "get_resultado_1x2_distribucion": self.advanced_tools.get_resultado_1x2_distribucion,
+                    "get_xg_stats": self.advanced_tools.get_xg_stats,
+                    "get_tiros_stats": self.advanced_tools.get_tiros_stats,
+                    "get_tarjetas_stats": self.advanced_tools.get_tarjetas_stats,
+                    "get_corners_stats": self.advanced_tools.get_corners_stats,
+                    "compare_teams_extended": self.advanced_tools.compare_teams_extended,
+                    "get_resumen_liga": self.advanced_tools.get_resumen_liga,
+                    "get_top_equipos_por_metrica": self.advanced_tools.get_top_equipos_por_metrica,
+                    "get_peores_equipos_por_metrica": self.advanced_tools.get_peores_equipos_por_metrica,
                 }
             )
         return functions
