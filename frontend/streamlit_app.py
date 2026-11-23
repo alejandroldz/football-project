@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from common import API_URL, LOADING_HTML, clear_cache, inject_css, wait_for_backend  # noqa: E402
+from common import API_URL, LOADING_HTML, clear_cache, inject_css, wait_for_backend, wake_backend_in_browser  # noqa: E402
 
 st.set_page_config(
     page_title="LaLiga Intelligence",
@@ -61,6 +61,7 @@ navigation = st.navigation(pages, position="sidebar", expanded=True)
 
 loading = st.empty()
 loading.html(LOADING_HTML)
+wake_backend_in_browser()
 health, health_error = wait_for_backend()
 loading.empty()
 
