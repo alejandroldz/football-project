@@ -20,6 +20,12 @@ jobs:
       - name: Install dependencies
         run: uv sync --dev
       - name: Run tests and coverage
+        # Claves de mentira: los tests simulan la llamada HTTP y solo necesitan
+        # que la clave exista para construir el cliente. No llaman a la API real.
+        env:
+          NVIDIA_API_KEY: ci-clave-falsa
+          GROQ_API_KEY: ci-clave-falsa
+          HF_API_KEY: ci-clave-falsa
         run: >
           uv run python -m pytest -q
           --cov=football_project.loader
