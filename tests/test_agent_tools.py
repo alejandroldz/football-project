@@ -37,7 +37,7 @@ def test_prediction_tool():
     next_repo = create_next_matches_repository()
     from football_project.genai.tools.prediction_tools import PredictionTools
     tools = PredictionTools(pred, next_repo)
-    res = tools.predict_match("real madrid", "celta")
+    res = tools.predict_match("levante", "elche")
     assert res["reliable"] is True
     assert "probabilidad_local" in res
 
