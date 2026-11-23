@@ -94,6 +94,7 @@ class FootballAgent:
             functions.update(
                 {
                     "get_clasificacion": self.advanced_tools.get_clasificacion,
+                    "get_temporadas_disponibles": self.advanced_tools.get_temporadas_disponibles,
                     "get_clasificacion_casa": self.advanced_tools.get_clasificacion_casa,
                     "get_clasificacion_fuera": self.advanced_tools.get_clasificacion_fuera,
                     "get_team_stats_extended": self.advanced_tools.get_team_stats_extended,
