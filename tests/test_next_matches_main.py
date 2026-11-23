@@ -21,9 +21,10 @@ def test_argumentos_with_limite(monkeypatch):
 def test_main_monkeypatched(monkeypatch, tmp_path):
     called = {}
 
-    def fake_generar(self, limite=None):
+    def fake_generar(self, limite=None, despues_de=None):
         called["generar"] = True
         called["limite"] = limite
+        called["despues_de"] = despues_de
         return tmp_path / "next_matches.csv"
 
     monkeypatch.setattr(
@@ -39,8 +40,8 @@ def test_main_monkeypatched(monkeypatch, tmp_path):
         def __init__(self, proveedor, repositorio, historico=None):
             pass
 
-        def generar(self, limite=None):
-            return fake_generar(self, limite)
+        def generar(self, limite=None, despues_de=None):
+            return fake_generar(self, limite, despues_de)
 
     monkeypatch.setattr(
         "football_project.next_matches.main.NextMatchesGenerator", FakeGenerator
@@ -59,8 +60,9 @@ def test_main_monkeypatched(monkeypatch, tmp_path):
 def test_main_with_base_dir(monkeypatch, tmp_path):
     called = {}
 
-    def fake_generar(self, limite=None):
+    def fake_generar(self, limite=None, despues_de=None):
         called["generar"] = True
+        called["despues_de"] = despues_de
         return tmp_path / "next_matches.csv"
 
     monkeypatch.setattr(
@@ -76,8 +78,8 @@ def test_main_with_base_dir(monkeypatch, tmp_path):
         def __init__(self, proveedor, repositorio, historico=None):
             pass
 
-        def generar(self, limite=None):
-            return fake_generar(self, limite)
+        def generar(self, limite=None, despues_de=None):
+            return fake_generar(self, limite, despues_de)
 
     monkeypatch.setattr(
         "football_project.next_matches.main.NextMatchesGenerator", FakeGenerator

@@ -60,7 +60,22 @@ def update():
     else:
         log.info('2/4 Sin partidos nuevos: no se reentrena')
     log.info('3/4 Próximos partidos con histórico actualizado')
-    target = generar_next_matches(historico=raw)
+
+    despues_de = None
+
+    if Path(DatasetConfig.OUTPUT_FEATURES).is_file():
+        df_feat = pd.read_csv(DatasetConfig.OUTPUT_FEATURES)
+
+        if "fecha_partido" in df_feat.columns:
+            despues_de = pd.to_datetime(
+                df_feat["fecha_partido"],
+                errors="coerce",
+            ).max()
+
+    target = generar_next_matches(
+        historico=raw,
+        despues_de=despues_de,
+    )
     fixtures = create_repository(path=target).get_all()
     predictor = Predictor(Path('models/model.joblib'), Path('models/manifest.json'))
     missing = set(predictor.manifest['feature_columns']) - set(fixtures.columns)
