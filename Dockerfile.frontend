@@ -2,20 +2,28 @@
 # Dockerfile para el frontend Streamlit.
 # Se conecta a la API a través de la variable API_URL.
 
-FROM ghcr.io/astral-sh/uv:latest AS builder
+FROM python:3.12-slim AS builder
+
+# Copiar el binario de uv desde su imagen oficial. No se usa esa imagen como
+# base porque es "distroless" (solo contiene uv en /uv, sin shell ni PATH
+# utilizable), lo que rompe los RUN con el error
+#   exec: "uv": executable file not found in $PATH
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_NO_CACHE=0 \
-    UV_PROJECT_ENVIRONMENT=/app/.venv
+    UV_PROJECT_ENVIRONMENT=/app/.venv \
+    UV_PYTHON_DOWNLOADS=0
 
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
 
-# Instalar dependencias de producción (sin dev)
-# Forma exec: la imagen uv:latest no tiene /bin/sh
-RUN ["uv", "sync", "--frozen", "--no-dev", "--no-editable"]
+# Instalar solo las dependencias de producción (sin dev).
+# --no-install-project: el código se ejecuta desde /app/src (PYTHONPATH), así
+# que el builder no necesita el código fuente ni compilar la wheel del proyecto.
+RUN uv sync --frozen --no-dev --no-install-project
 
 FROM python:3.12-slim AS runtime
 
