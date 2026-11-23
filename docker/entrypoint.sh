@@ -15,7 +15,8 @@ if [ -d "$SEED_DATA" ]; then
   echo "==> Verificando volumen de datos en /app/data ..."
   if [ ! -f /app/data/processed/laliga_features.csv ]; then
     echo "    Volumen de datos vacío. Poblando desde semilla..."
-    cp -n "$SEED_DATA"/. /app/data/ 2>/dev/null || true
+    mkdir -p /app/data
+    cp -rn "$SEED_DATA"/. /app/data/
   else
     echo "    Volumen de datos ya poblado. Se conserva."
   fi
@@ -25,7 +26,8 @@ if [ -d "$SEED_MODELS" ]; then
   echo "==> Verificando volumen de modelos en /app/models ..."
   if [ ! -f /app/models/model.joblib ]; then
     echo "    Volumen de modelos vacío. Poblando desde semilla..."
-    cp -n "$SEED_MODELS"/. /app/models/ 2>/dev/null || true
+    mkdir -p /app/models
+    cp -rn "$SEED_MODELS"/. /app/models/
   else
     echo "    Volumen de modelos ya poblado. Se conserva."
   fi
