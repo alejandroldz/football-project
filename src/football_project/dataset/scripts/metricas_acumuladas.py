@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 
 from football_project.dataset.scripts.equipos import normalizar_equipo
+from football_project.dataset.config import DatasetConfig
+from football_project.dataset.devig import probabilidades
 
 
 INPUT_FILE = Path("data/raw/laliga_elo.csv")
@@ -575,8 +577,18 @@ def calcular_metricas(df):
 
     # Reemplazar las métricas si ya existían
     df = df.drop(columns=metricas.columns, errors="ignore")
+    df = pd.concat([df, metricas], axis=1)
 
-    return pd.concat([df, metricas], axis=1)
+    cuotas = ["cuota_local", "cuota_empate", "cuota_visitante"]
+    if set(cuotas).issubset(df.columns):
+        mercado = [
+            probabilidades(*fila, metodo=DatasetConfig.DEVIG)
+            for fila in df[cuotas].itertuples(index=False, name=None)
+        ]
+        columnas = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
+        df[columnas] = pd.DataFrame(mercado, columns=columnas, index=df.index)
+
+    return df
 
 
 def main():

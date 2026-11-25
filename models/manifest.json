@@ -1,6 +1,6 @@
 {
-    "name": "model",
-    "version": "2026.11.23.210718540193",
+    "name": "XGB",
+    "version": "1.0.0",
     "model_type": "XGBClassifier",
     "artifact": "models\\model.joblib",
     "target": "resultado_final",
@@ -170,7 +170,10 @@
         "h2h_partidos_previos_3_pre",
         "h2h_puntos_equipo_local_3_pre",
         "h2h_goles_totales_media_3_pre",
-        "h2h_dias_desde_ultimo_pre"
+        "h2h_dias_desde_ultimo_pre",
+        "prob_local_mercado",
+        "prob_empate_mercado",
+        "prob_visitante_mercado"
     ],
     "categorical_columns": [
         "racha_tipo_local_pre",
@@ -201,8 +204,8 @@
         }
     },
     "metrics": {
-        "cv_accuracy": 0.5242582897033159,
-        "test_accuracy": 0.5383720930232558,
-        "test_log_loss": 0.9676202535629272
+        "cv_accuracy": 0.5280977312390924,
+        "test_accuracy": 0.55,
+        "test_log_loss": 0.9543794989585876
     }
 }

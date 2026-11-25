@@ -56,12 +56,16 @@ COLUMNAS = {
     "AY": "tarjetas_amarillas_visitante",
     "HR": "tarjetas_rojas_local",
     "AR": "tarjetas_rojas_visitante",
+    "B365H": "cuota_local",
+    "B365D": "cuota_empate",
+    "B365A": "cuota_visitante",
 }
 
 NUMERICAS = [
     "FTHG", "FTAG", "HTHG", "HTAG", "HxG", "AxG",
     "HS", "AS", "HST", "AST", "HF", "AF",
     "HC", "AC", "HY", "AY", "HR", "AR",
+    "B365H", "B365D", "B365A",
 ]
 
 OBLIGATORIAS = [

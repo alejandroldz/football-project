@@ -12,3 +12,4 @@ class DatasetConfig:
     OUTPUT_ELO = os.getenv("DATASET_OUTPUT_ELO", "data/raw/laliga_elo.csv")
     OUTPUT_FEATURES = os.getenv("DATASET_OUTPUT_FEATURES", "data/processed/laliga_features.csv")
     INCREMENTAL = os.getenv("DATASET_INCREMENTAL", "true").lower() == "true"
+    DEVIG = os.getenv("DEVIG_METHOD", "proporcional").strip().lower()

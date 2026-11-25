@@ -1,6 +1,9 @@
+import os
+
 from football_project.next_matches.interfaces.next_matches_provider import (
     NextMatchesProvider,
 )
+from football_project.next_matches.interfaces.odds_provider import OddsProvider
 
 
 def create_next_matches_provider(proveedor: str | None = None) -> NextMatchesProvider:
@@ -30,3 +33,32 @@ def create_next_matches_provider(proveedor: str | None = None) -> NextMatchesPro
 
     return FixtureDownloadNextMatchesProvider()
 
+
+def create_odds_provider(proveedor: str | None = None) -> OddsProvider:
+    """Devuelve el proveedor de cuotas 1X2 según ODDS_PROVIDER.
+
+    Valores: football_data (por defecto, sin clave), the_odds_api (requiere
+    THE_ODDS_API_KEY) y mock (tests).
+    """
+    proveedor = proveedor or os.getenv("ODDS_PROVIDER", "football_data")
+
+    if proveedor == "football_data":
+        from football_project.next_matches.providers.odds_football_data import (
+            FootballDataOddsProvider,
+        )
+
+        return FootballDataOddsProvider()
+
+    if proveedor == "the_odds_api":
+        from football_project.next_matches.providers.odds_the_odds_api import (
+            TheOddsApiProvider,
+        )
+
+        return TheOddsApiProvider()
+
+    if proveedor == "mock":
+        from football_project.next_matches.providers.odds_mock import MockOddsProvider
+
+        return MockOddsProvider()
+
+    raise ValueError(f"Proveedor de cuotas no soportado: {proveedor}")

@@ -15,6 +15,7 @@ COLUMNAS = [
     "HS", "AS", "HST", "AST",
     "HF", "AF", "HC", "AC",
     "HY", "AY", "HR", "AR",
+    "B365H", "B365D", "B365A",
 ]
 
 OBLIGATORIAS = [
@@ -74,6 +75,7 @@ class FootballDataMatchProvider:
             "FTHG", "FTAG", "HTHG", "HTAG", "HxG", "AxG",
             "HS", "AS", "HST", "AST", "HF", "AF",
             "HC", "AC", "HY", "AY", "HR", "AR",
+            "B365H", "B365D", "B365A",
         ]
         for columna in numericas:
             if columna in df.columns:

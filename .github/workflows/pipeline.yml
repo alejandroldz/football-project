@@ -2,17 +2,16 @@ name: Pipeline
 
 # Actualización automática del dataset: descarga partidos nuevos de
 # football-data.co.uk (HTTP gratis, sin claves), reentrena el modelo solo si
-# hay partidos nuevos, regenera los próximos partidos y publica todo en main.
+# hay partidos nuevos, regenera los próximos partidos (con cuotas) y publica
+# todo en main.
 # El push a main dispara el auto-despliegue de Render (CD nativo).
 # Si el pipeline falla, no se publica nada (el paso Run pipeline sale con error
 # antes de tocar el repositorio).
 
 on:
   schedule:
-    # Lunes 23:30 hora de Madrid (22:30 UTC en invierno): recoge la jornada del fin de semana.
-    - cron: '30 22 * * 1'
-    # Jueves 07:00 hora de Madrid (06:00 UTC en invierno): recoge los partidos de entre semana.
-    - cron: '0 6 * * 4'
+    # Todos los días a las 12:00 hora de Madrid (11:00 UTC en invierno).
+    - cron: '0 11 * * *'
   workflow_dispatch:  # ejecución manual desde la pestaña Actions
 
 concurrency:
@@ -43,6 +42,10 @@ jobs:
         run: uv sync
 
       - name: Run pipeline
+        env:
+          ODDS_PROVIDER: ${{ vars.ODDS_PROVIDER || 'football_data' }}
+          THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          DEVIG_METHOD: ${{ vars.DEVIG_METHOD || 'proporcional' }}
         run: uv run python -m football_project.pipeline
 
       - name: Commit and push changes
@@ -50,8 +53,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data models
-          if git diff --cached --quiet; then
-            echo "Sin cambios: nada que publicar"
+          if git diff --cached --quiet -- data/next data/raw data/processed models; then
+            echo "Sin cambios en próximos partidos, histórico ni modelos: nada que publicar"
             exit 0
           fi
           git commit -m "Pipeline: actualización automática $(date -u +%Y-%m-%d)"

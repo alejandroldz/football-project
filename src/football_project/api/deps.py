@@ -25,12 +25,12 @@ def get_predictor():
     model_dir = Path("models")
     paths = (model_dir / "model.joblib", model_dir / "manifest.json")
     stamp = tuple((p.stat().st_mtime_ns, p.stat().st_size, p.stat().st_ino) for p in paths)
-    return _load_predictor((stamp, cache_flag()))
+    return _load_predictor(model_dir, (stamp, cache_flag()))
 
 
-@lru_cache(maxsize=1)
-def _load_predictor(stamp):
-    return Predictor(Path("models/model.joblib"), Path("models/manifest.json"))
+@lru_cache(maxsize=2)
+def _load_predictor(model_dir, stamp):
+    return Predictor(model_dir / "model.joblib", model_dir / "manifest.json")
 
 
 get_predictor.cache_clear = _load_predictor.cache_clear

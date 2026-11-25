@@ -40,6 +40,9 @@ COLUMNAS_RENOMBRAR = {
     "AY": "tarjetas_amarillas_visitante",
     "HR": "tarjetas_rojas_local",
     "AR": "tarjetas_rojas_visitante",
+    "B365H": "cuota_local",
+    "B365D": "cuota_empate",
+    "B365A": "cuota_visitante",
 }
 
 

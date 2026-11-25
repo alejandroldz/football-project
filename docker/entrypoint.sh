@@ -20,12 +20,19 @@ if [ -d "$SEED_DATA" ]; then
   else
     echo "    Volumen de datos ya poblado. Se conserva."
   fi
+  # Los próximos partidos los regenera el pipeline diario en CI: se refrescan
+  # desde la semilla para no dejar CSV antiguos (p. ej. sin columnas de cuotas).
+  if [ -d "$SEED_DATA/next" ]; then
+    echo "==> Actualizando próximos partidos desde la semilla ..."
+    mkdir -p /app/data/next
+    cp -f "$SEED_DATA"/next/*.csv /app/data/next/ 2>/dev/null || true
+  fi
 fi
 
 if [ -d "$SEED_MODELS" ]; then
   echo "==> Verificando volumen de modelos en /app/models ..."
   if [ ! -f /app/models/model.joblib ]; then
-    echo "    Volumen de modelos vacío. Poblando desde semilla..."
+    echo "    Volumen de modelos sin modelo entrenado. Poblando desde semilla..."
     mkdir -p /app/models
     cp -rn "$SEED_MODELS"/. /app/models/
   else

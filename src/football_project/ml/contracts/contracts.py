@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 from datetime import date
 
+
 class MatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -169,6 +170,10 @@ class MatchRequest(BaseModel):
     h2h_puntos_equipo_local_3_pre: float | None = None
     h2h_goles_totales_media_3_pre: float | None = None
     h2h_dias_desde_ultimo_pre: float | None = None
+
+    prob_local_mercado: float | None = None
+    prob_empate_mercado: float | None = None
+    prob_visitante_mercado: float | None = None
 
 
 class MatchPrediction(BaseModel):

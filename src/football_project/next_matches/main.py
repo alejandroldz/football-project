@@ -5,7 +5,10 @@ import pandas as pd
 
 from football_project.dataset.config import DatasetConfig
 from football_project.next_matches.config import NEXT_DIR
-from football_project.next_matches.factory import create_next_matches_provider
+from football_project.next_matches.factory import (
+    create_next_matches_provider,
+    create_odds_provider,
+)
 from football_project.next_matches.next_matches_generator import NextMatchesGenerator
 from football_project.repositories.factory import create_next_matches_repository
 
@@ -72,7 +75,11 @@ def main() -> None:
             )
             despues_de = fechas.max()
 
-    NextMatchesGenerator(proveedor, repositorio).generar(
+    NextMatchesGenerator(
+        proveedor,
+        repositorio,
+        proveedor_cuotas=create_odds_provider(),
+    ).generar(
         limite=opciones.limite,
         despues_de=despues_de,
     )

@@ -25,6 +25,7 @@ def update():
     from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
     from football_project.ml.trainer import Trainer
     from football_project.ml.predictor import Predictor
+    from football_project.next_matches.factory import create_odds_provider
     from football_project.next_matches.next_matches_generator import generar_next_matches
     from football_project.repositories.factory import create_repository
 
@@ -54,11 +55,12 @@ def update():
         repository.save(elo, DatasetConfig.OUTPUT_ELO)
         repository.save(calcular_metricas(elo), features)
         log.info('2/4 Reentrenamiento con %s partidos', len(data))
-        manifest = json.loads(Path('models/manifest.json').read_text())
+        model_dir = Path('models')
+        manifest = json.loads((model_dir / 'manifest.json').read_text())
         version = datetime.now(timezone.utc).strftime('%Y.%m.%d.%H%M%S%f')
         trainer = Trainer(name=manifest['name'], version=version)
         result = trainer.train_from_repository(repository)
-        trainer.save_bundle(result, Path('models'))
+        trainer.save_bundle(result, model_dir)
     else:
         log.info('2/4 Sin partidos nuevos: no se reentrena')
     log.info('3/4 Próximos partidos con histórico actualizado')
@@ -79,12 +81,11 @@ def update():
         despues_de=despues_de,
         limite=PROXIMOS_PARTIDOS,
         guardar_como_defecto=True,
+        proveedor_cuotas=create_odds_provider(),
     )
     fixtures = create_repository(path=target).get_all()
-    predictor = Predictor(Path('models/model.joblib'), Path('models/manifest.json'))
-    missing = set(predictor.manifest['feature_columns']) - set(fixtures.columns)
-    if missing:
-        raise ValueError(f'Próximos partidos sin features: {sorted(missing)}')
+    model_dir = Path('models')
+    predictor = Predictor(model_dir / 'model.joblib', model_dir / 'manifest.json')
     for _, row in fixtures.iterrows():
         prediction = predictor.predict(row)
         probs = [prediction.probabilidad_local, prediction.probabilidad_empate, prediction.probabilidad_visitante]
