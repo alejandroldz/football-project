@@ -1,6 +1,7 @@
 import json
 from datetime import date
 from pathlib import Path
+from unittest.mock import Mock
 
 import joblib
 import pandas as pd
@@ -141,6 +142,30 @@ def test_predict_request_probabilities_sum_to_one(tmp_path):
         pred.probabilidad_local + pred.probabilidad_empate + pred.probabilidad_visitante
     )
     assert abs(total - 1.0) < 1e-6
+
+
+def test_predict_request_respeta_orden_del_manifest(tmp_path):
+    feature_cols = ["elo_visitante_pre", "elo_local_pre"]
+    p = _make_bundle(
+        tmp_path,
+        feature_cols=feature_cols,
+        class_labels=["A", "D", "H"],
+    )
+    p.model.predict = Mock(return_value=["H"])
+    p.model.predict_proba = Mock(return_value=[[0.2, 0.5, 0.3]])
+
+    from football_project.ml.contracts.contracts import MatchRequest
+
+    p.predict_request(
+        MatchRequest(elo_local_pre=1.0, elo_visitante_pre=2.0),
+        "A",
+        "B",
+        date(2024, 8, 1),
+    )
+
+    frame = p.model.predict.call_args.args[0]
+    assert list(frame.columns) == feature_cols
+    assert frame.iloc[0].tolist() == [2.0, 1.0]
 
 
 def test_main_block(tmp_path):

@@ -1,10 +1,11 @@
-from football_project.ml.contracts.contracts import MatchPrediction, MatchRequest
-from football_project.ml.interface.predictor import Predictor
-import joblib
-from pathlib import Path
-import pandas as pd
-from datetime import date
 import json
+from datetime import date
+from pathlib import Path
+
+import joblib
+import pandas as pd
+
+from football_project.ml.contracts.contracts import MatchPrediction, MatchRequest
 
 
 class MatchPredictor:
@@ -39,7 +40,9 @@ class MatchPredictor:
             )
 
     def predict(self, row: pd.Series) -> MatchPrediction:
-        input_data = MatchRequest(**row[self.manifest["feature_columns"]].to_dict())
+        columnas = self.manifest["feature_columns"]
+        features = {c: row[c] for c in columnas if c in row.index}
+        input_data = MatchRequest(**features)
         local = row["equipo_local"]
         visitante = row["equipo_visitante"]
         fecha = pd.to_datetime(row["fecha_partido"]).date()
@@ -49,7 +52,8 @@ class MatchPredictor:
         self.validate_features(input_data)
 
         feature_columns = self.manifest["feature_columns"]
-        df_input = pd.DataFrame([input_data.model_dump()], columns=feature_columns)
+        datos = input_data.model_dump()
+        df_input = pd.DataFrame([datos], columns=feature_columns)
         prediction = self.model.predict(df_input)
         prediction_proba = self.model.predict_proba(df_input)
 
@@ -77,8 +81,8 @@ class MatchPredictor:
 
 if __name__ == "__main__":
     raiz = Path.cwd()
-    model_path = Path(raiz) / "models" / "model.joblib"
-    manifest_path = Path(raiz) / "models" / "manifest.json"
+    model_path = raiz / "models" / "model.joblib"
+    manifest_path = raiz / "models" / "manifest.json"
     predictor = MatchPredictor(model_path=model_path, manifest_path=manifest_path)
     
     csv = pd.read_csv(Path(raiz) / "data" / "processed" / "laliga_features.csv")

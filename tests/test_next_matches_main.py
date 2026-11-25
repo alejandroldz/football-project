@@ -35,9 +35,13 @@ def test_main_monkeypatched(monkeypatch, tmp_path):
         "football_project.next_matches.main.create_next_matches_repository",
         lambda base_dir=None: object(),
     )
+    monkeypatch.setattr(
+        "football_project.next_matches.main.create_odds_provider",
+        lambda: object(),
+    )
 
     class FakeGenerator:
-        def __init__(self, proveedor, repositorio, historico=None):
+        def __init__(self, proveedor, repositorio, historico=None, proveedor_cuotas=None):
             pass
 
         def generar(self, limite=None, despues_de=None):
@@ -73,9 +77,13 @@ def test_main_with_base_dir(monkeypatch, tmp_path):
         "football_project.next_matches.main.create_next_matches_repository",
         lambda base_dir=None: object(),
     )
+    monkeypatch.setattr(
+        "football_project.next_matches.main.create_odds_provider",
+        lambda: object(),
+    )
 
     class FakeGenerator:
-        def __init__(self, proveedor, repositorio, historico=None):
+        def __init__(self, proveedor, repositorio, historico=None, proveedor_cuotas=None):
             pass
 
         def generar(self, limite=None, despues_de=None):

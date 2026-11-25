@@ -5,6 +5,7 @@ from pathlib import Path
 from football_project.dataset.providers.mock import MockMatchDataProvider
 from football_project.next_matches.next_matches_generator import NextMatchesGenerator
 from football_project.next_matches.providers.mock import MockNextMatchesProvider
+from football_project.next_matches.providers.odds_mock import MockOddsProvider
 from football_project.repositories.providers.csv_next_matches_repository import (
     CsvNextMatchesRepository,
 )
@@ -146,3 +147,81 @@ def test_generator_breaks_on_malformed_historico(tmp_path: Path):
     gen = NextMatchesGenerator(provider, repo, historico=tmp_path / "hist.csv")
     with pytest.raises(KeyError):
         gen.generar()
+
+
+def test_generator_agrega_cuotas_y_probabilidades(tmp_path: Path):
+    hist = pd.DataFrame(
+        {
+            "temporada": ["2024/2025"],
+            "fecha_partido": ["2024-08-01"],
+            "equipo_local": ["a"],
+            "equipo_visitante": ["b"],
+            "goles_local": [1],
+            "goles_visitante": [0],
+        }
+    )
+    hist.to_csv(tmp_path / "hist.csv", index=False)
+    prox = pd.DataFrame(
+        {
+            "fecha_partido": pd.to_datetime(["2025-01-01"]),
+            "equipo_local": ["a"],
+            "equipo_visitante": ["b"],
+        }
+    )
+    cuotas = pd.DataFrame(
+        {
+            "equipo_local": ["a"],
+            "equipo_visitante": ["b"],
+            "cuota_local": [2.10],
+            "cuota_empate": [3.40],
+            "cuota_visitante": [3.60],
+        }
+    )
+    repo = CsvNextMatchesRepository(base_dir=tmp_path)
+    gen = NextMatchesGenerator(
+        MockNextMatchesProvider(df=prox),
+        repo,
+        historico=tmp_path / "hist.csv",
+        proveedor_cuotas=MockOddsProvider(cuotas),
+    )
+
+    out = pd.read_csv(gen.generar())
+
+    assert {"cuota_local", "cuota_empate", "cuota_visitante"}.issubset(out.columns)
+    probabilidades = out[
+        ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
+    ].iloc[0]
+    assert probabilidades.sum() == pytest.approx(1.0)
+
+
+def test_generator_sin_cuotas_para_algun_partido(tmp_path: Path):
+    hist = pd.DataFrame(
+        {
+            "temporada": ["2024/2025"],
+            "fecha_partido": ["2024-08-01"],
+            "equipo_local": ["a"],
+            "equipo_visitante": ["b"],
+            "goles_local": [1],
+            "goles_visitante": [0],
+        }
+    )
+    hist.to_csv(tmp_path / "hist.csv", index=False)
+    prox = pd.DataFrame(
+        {
+            "fecha_partido": pd.to_datetime(["2025-01-01"]),
+            "equipo_local": ["a"],
+            "equipo_visitante": ["b"],
+        }
+    )
+    repo = CsvNextMatchesRepository(base_dir=tmp_path)
+    gen = NextMatchesGenerator(
+        MockNextMatchesProvider(df=prox),
+        repo,
+        historico=tmp_path / "hist.csv",
+        proveedor_cuotas=MockOddsProvider(),
+    )
+
+    out = pd.read_csv(gen.generar())
+
+    assert "prob_local_mercado" in out.columns
+    assert out["prob_local_mercado"].isna().all()

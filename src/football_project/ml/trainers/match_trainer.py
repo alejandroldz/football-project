@@ -56,7 +56,10 @@ class MatchTrainer:
             "tarjetas_amarillas_local",
             "tarjetas_amarillas_visitante",
             "tarjetas_rojas_local",
-            "tarjetas_rojas_visitante"
+            "tarjetas_rojas_visitante",
+            "cuota_local",
+            "cuota_empate",
+            "cuota_visitante",
         ]
 
         self.TARGET = "resultado_final"
@@ -101,9 +104,9 @@ class MatchTrainer:
         if train.empty or test.empty:
             raise ValueError("Temporal split must contain both train and test rows")
         
-        X_train = train.drop(columns=self.DROP_COLUMS + [self.TARGET])
+        X_train = train.drop(columns=self.DROP_COLUMS + [self.TARGET], errors="ignore")
         y_train = le.transform(train[self.TARGET])
-        X_test = test.drop(columns=self.DROP_COLUMS + [self.TARGET])
+        X_test = test.drop(columns=self.DROP_COLUMS + [self.TARGET], errors="ignore")
         y_test = le.transform(test[self.TARGET])
         
         self._label_encoder = le
@@ -112,6 +115,8 @@ class MatchTrainer:
     def train(self, df, param_grid=DEFAULT_PARAM_GRID, modelo="xgb", min_matches=3, random_state=42, test_size=0.2):
         if modelo != "xgb":
             raise ValueError(f"Unsupported model: {modelo}")
+
+        df = df.copy()
 
         X_train, X_test, y_train, y_test = self.prepare(
             df, test_size, min_matches
@@ -160,7 +165,6 @@ class MatchTrainer:
             "best_params": grid_search.best_params_,
             "min_matches" : min_matches,
             "model": final_model
-            
         }
         return results
 

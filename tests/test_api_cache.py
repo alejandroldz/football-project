@@ -55,7 +55,7 @@ def test_returned_summary_is_not_mutable_cache(tmp_path):
 
 def test_predictor_reloaded_on_model_or_flag_change(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    Path('models').mkdir(); Path('data').mkdir()
+    Path('models').mkdir(parents=True); Path('data').mkdir()
     Path('models/model.joblib').write_bytes(b'one')
     Path('models/manifest.json').write_text('{}')
     factory = Mock(side_effect=lambda *a: object())

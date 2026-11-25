@@ -295,7 +295,7 @@ with st.expander("Cómo leer las probabilidades", icon=":material/info:"):
     st.markdown(
         """
         - **Local / Empate / Visitante** son las probabilidades 1X2 que devuelve
-          el modelo XGBoost entrenado con 161 features de contexto.
+          el modelo XGBoost entrenado con 164 features de contexto.
         - **Confianza** es la probabilidad del resultado más probable; no es una
           medida de acierto garantizado, sino de separación entre clases.
         - **xG** resume la calidad de las ocasiones recientes de cada equipo

@@ -85,16 +85,18 @@ Limpiar y validar un CSV:
 uv run python -m football_project.cli --input data/processed/laliga_features.csv --output data/processed/laliga_limpio.csv
 ```
 
-Entrenar y guardar un modelo:
+Entrenar y guardar el modelo:
 
 ```bash
-uv run python -m football_project.ml.train --input data/processed/laliga_features.csv --output models --name XGB
+uv run python -m football_project.ml.train --input data/processed/laliga_features.csv --name XGB
 ```
+
+El modelo se guarda en `models/` (`model.joblib` + `manifest.json`).
 
 Limpiar, entrenar e inferir:
 
 ```bash
-uv run python -m football_project.cli --input data/processed/laliga_features.csv --output data/processed/laliga_limpio.csv --train --model-dir models
+uv run python -m football_project.cli --input data/processed/laliga_features.csv --output data/processed/laliga_limpio.csv --train
 ```
 
 Para usar el analista GenAI, configura primero `LLM_PROVIDER` y su clave en
@@ -172,6 +174,7 @@ football-project/
 │   │   ├── main.py
 │   │   ├── descargar_laliga.py
 │   │   ├── descargar_completo.py
+│   │   ├── devig.py
 │   │   ├── interfaces/match_data_provider.py
 │   │   ├── providers/football_data.py
 │   │   ├── providers/understat.py
@@ -183,6 +186,7 @@ football-project/
 │   │   └── providers/csv_repository.py
 │   ├── ml/
 │   │   ├── train.py
+│   │   ├── predict.py
 │   │   ├── contracts/contracts.py
 │   │   ├── interface/{predictor.py,trainer.py}
 │   │   ├── predictors/match_predictor.py
@@ -224,22 +228,77 @@ El badge de arriba es una imagen que GitHub actualiza automáticamente: muestra
 si el último workflow de GitHub Actions terminó correctamente (`passing`) o
 falló (`failing`). No es un test adicional ni sustituye a ejecutar pytest.
 
+## Actualización automática (GitHub Actions)
+
+El workflow `.github/workflows/pipeline.yml` se ejecuta **todos los días a las
+12:00 (hora de Madrid)** y también a mano desde la pestaña Actions. En cada
+ejecución:
+
+1. Descarga los partidos nuevos y reentrena el modelo solo si hay partidos nuevos.
+2. Regenera los próximos partidos con sus cuotas.
+3. **Commitea y publica si cambia cualquiera de estas tres cosas**: los
+   próximos partidos (`data/next/`), el histórico descargado y procesado
+   (`data/raw/`, `data/processed/`) o los modelos (`models/`). Si no cambia
+   ninguna, no hay commit.
+
+El push a `main` dispara el auto-despliegue de Render.
+
+Variables del repositorio que usa el pipeline (Settings > Secrets and
+variables > Actions):
+
+| Nombre | Tipo | Por defecto | Para qué |
+|--------|------|-------------|----------|
+| `THE_ODDS_API_KEY` | Secret | — | Clave de the-odds-api.com para las cuotas |
+| `ODDS_PROVIDER` | Variable | `football_data` | Proveedor de cuotas (`football_data`, `the_odds_api`) |
+| `DEVIG_METHOD` | Variable | `proporcional` | Método de de-vig |
+
 ## Modelo sklearn y métricas
 
 El núcleo de predicción es un modelo clásico de **scikit-learn** (actualmente
 `XGBClassifier` dentro de un `Pipeline` con `StandardScaler` + `OneHotEncoder`, aunque no es necesario) entrenado sobre datos históricos de LaLiga.
 
 - Entrenamiento reproducible: `uv run python -m football_project.ml.train`
-- Persistencia: `models/model.joblib` (`joblib`) + `models/manifest.json`
-- Inferencia integrada en el pipeline: `uv run python -m football_project.cli --train --model-dir models`
+- Persistencia: `models/` (`model.joblib` + `manifest.json`)
+- Inferencia integrada en el pipeline: `uv run python -m football_project.cli --train`
 
 Métricas del modelo guardado (`models/manifest.json`):
 
 | Métrica | Valor |
 |---------|-------|
-| CV accuracy (TimeSeriesSplit 5) | 0.5204 |
-| Test accuracy | 0.5294 |
-| Test log-loss | 0.9710 |
+| CV accuracy (TimeSeriesSplit 5) | 0.5281 |
+| Test accuracy | 0.5500 |
+| Test log-loss | 0.9544 |
+
+### Cuotas y de-vig
+
+Las cuotas `B365H/D/A` de football-data se convierten en tres features
+(`prob_local_mercado`, `prob_empate_mercado`, `prob_visitante_mercado`)
+quitando el margen de la casa. El método se elige con `DEVIG_METHOD`:
+
+| Valor | Método |
+|-------|--------|
+| `proporcional` | Reparte el margen de forma proporcional (por defecto) |
+| `aditivo` | Resta la misma parte del margen a cada resultado |
+| `power` | Ajusta un exponente hasta que las probabilidades sumen 1 |
+| `shin` | Modelo de Shin (apostadores informados) |
+
+El modelo siempre incluye esas tres columnas, como cualquier otra variable. La
+inferencia no tiene ningún caso especial: usa exactamente las columnas del
+`manifest.json` y en su mismo orden.
+
+Las cuotas de los próximos partidos se obtienen con un `OddsProvider`
+seleccionable por `ODDS_PROVIDER`:
+
+| Valor | Fuente |
+|-------|--------|
+| `football_data` | `football-data.co.uk/fixtures.csv` (sin clave, por defecto) |
+| `the_odds_api` | `the-odds-api.com` (requiere `THE_ODDS_API_KEY`) |
+| `mock` | datos en memoria para tests |
+
+La interfaz está en `next_matches/interfaces/odds_provider.py` y los proveedores
+en `next_matches/providers/`, así que añadir otra fuente no requiere tocar el
+generador de próximos partidos. El generador añade `cuota_*` y las tres
+probabilidades de mercado al CSV de próximos partidos.
 
 ## Borde Hugging Face / API
 

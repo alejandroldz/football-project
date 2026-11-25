@@ -148,6 +148,24 @@ def test_train_min_matches_filters():
         pass  # known limitation: imbalanced test split
 
 
+def test_train_incluye_features_de_mercado():
+    df = _make_df(40)
+    for columna in (
+        "prob_local_mercado",
+        "prob_empate_mercado",
+        "prob_visitante_mercado",
+    ):
+        df[columna] = 1 / 3
+
+    results = MatchTrainer(name="XGB", version="1.0.0").train(df)
+
+    assert {
+        "prob_local_mercado",
+        "prob_empate_mercado",
+        "prob_visitante_mercado",
+    } <= set(results["feature_columns"])
+
+
 def test_train_split_requires_both_sides():
     t = MatchTrainer(name="XGB", version="1.0.0")
     df = _make_df(10)

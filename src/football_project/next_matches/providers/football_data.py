@@ -10,8 +10,8 @@ from football_project.dataset.scripts.equipos import (
     equipos_desconocidos,
     normalizar_equipo,
 )
+from football_project.next_matches.config import FIXTURES_URL
 
-FIXTURES_URL = "https://www.football-data.co.uk/fixtures.csv"
 DIVISION = "SP1"
 
 # Nombres de equipo reconocidos: alias (claves) y canónicos (valores).

@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from football_project.dataset.config import DatasetConfig
+from football_project.dataset.devig import probabilidades
 from football_project.dataset.scripts.elo import (
     ELO_INICIAL,
     actualizar_elo,
@@ -31,6 +33,7 @@ from football_project.dataset.scripts.metricas_acumuladas import (
 from football_project.next_matches.interfaces.next_matches_provider import (
     NextMatchesProvider,
 )
+from football_project.next_matches.interfaces.odds_provider import OddsProvider
 from football_project.repositories.interfaces.next_matches_repository import (
     NextMatchesRepository,
 )
@@ -46,10 +49,12 @@ class NextMatchesGenerator:
         proveedor: NextMatchesProvider,
         repositorio: NextMatchesRepository,
         historico: Path = HISTORICO,
+        proveedor_cuotas: OddsProvider | None = None,
     ) -> None:
         self._proveedor = proveedor
         self._repositorio = repositorio
         self._historico = historico
+        self._proveedor_cuotas = proveedor_cuotas
 
     def generar(
         self,
@@ -99,10 +104,34 @@ class NextMatchesGenerator:
             for _, p in proximos.iterrows()
         ]
         df_out = pd.DataFrame(filas)
+        if self._proveedor_cuotas is not None:
+            df_out = self._agregar_cuotas(df_out)
 
         return self._repositorio.save(
             df_out, limite=None if guardar_como_defecto else limite
         )
+
+    def _agregar_cuotas(self, partidos: pd.DataFrame) -> pd.DataFrame:
+        """Añade las cuotas 1X2 y las probabilidades de mercado a los partidos."""
+        cuotas = self._proveedor_cuotas.obtener_cuotas()
+        cuotas = cuotas.drop_duplicates(["equipo_local", "equipo_visitante"])
+        partidos = partidos.merge(
+            cuotas,
+            on=["equipo_local", "equipo_visitante"],
+            how="left",
+        )
+
+        mercado = [
+            probabilidades(*fila, metodo=DatasetConfig.DEVIG)
+            for fila in partidos[
+                ["cuota_local", "cuota_empate", "cuota_visitante"]
+            ].itertuples(index=False, name=None)
+        ]
+        columnas = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
+        partidos[columnas] = pd.DataFrame(
+            mercado, columns=columnas, index=partidos.index
+        )
+        return partidos
 
     def _cargar_estados(self):
         """Recorre el histórico jugado y deja el rating ELO y el estado de métricas
@@ -235,6 +264,7 @@ def generar_next_matches(
     historico: Path = HISTORICO,
     despues_de: pd.Timestamp | None = None,
     guardar_como_defecto: bool = False,
+    proveedor_cuotas: OddsProvider | None = None,
 ) -> Path:
     """Función de conveniencia: construye el generador y ejecuta la jornada."""
     if proveedor is None:
@@ -250,7 +280,10 @@ def generar_next_matches(
         repositorio = create_next_matches_repository()
 
     return NextMatchesGenerator(
-        proveedor, repositorio, historico=historico
+        proveedor,
+        repositorio,
+        historico=historico,
+        proveedor_cuotas=proveedor_cuotas,
     ).generar(
         limite=limite,
         despues_de=despues_de,
