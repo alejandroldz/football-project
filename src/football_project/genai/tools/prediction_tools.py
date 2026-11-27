@@ -56,7 +56,8 @@ class PredictionTools:
             }
         row = candidates.iloc[0]
         # validate features
-        expected = self.predictor.manifest["feature_columns"]
+        modelo = getattr(self.predictor, "modelo", lambda _: self.predictor)(row)
+        expected = modelo.manifest["feature_columns"]
         missing = [c for c in expected if c not in row.index or pd.isna(row.get(c))]
         if missing:
             return {
