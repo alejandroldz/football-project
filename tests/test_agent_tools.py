@@ -1,6 +1,8 @@
+import pandas as pd
+
 from football_project.genai.agent import Agent
 from football_project.genai.providers.mock import MockProvider
-from football_project.repositories.factory import create_repository, create_next_matches_repository
+from football_project.repositories.factory import create_repository
 from football_project.ml.predictor import Predictor
 
 
@@ -32,14 +34,24 @@ def test_compare_and_h2h():
     assert h2h["matches"] <= 3
 
 
+def test_modelos_cargan():
+    for carpeta in ("models", "models/sin_cuotas"):
+        Predictor(model_path=f"{carpeta}/model.joblib", manifest_path=f"{carpeta}/manifest.json")
+
+
 def test_prediction_tool():
     pred = Predictor(model_path="models/model.joblib", manifest_path="models/manifest.json")
-    next_repo = create_next_matches_repository()
+    manifest = pred.manifest
+    fila = {c: 0.0 for c in manifest["feature_columns"]}
+    fila.update({c: "V" for c in manifest.get("categorical_columns", [])})
+    fila.update(equipo_local="a", equipo_visitante="b", fecha_partido="2026-01-01")
+
+    class NextRepo:
+        def get(self, limite=None):
+            return pd.DataFrame([fila])
+
     from football_project.genai.tools.prediction_tools import PredictionTools
-    tools = PredictionTools(pred, next_repo)
-    df = next_repo.get()
-    row = df.dropna(subset=pred.modelo(df.iloc[0]).manifest["feature_columns"]).iloc[0]
-    res = tools.predict_match(row["equipo_local"], row["equipo_visitante"])
+    res = PredictionTools(pred, NextRepo()).predict_match("a", "b")
     assert res["reliable"] is True
     assert "probabilidad_local" in res
 
