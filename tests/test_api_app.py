@@ -169,7 +169,10 @@ def test_predict_endpoint_value_error(monkeypatch):
 
 
 def test_next_matches_endpoint(monkeypatch):
+    from football_project.api.app import get_next_matches_repository
+
     client = _make_app(monkeypatch)
+    client.app.dependency_overrides[get_next_matches_repository] = lambda: FakeNextRepo()
     resp = client.get("/next-matches")
     assert resp.status_code == 200
     data = resp.json()
