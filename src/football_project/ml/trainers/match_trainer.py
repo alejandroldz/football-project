@@ -15,6 +15,8 @@ from sklearn.model_selection import TimeSeriesSplit
 from football_project.repositories.interfaces.match_repository import MatchRepository
 
 
+MERCADO = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
+
 DEFAULT_PARAM_GRID = {
     "classifier__n_estimators": [120],
     "classifier__max_depth": [5],
@@ -29,7 +31,7 @@ DEFAULT_PARAM_GRID = {
 
 
 class MatchTrainer:
-    def __init__(self, name, version):
+    def __init__(self, name, version, con_cuotas=True):
         self.name = name
         self.version = version
         self.DROP_COLUMS = [
@@ -61,6 +63,8 @@ class MatchTrainer:
             "cuota_empate",
             "cuota_visitante",
         ]
+        if not con_cuotas:
+            self.DROP_COLUMS += MERCADO
 
         self.TARGET = "resultado_final"
 
