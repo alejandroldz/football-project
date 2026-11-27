@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import pandas as pd
@@ -23,7 +24,10 @@ class Predictor:
             )
             carpeta = Path(model_path).parent / "sin_cuotas"
             if sin_cuotas is None and (carpeta / "model.joblib").is_file():
-                sin_cuotas = MatchPredictor(carpeta / "model.joblib", carpeta / "manifest.json")
+                try:
+                    sin_cuotas = MatchPredictor(carpeta / "model.joblib", carpeta / "manifest.json")
+                except Exception as error:
+                    logging.warning("Modelo sin cuotas no disponible, se omite: %s", error)
         self.sin_cuotas = sin_cuotas
 
     def modelo(self, datos):
