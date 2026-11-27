@@ -54,13 +54,18 @@ def update():
         elo = calcular_elo(data)
         repository.save(elo, DatasetConfig.OUTPUT_ELO)
         repository.save(calcular_metricas(elo), features)
+    model_dir = Path('models')
+    # Modelo con cuotas (models/) y modelo sin cuotas (models/sin_cuotas/), que se
+    # usa en los partidos sin cuotas. Se entrena también si aún no existe.
+    modelos = [(True, model_dir), (False, model_dir / 'sin_cuotas')]
+    pendientes = [(c, d) for c, d in modelos if changed or not (d / 'model.joblib').is_file()]
+    if pendientes:
         log.info('2/4 Reentrenamiento con %s partidos', len(data))
-        model_dir = Path('models')
         manifest = json.loads((model_dir / 'manifest.json').read_text())
         version = datetime.now(timezone.utc).strftime('%Y.%m.%d.%H%M%S%f')
-        trainer = Trainer(name=manifest['name'], version=version)
-        result = trainer.train_from_repository(repository)
-        trainer.save_bundle(result, model_dir)
+        for con_cuotas, carpeta in pendientes:
+            trainer = Trainer(name=manifest['name'], version=version, con_cuotas=con_cuotas)
+            trainer.save_bundle(trainer.train_from_repository(repository), carpeta)
     else:
         log.info('2/4 Sin partidos nuevos: no se reentrena')
     log.info('3/4 Próximos partidos con histórico actualizado')
