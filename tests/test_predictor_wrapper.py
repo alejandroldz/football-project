@@ -41,8 +41,8 @@ def test_predictor_usa_modelo_sin_cuotas_si_faltan_cuotas(tmp_path):
     assert predictor.sin_cuotas is not None
 
     fila = {"elo_local_pre": 1, "equipo_local": "A", "equipo_visitante": "B", "fecha_partido": "2024-08-01"}
-    assert predictor._modelo(fila) is predictor.sin_cuotas
+    assert predictor.modelo(fila) is predictor.sin_cuotas
     con = {**fila, "prob_local_mercado": 0.5, "prob_empate_mercado": 0.3, "prob_visitante_mercado": 0.2}
-    assert predictor._modelo(con) is predictor.predictor
+    assert predictor.modelo(con) is predictor.predictor
     assert predictor.predict(pd.Series(con)).prediction in {"A", "H"}
     assert predictor.predict(pd.Series(fila)).prediction in {"A", "H"}
