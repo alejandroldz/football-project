@@ -93,6 +93,10 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     for path in ('data/raw', 'data/processed', 'data/next', 'models'):
         Path(path).mkdir(parents=True)
     Path('models/manifest.json').write_text('{"name":"existing", "version":"2"}')
+    if not changed:
+        Path('models/sin_cuotas').mkdir()
+        for model_file in ('models/model.joblib', 'models/sin_cuotas/model.joblib'):
+            Path(model_file).write_bytes(b'model')
     old = pd.DataFrame({'fecha_partido':['2025-01-01'], 'equipo_local':['Barcelona'],
                         'equipo_visitante':['Real Madrid'], 'resultado_final':['H'],
                         'goles_local':[1], 'goles_visitante':[0], 'temporada':['2024/2025']})
@@ -124,9 +128,9 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     model.predict.return_value = type('Prediction', (), dict(probabilidad_local=.5, probabilidad_empate=.3, probabilidad_visitante=.2))()
     monkeypatch.setattr(predictor, 'Predictor', lambda *a: model)
     pipeline.update()
-    assert events == (['download','train','save','fixtures'] if changed else ['download','fixtures'])
+    assert events == (['download','train','save','train','save','fixtures'] if changed else ['download','fixtures'])
     if changed:
-        factory.assert_called_once()
+        assert [c.kwargs['con_cuotas'] for c in factory.call_args_list] == [True, False]
         assert factory.call_args.kwargs['name'] == 'existing'
         assert factory.call_args.kwargs['version'] != '2'
         assert len(create_repository(path=DatasetConfig.OUTPUT_FEATURES).get_all()) == 2
