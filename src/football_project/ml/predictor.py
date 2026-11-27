@@ -26,17 +26,17 @@ class Predictor:
                 sin_cuotas = MatchPredictor(carpeta / "model.joblib", carpeta / "manifest.json")
         self.sin_cuotas = sin_cuotas
 
-    def _modelo(self, datos):
+    def modelo(self, datos):
         """Modelo con cuotas si el partido las tiene; si no, el modelo sin cuotas."""
         if self.sin_cuotas is not None and any(pd.isna(datos.get(c)) for c in MERCADO):
             return self.sin_cuotas
         return self.predictor
 
     def predict(self, row):
-        return self._modelo(row).predict(row)
+        return self.modelo(row).predict(row)
 
     def predict_request(self, input_data, local, visitante, fecha):
-        modelo = self._modelo(input_data.model_dump())
+        modelo = self.modelo(input_data.model_dump())
         return modelo.predict_request(input_data, local, visitante, fecha)
 
     def __getattr__(self, item):
