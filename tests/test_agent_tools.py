@@ -38,7 +38,7 @@ def test_prediction_tool():
     from football_project.genai.tools.prediction_tools import PredictionTools
     tools = PredictionTools(pred, next_repo)
     df = next_repo.get()
-    row = df.dropna(subset=pred.manifest["feature_columns"]).iloc[0]
+    row = df.dropna(subset=pred.modelo(df.iloc[0]).manifest["feature_columns"]).iloc[0]
     res = tools.predict_match(row["equipo_local"], row["equipo_visitante"])
     assert res["reliable"] is True
     assert "probabilidad_local" in res
