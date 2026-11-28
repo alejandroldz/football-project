@@ -779,8 +779,7 @@ def match_card(
 
 def error_banner(message: str | None) -> None:
     st.error(
-        "No se pudo conectar con la API. Comprueba que el servicio esté levantado "
-        f"y que `API_URL` apunte a él.\n\n`{message or 'sin detalle'}`",
+        "No se pudieron cargar los datos. Inténtalo de nuevo en unos segundos.",
         icon=":material/cloud_off:",
     )
 
@@ -1403,4 +1402,5 @@ def chart_probabilities(
     _render_chart(
         option, height=height, alt=alt or "Probabilidades 1X2 por partido"
     )
+
 
