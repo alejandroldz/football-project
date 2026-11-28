@@ -44,7 +44,6 @@ hero(
     ),
     chips=[
         ("Algoritmo", info.get("tipo") or "—"),
-        ("Versión", info.get("version") or "—"),
         ("Features", thousands(info.get("features"))),
         ("Accuracy test", pct((test_accuracy or 0) * 100, 1)),
     ],
@@ -142,19 +141,15 @@ if best_params:
         height=min(420, 40 + len(params) * 35),
     )
 else:
-    st.caption("El manifiesto no incluye hiperparámetros.")
+    st.caption("No hay hiperparámetros disponibles.")
 
 st.write("")
 
-section("Ficha técnica", "Origen de los datos y validación")
+section("Ficha técnica", "Validación y métricas")
 left, right = st.columns(2, gap="large")
 with left:
     st.markdown(
         f"""
-        - **Nombre:** `{info.get('nombre')}`
-        - **Versión:** `{info.get('version')}`
-        - **Tipo:** `{info.get('tipo')}`
-        - **Objetivo:** `{info.get('objetivo')}`
         - **Clases:** {', '.join(info.get('clases', []))}
         - **Nº de features:** {info.get('features')}
         """
@@ -183,3 +178,4 @@ with st.expander("Cómo interpretar las métricas", icon=":material/info:"):
           las decisiones del árbol, no causalidad.
         """
     )
+
