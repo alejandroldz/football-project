@@ -15,11 +15,10 @@ hero(
     (
         "Pregunta por el estado de forma de un equipo, el pronóstico de un "
         "partido, una comparación histórica o la mejor apuesta de la jornada. "
-        "El agente consulta el dataset y el modelo en tiempo real a través de "
-        "la API."
+        "El agente consulta los datos y el modelo en tiempo real."
     ),
     chips=[
-        ("Motor", "LLM + tools"),
+        ("Motor", "IA"),
         ("Datos", "Histórico completo"),
         ("Modelo", "XGBoost 1X2"),
     ],
@@ -69,11 +68,11 @@ if prompt:
             )
         else:
             st.error(
-                "El agente no respondió. Comprueba que la API esté en ejecución "
-                f"y que exista un proveedor LLM configurado.\n\n`{failure or 'sin detalle'}`"
+                "El analista no ha podido responder ahora mismo. Inténtalo de nuevo en unos segundos."
             )
 
 if st.session_state.messages:
     if st.button("Limpiar conversación", icon=":material/delete_sweep:", key="chat_clear"):
         st.session_state.messages = []
         st.rerun()
+
