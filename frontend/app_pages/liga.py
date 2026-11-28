@@ -47,7 +47,7 @@ hero(
     (
         "Toda la historia reciente del campeonato en una sola vista: goles, "
         "resultados, fuerza Elo y la evolución temporada a temporada. "
-        "Calculado en directo desde el dataset histórico de la API."
+        "Calculado en directo a partir del histórico de partidos."
     ),
     chips=[
         ("Partidos", thousands(kpis["partidos"])),
@@ -192,13 +192,12 @@ with st.expander("Cómo se calculan estos datos", icon=":material/info:"):
     st.markdown(
         """
         - **Clasificaciones y rachas** se reconstruyen partido a partido a partir
-          del histórico (`data/processed/laliga_features.csv`), con 3 puntos por
+          del histórico de partidos, con 3 puntos por
           victoria y 1 por empate.
         - **Elo** es el valor previo al partido registrado en el dataset; el
           ranking muestra el último valor conocido de cada equipo.
         - **xG** proviene de los modelos de goles esperados del dataset y se
           agrega por temporada.
-        - Todo se sirve desde la API FastAPI, de solo lectura, y el frontend
-          únicamente pinta los resultados.
         """
     )
+
