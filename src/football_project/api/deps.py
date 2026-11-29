@@ -1,11 +1,15 @@
 from functools import lru_cache
 from pathlib import Path
 
+from fastapi import HTTPException
+
 from football_project.api.cache import cache_flag
 from football_project.genai.client import LLMClient
 from football_project.genai.football_analyst import FootballAnalyst
-from football_project.ml.predictor import Predictor
+from football_project.ml_1x2.predictor import Predictor
+from football_project.ml_goals.predictor import MODEL_DIR as GOALS_DIR, Predictor as GoalsPredictor
 from football_project.repositories.factory import (
+    create_model_repository,
     create_next_matches_repository,
     create_prediction_history_repository,
     create_repository,
@@ -44,6 +48,22 @@ def _load_predictor(model_dir, stamp):
 
 
 get_predictor.cache_clear = _load_predictor.cache_clear
+
+
+def get_goals_predictor():
+    """Predictor del modelo de goles cargado desde models/goals/ (503 si aún no existe)."""
+    repository = create_model_repository(GOALS_DIR)
+    if not repository.exists():
+        raise HTTPException(status_code=503, detail="Modelo de goles no disponible")
+    return _load_goals_predictor(GOALS_DIR, (repository.stamp(), cache_flag()))
+
+
+@lru_cache(maxsize=2)
+def _load_goals_predictor(model_dir, stamp):
+    return GoalsPredictor(model_dir)
+
+
+get_goals_predictor.cache_clear = _load_goals_predictor.cache_clear
 
 
 @lru_cache(maxsize=1)

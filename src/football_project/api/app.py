@@ -10,6 +10,7 @@ from fastapi import FastAPI, Depends, HTTPException
 from football_project.api import analytics, history as history_stats
 from football_project.api.deps import (
     get_analyst,
+    get_goals_predictor,
     get_llm_client,
     get_next_matches_repository,
     get_prediction_history_repository,
@@ -21,10 +22,12 @@ from football_project.api.schemas import (
     AnalyzeQuestionIn,
     ChatIn,
     ChatOut,
+    GoalsPredictIn,
     PredictIn,
 )
 from football_project.genai.agent import FootballAgent
-from football_project.ml.contracts.contracts import MatchPrediction, MatchRequest
+from football_project.ml_1x2.contracts.contracts import MatchPrediction, MatchRequest
+from football_project.ml_goals.contracts.contracts import GoalsPrediction, GoalsRequest
 
 
 def _clean_records(df: pd.DataFrame) -> list[dict]:
@@ -34,13 +37,13 @@ def _clean_records(df: pd.DataFrame) -> list[dict]:
     ]
 
 
-def _row_to_match_request(row: pd.Series, feature_columns: list[str]) -> MatchRequest:
+def _row_to_match_request(row: pd.Series, feature_columns: list[str], schema=MatchRequest):
     features = {
         c: (None if pd.isna(row[c]) else row[c])
         for c in feature_columns
         if c in row.index
     }
-    return MatchRequest(**features)
+    return schema(**features)
 
 
 def _to_date(value) -> date:
@@ -201,6 +204,46 @@ def create_app() -> FastAPI:
             results.append(pred)
         return results
 
+    @app.post("/predict/goals", response_model=GoalsPrediction, tags=["goals"])
+    def predict_goals(payload: GoalsPredictIn, predictor=Depends(get_goals_predictor)):
+        """Goles esperados, ambos marcan y más/menos goles de un partido."""
+        try:
+            return predictor.predict_request(
+                payload.features, payload.local, payload.visitante, payload.fecha
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post(
+        "/next-matches/goals",
+        response_model=list[GoalsPrediction],
+        tags=["goals"],
+    )
+    def predict_next_matches_goals(
+        limite: int | None = None,
+        predictor=Depends(get_goals_predictor),
+        repo=Depends(get_next_matches_repository),
+    ):
+        """Predice goles (ambos marcan, más/menos) para los próximos partidos."""
+        try:
+            df = repo.get(limite=limite)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+        feature_columns = predictor.predictor.manifest["feature_columns"]
+        results: list[GoalsPrediction] = []
+        for _, row in df.iterrows():
+            request = _row_to_match_request(row, feature_columns, GoalsRequest)
+            results.append(
+                predictor.predict_request(
+                    request,
+                    str(row["equipo_local"]),
+                    str(row["equipo_visitante"]),
+                    _to_date(row["fecha_partido"]),
+                )
+            )
+        return results
+
     @app.get("/history", tags=["history"])
     def prediction_history(
         desde: date | None = None,
@@ -358,3 +401,4 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
