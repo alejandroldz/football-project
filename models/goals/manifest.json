@@ -1,6 +1,6 @@
 {
     "name": "goles",
-    "version": "2026.11.29.165806914341",
+    "version": "2026.11.29.183650242646",
     "model_type": "Poisson GLM + XGBoost (promedio)",
     "targets": {
         "local": "goles_local",
