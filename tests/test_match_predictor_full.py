@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from sklearn.linear_model import LogisticRegression
 
-from football_project.ml.predictors.match_predictor import MatchPredictor
+from football_project.ml_1x2.predictors.match_predictor import MatchPredictor
 
 
 def _make_bundle(tmp_path, feature_cols=None, fit_labels=None, class_labels=None):
@@ -59,7 +59,7 @@ def test_load_bundle_runtime_error(tmp_path):
 
 def test_validate_features_missing(tmp_path):
     p = _make_bundle(tmp_path)
-    from football_project.ml.contracts.contracts import MatchRequest
+    from football_project.ml_1x2.contracts.contracts import MatchRequest
 
     with pytest.raises(ValueError, match="Feature mismatch"):
         p.validate_features(MatchRequest())
@@ -67,7 +67,7 @@ def test_validate_features_missing(tmp_path):
 
 def test_validate_features_ok(tmp_path):
     p = _make_bundle(tmp_path)
-    from football_project.ml.contracts.contracts import MatchRequest
+    from football_project.ml_1x2.contracts.contracts import MatchRequest
 
     p.validate_features(MatchRequest(elo_local_pre=1.0, elo_visitante_pre=2.0))
 
@@ -92,7 +92,7 @@ def test_predict_row(tmp_path):
 
 def test_predict_request_int_label(tmp_path):
     p = _make_bundle(tmp_path, fit_labels=["A", "A", "H", "H", "A", "H"])
-    from football_project.ml.contracts.contracts import MatchRequest
+    from football_project.ml_1x2.contracts.contracts import MatchRequest
 
     pred = p.predict_request(
         MatchRequest(elo_local_pre=1.0, elo_visitante_pre=2.0),
@@ -120,7 +120,7 @@ def test_predict_request_class_labels_mismatch(tmp_path):
         encoding="utf-8",
     )
     p = MatchPredictor(tmp_path / "model.joblib", tmp_path / "manifest.json")
-    from football_project.ml.contracts.contracts import MatchRequest
+    from football_project.ml_1x2.contracts.contracts import MatchRequest
 
     with pytest.raises(ValueError, match="Mismatch between class labels"):
         p.predict_request(
@@ -130,7 +130,7 @@ def test_predict_request_class_labels_mismatch(tmp_path):
 
 def test_predict_request_probabilities_sum_to_one(tmp_path):
     p = _make_bundle(tmp_path)
-    from football_project.ml.contracts.contracts import MatchRequest
+    from football_project.ml_1x2.contracts.contracts import MatchRequest
 
     pred = p.predict_request(
         MatchRequest(elo_local_pre=1.0, elo_visitante_pre=2.0),
@@ -154,7 +154,7 @@ def test_predict_request_respeta_orden_del_manifest(tmp_path):
     p.model.predict = Mock(return_value=["H"])
     p.model.predict_proba = Mock(return_value=[[0.2, 0.5, 0.3]])
 
-    from football_project.ml.contracts.contracts import MatchRequest
+    from football_project.ml_1x2.contracts.contracts import MatchRequest
 
     p.predict_request(
         MatchRequest(elo_local_pre=1.0, elo_visitante_pre=2.0),
@@ -169,7 +169,7 @@ def test_predict_request_respeta_orden_del_manifest(tmp_path):
 
 
 def test_main_block(tmp_path):
-    import football_project.ml.predictors.match_predictor as mp
+    import football_project.ml_1x2.predictors.match_predictor as mp
 
     # The __main__ block is guarded; just import the module (already covered).
     assert mp.MatchPredictor is MatchPredictor
