@@ -208,7 +208,7 @@ def create_app() -> FastAPI:
         history_repo=Depends(get_prediction_history_repository),
         repository=Depends(get_repository),
     ):
-        """Historial de predicciones con el resultado real y métricas de acierto."""
+        """Historial de predicciones con el resultado real y datos de los partidos."""
         df = history_stats.resolver(history_repo.get(desde, hasta), _history(repository))
         return {"partidos": history_stats.registros(df), "resumen": history_stats.resumen(df)}
 
