@@ -7,7 +7,6 @@ import streamlit as st
 
 from common import (
     chart_grouped_bars,
-    error_banner,
     hero,
     kv_list,
     load_goles,
@@ -18,9 +17,15 @@ from common import (
 )
 
 partidos, error = load_goles()
-if not partidos:
-    error_banner(error)
+if error:
+    st.warning("El modelo de goles aún no está disponible. Se activa tras el próximo entrenamiento diario.", icon=":material/hourglass_top:")
     st.stop()
+if not partidos:
+    st.info("No hay próximos partidos para predecir.", icon=":material/event_busy:")
+    st.stop()
+
+# Línea principal: la más cercana a 2.5 entre las que devuelve la API.
+LINEA = min(partidos[0]["total_mas"], key=lambda linea: abs(float(linea) - 2.5))
 
 media_local = sum(p["goles_esperados_local"] for p in partidos) / len(partidos)
 media_visitante = sum(p["goles_esperados_visitante"] for p in partidos) / len(partidos)
@@ -48,8 +53,8 @@ for indice, item in enumerate(partidos):
     meta = [
         ("Goles esperados", f"{item['goles_esperados_local']:.2f} - {item['goles_esperados_visitante']:.2f}"),
         ("Ambos marcan", pct(item["probabilidad_ambos_marcan"] * 100)),
-        ("Más de 2.5", pct(item["total_mas"]["2.5"] * 100)),
-        ("Menos de 2.5", pct((1 - item["total_mas"]["2.5"]) * 100)),
+        (f"Más de {LINEA}", pct(item["total_mas"][LINEA] * 100)),
+        (f"Menos de {LINEA}", pct((1 - item["total_mas"][LINEA]) * 100)),
         ("Marcador probable", f"{item['marcador_mas_probable']} ({pct(item['probabilidad_marcador'] * 100)})"),
     ]
     with columnas[indice % 2]:
@@ -57,8 +62,14 @@ for indice, item in enumerate(partidos):
 
 section("Detalle del partido", "Probabilidad de superar cada línea de goles")
 
-etiquetas = [f"{team(p['local'])} - {team(p['visitante'])} ({p['fecha']})" for p in partidos]
-elegido = partidos[etiquetas.index(st.selectbox("Partido", etiquetas, label_visibility="collapsed"))]
+elegido = partidos[
+    st.selectbox(
+        "Partido",
+        range(len(partidos)),
+        format_func=lambda i: f"{team(partidos[i]['local'])} - {team(partidos[i]['visitante'])} ({partidos[i]['fecha']})",
+        label_visibility="collapsed",
+    )
+]
 
 lineas = pd.DataFrame(
     {
