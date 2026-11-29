@@ -4,7 +4,7 @@ from typing import Any
 
 import pandas as pd
 
-from football_project.ml.predictors.match_predictor import MatchPredictor
+from football_project.ml_1x2.predictors.match_predictor import MatchPredictor
 from football_project.repositories.interfaces.next_matches_repository import (
     NextMatchesRepository,
 )

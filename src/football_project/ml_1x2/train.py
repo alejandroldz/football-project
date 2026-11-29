@@ -1,5 +1,5 @@
 from football_project.repositories.factory import create_repository
-from football_project.ml.trainer import Trainer
+from football_project.ml_1x2.trainer import Trainer
 import argparse
 import logging
 from pathlib import Path

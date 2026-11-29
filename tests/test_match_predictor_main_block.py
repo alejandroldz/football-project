@@ -19,11 +19,11 @@ def test_match_predictor_main_block(monkeypatch, tmp_path):
         with patch("pathlib.Path.cwd", return_value=tmp_path):
             with patch("pathlib.Path.__truediv__", return_value=tmp_path / "model.joblib"):
                 # Can't easily test __main__ block, but module imports fine
-                import football_project.ml.predictors.match_predictor as mp
+                import football_project.ml_1x2.predictors.match_predictor as mp
                 assert mp.MatchPredictor is not None
 
 
 def test_match_predictor_module_imports():
-    from football_project.ml.predictors.match_predictor import MatchPredictor
+    from football_project.ml_1x2.predictors.match_predictor import MatchPredictor
     assert MatchPredictor is not None
 

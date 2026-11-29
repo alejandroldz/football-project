@@ -48,7 +48,7 @@ def test_invalid_json_not_cached(monkeypatch):
     assert common.load_overview()[1]
     assert common.load_overview()[0] == {'ready':True}
 
-@pytest.mark.parametrize('loader,args',[(common.load_overview,()),(common.load_seasons,()),(common.load_teams,()),(common.load_standings,('2026',)),(common.load_evolution,('2026',)),(common.load_team,('barcelona',)),(common.load_h2h,('a','b')),(common.load_model_info,()),(common.load_jornada,())])
+@pytest.mark.parametrize('loader,args',[(common.load_overview,()),(common.load_seasons,()),(common.load_teams,()),(common.load_standings,('2026',)),(common.load_evolution,('2026',)),(common.load_team,('barcelona',)),(common.load_h2h,('a','b')),(common.load_model_info,()),(common.load_jornada,()),(common.load_goles,())])
 def test_every_loader_drops_failures_and_keeps_success(monkeypatch,loader,args):
     request=Mock(side_effect=[requests.Timeout('start'),response({'ok':True})])
     monkeypatch.setattr(common.requests,'request',request)

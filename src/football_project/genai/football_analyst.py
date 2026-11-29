@@ -1,5 +1,5 @@
 from football_project.genai.client import LLMClient
-from football_project.ml.contracts.contracts import MatchRequest, MatchPrediction
+from football_project.ml_1x2.contracts.contracts import MatchRequest, MatchPrediction
 
 class FootballAnalyst:
 

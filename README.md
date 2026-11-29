@@ -44,7 +44,7 @@ El proyecto está separado en capas sencillas:
   `football_data` y `understat`.
 - **Repositories** (`repositories/`): lee los datos preparados. Actualmente
   usa el provider `csv`.
-- **ML** (`ml/`): entrena el modelo (`MatchTrainer`) y realiza inferencias
+- **ML 1X2** (`ml_1x2/`) y **ML goles** (`ml_goals/`): entrenan los modelos (`MatchTrainer`, `GoalsTrainer`) y realiza inferencias
   (`MatchPredictor`).
 - **GenAI** (`genai/`): genera respuestas sobre una predicción. Sus providers
   son `groq`, `huggingface`, `nvidia` y `mock`.
@@ -88,10 +88,17 @@ uv run python -m football_project.cli --input data/processed/laliga_features.csv
 Entrenar y guardar el modelo:
 
 ```bash
-uv run python -m football_project.ml.train --input data/processed/laliga_features.csv --name XGB
+uv run python -m football_project.ml_1x2.train --input data/processed/laliga_features.csv --name XGB
 ```
 
 El modelo se guarda en `models/` (`model.joblib` + `manifest.json`).
+
+Modelo de goles (`ml_goals`, misma estructura que `ml_1x2`):
+
+```bash
+uv run python -m football_project.ml_goals.train      # guarda en models/goals/
+uv run python -m football_project.ml_goals.predict    # próximos partidos
+```
 
 Limpiar, entrenar e inferir:
 
@@ -184,7 +191,8 @@ football-project/
 │   │   ├── factory.py
 │   │   ├── interfaces/match_repository.py
 │   │   └── providers/csv_repository.py
-│   ├── ml/
+│   ├── ml_goals/            (misma estructura que ml_1x2, modelo de goles)
+│   ├── ml_1x2/
 │   │   ├── train.py
 │   │   ├── predict.py
 │   │   ├── contracts/contracts.py
@@ -257,11 +265,31 @@ variables > Actions):
 El núcleo de predicción es un modelo clásico de **scikit-learn** (actualmente
 `XGBClassifier` dentro de un `Pipeline` con `StandardScaler` + `OneHotEncoder`, aunque no es necesario) entrenado sobre datos históricos de LaLiga.
 
-- Entrenamiento reproducible: `uv run python -m football_project.ml.train`
+- Entrenamiento reproducible: `uv run python -m football_project.ml_1x2.train`
 - Persistencia: `models/` (`model.joblib` + `manifest.json`)
 - Inferencia integrada en el pipeline: `uv run python -m football_project.cli --train`
 
-Métricas del modelo guardado (`models/manifest.json`):
+### Modelo de goles (`ml_goals`)
+
+Predice los goles esperados de cada equipo (regresión de Poisson regularizada y
+XGBoost de Poisson, promediados, con las mismas features `_pre` y modelo aparte
+sin cuotas) y de ahí la matriz de marcadores: los marcadores más probables y
+más/menos goles de cada equipo y del total. Se guarda en `models/goals/`
+(`model.joblib` + `manifest.json`, y `sin_cuotas/` para partidos sin cuotas).
+La API lo expone en `POST /predict/goals` y `POST /next-matches/goals`, y el
+pipeline lo reentrena junto al modelo 1X2. Todo el acceso a ficheros (datos,
+modelos) pasa por repositorios.
+
+Los `.joblib` de goles no se versionan en la rama: tras fusionar hay que lanzar
+el workflow `pipeline` (o `uv run python -m football_project.ml_goals.train`
+y `--sin_cuotas --output models/goals/sin_cuotas`) para generarlos. Hasta
+entonces la API responde 503 en los endpoints de goles y la ventana Goles
+muestra un aviso. Entrenar los dos modelos de goles tarda unos 2 segundos.
+Si el entrenamiento o la validación de goles falla, el pipeline lo registra y
+el modelo 1X2 sigue publicando. `docker/entrypoint.sh` copia `models/goals`
+a un volumen ya poblado solo si todavía no existe (no pisa modelos entrenados).
+
+Métricas del modelo 1X2 guardado (`models/manifest.json`):
 
 | Métrica | Valor |
 |---------|-------|
