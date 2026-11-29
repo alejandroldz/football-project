@@ -5,7 +5,7 @@ import pandas as pd
 
 from football_project.ml_goals import scoreline
 from football_project.ml_goals.contracts.contracts import GoalsPrediction, GoalsRequest
-from football_project.ml_goals.trainers.goals_trainer import goles_esperados
+from football_project.ml_goals.scoreline import goles_esperados
 from football_project.repositories.interfaces.model_repository import ModelRepository
 
 
