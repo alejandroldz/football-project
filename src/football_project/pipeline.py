@@ -91,11 +91,12 @@ def update():
     fixtures = create_repository(path=target).get_all()
     model_dir = Path('models')
     predictor = Predictor(model_dir / 'model.joblib', model_dir / 'manifest.json')
-    for _, row in fixtures.iterrows():
-        prediction = predictor.predict(row, guardar=True)
+    predictions = [predictor.predict(row) for _, row in fixtures.iterrows()]
+    for prediction in predictions:
         probs = [prediction.probabilidad_local, prediction.probabilidad_empate, prediction.probabilidad_visitante]
         if not all(0 <= p <= 1 for p in probs) or abs(sum(probs) - 1) > 1e-5:
             raise ValueError('Probabilidades inválidas')
+    predictor.guardar(predictions)
     log.info('4/4 Validado: %s próximos partidos', len(fixtures))
 
 
