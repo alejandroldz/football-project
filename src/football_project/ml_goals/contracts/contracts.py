@@ -45,10 +45,8 @@ class GoalsPrediction(BaseModel):
     fecha: date
     goles_esperados_local: float
     goles_esperados_visitante: float
-    probabilidad_ambos_marcan: float
     total_mas: dict[str, float]
     local_mas: dict[str, float]
     visitante_mas: dict[str, float]
-    marcador_mas_probable: str
-    probabilidad_marcador: float
+    marcadores_probables: dict[str, float]
 
