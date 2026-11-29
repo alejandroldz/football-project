@@ -5,7 +5,7 @@ import joblib
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
-from football_project.ml.predictors.match_predictor import MatchPredictor
+from football_project.ml_1x2.predictors.match_predictor import MatchPredictor
 
 
 def test_model_bundle_loads_and_infers(tmp_path):

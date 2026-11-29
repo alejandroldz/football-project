@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from football_project.ml.contracts.contracts import MatchRequest
+from football_project.ml_1x2.contracts.contracts import MatchRequest
 
 
 def test_contrato_en_orden_de_entrenamiento():
