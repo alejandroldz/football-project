@@ -45,8 +45,15 @@ if [ -d "$SEED_MODELS" ]; then
   else
     echo "    Volumen de modelos ya poblado. Se conserva."
   fi
+  # El modelo de goles se añadió después: no debe faltar en volúmenes ya poblados.
+  if [ -d "$SEED_MODELS/goals" ] && [ ! -f /app/models/goals/model.joblib ]; then
+    echo "    Modelo de goles ausente. Poblando desde semilla..."
+    mkdir -p /app/models
+    cp -rn "$SEED_MODELS/goals" /app/models/
+  fi
 fi
 
 echo "==> Iniciando API en puerto ${PORT:-8000} ..."
 exec uvicorn football_project.api.app:create_app --factory --host 0.0.0.0 --port "${PORT:-8000}"
+
 
