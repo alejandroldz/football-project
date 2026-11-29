@@ -25,7 +25,7 @@ def _entorno_de_pruebas(monkeypatch):
 
 
 @pytest.fixture(scope="session")
-def partidos_goles():
+def _partidos_goles_base():
     """Histórico sintético (400 partidos) con las columnas que usa ml_goals."""
     import numpy as np
     import pandas as pd
@@ -43,19 +43,26 @@ def partidos_goles():
     d["goles_visitante"] = rng.poisson(np.exp(0.1 - 0.3 * elo))
     d["fecha_partido"] = pd.date_range("2024-01-01", periods=n).astype(str)
     d["partidos_temporada_local_pre"] = 10
-    d["equipo_local"] = "a"
-    d["equipo_visitante"] = "b"
+    equipos = np.array(["a", "b", "c", "d"])
+    d["equipo_local"] = equipos[np.arange(n) % 4]
+    d["equipo_visitante"] = equipos[(np.arange(n) + 1) % 4]
     return d
 
 
+@pytest.fixture
+def partidos_goles(_partidos_goles_base):
+    """Copia del histórico sintético: cada test puede modificarla."""
+    return _partidos_goles_base.copy()
+
+
 @pytest.fixture(scope="session")
-def goles_entrenado(partidos_goles, tmp_path_factory):
+def goles_entrenado(_partidos_goles_base, tmp_path_factory):
     """Modelo de goles entrenado una vez: (resultados, repositorio de modelos)."""
     from football_project.ml_goals.trainers.goals_trainer import GoalsTrainer
     from football_project.repositories.factory import create_model_repository
 
     trainer = GoalsTrainer("goles", "1", con_cuotas=True)
-    results = trainer.train(partidos_goles)
+    results = trainer.train(_partidos_goles_base)
     repo = create_model_repository(tmp_path_factory.mktemp("goles"))
     trainer.save_bundle(results, repo)
     return results, repo
