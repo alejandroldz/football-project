@@ -5,7 +5,7 @@ from typing import Callable, Sequence
 
 import pandas as pd
 
-from football_project.ml.contracts.contracts import MatchPrediction
+from football_project.ml_1x2.contracts.contracts import MatchPrediction
 from football_project.repositories.interfaces.prediction_history_repository import (
     PredictionHistoryRepository,
 )
@@ -86,3 +86,4 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         df.to_csv(self.path, index=False, encoding="utf-8-sig")
         return self.path
+
