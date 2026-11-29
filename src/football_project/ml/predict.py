@@ -15,6 +15,7 @@ def run():
     parser.add_argument("--model", type=Path, default=Path("models/model.joblib"))
     parser.add_argument("--manifest", type=Path, default=Path("models/manifest.json"))
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--guardar", action="store_true", help="Guarda las predicciones en el historial.")
     args = parser.parse_args()
 
     predictor = Predictor(model_path=args.model, manifest_path=args.manifest)
@@ -22,7 +23,7 @@ def run():
     matches = repository.get(args.limit)
 
     for _, row in matches.iterrows():
-        prediction = predictor.predict(row)
+        prediction = predictor.predict(row, guardar=args.guardar)
         logger.info(
             "%s vs %s: %s (%.2f/%.2f/%.2f)",
             prediction.local,
