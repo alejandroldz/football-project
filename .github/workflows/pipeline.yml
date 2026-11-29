@@ -53,7 +53,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data models
-          if git diff --cached --quiet -- data/next data/raw data/processed models; then
+          if git diff --cached --quiet -- data/next data/raw data/processed data/history models; then
             echo "Sin cambios en próximos partidos, histórico ni modelos: nada que publicar"
             exit 0
           fi
