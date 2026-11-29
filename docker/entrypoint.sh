@@ -27,6 +27,13 @@ if [ -d "$SEED_DATA" ]; then
     mkdir -p /app/data/next
     cp -f "$SEED_DATA"/next/*.csv /app/data/next/ 2>/dev/null || true
   fi
+  # El historial de predicciones lo escribe el pipeline en CI: se refresca
+  # desde la semilla para que cada despliegue muestre las filas nuevas.
+  if [ -d "$SEED_DATA/history" ]; then
+    echo "==> Actualizando historial de predicciones desde la semilla ..."
+    mkdir -p /app/data/history
+    cp -f "$SEED_DATA"/history/*.csv /app/data/history/ 2>/dev/null || true
+  fi
 fi
 
 if [ -d "$SEED_MODELS" ]; then
@@ -42,3 +49,4 @@ fi
 
 echo "==> Iniciando API en puerto ${PORT:-8000} ..."
 exec uvicorn football_project.api.app:create_app --factory --host 0.0.0.0 --port "${PORT:-8000}"
+
