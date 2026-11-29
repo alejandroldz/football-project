@@ -2,7 +2,8 @@ import argparse
 import logging
 from pathlib import Path
 
-from football_project.ml_goals.predictor import MODEL_DIR, Predictor
+from football_project.ml_goals.config import MODELS_DIR as MODEL_DIR
+from football_project.ml_goals.predictor import Predictor
 from football_project.repositories.factory import create_next_matches_repository
 
 logger = logging.getLogger(__name__)

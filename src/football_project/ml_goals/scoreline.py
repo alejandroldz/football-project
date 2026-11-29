@@ -2,19 +2,31 @@
 import numpy as np
 from scipy.stats import poisson
 
-MAX_GOLES = 10
+MAX_GOLES = 10  # tamaño mínimo de la matriz
+MASA_TRUNCADA_MAX = 1e-6
 LINEAS_TOTAL = (0.5, 1.5, 2.5, 3.5, 4.5)
 LINEAS_EQUIPO = (0.5, 1.5, 2.5)
+
+
+def goles_esperados(estimadores, X):
+    """Media de los estimadores de un equipo (mínimo > 0 para la Poisson)."""
+    return np.clip(np.mean([m.predict(X) for m in estimadores], axis=0), 1e-3, None)
 
 
 def matriz(goles_local, goles_visitante):
     """Matriz [n, MAX_GOLES+1, MAX_GOLES+1] con P(local=i, visitante=j) (Poisson independientes)."""
     lh = np.asarray(goles_local, float).reshape(-1, 1, 1)
     la = np.asarray(goles_visitante, float).reshape(-1, 1, 1)
-    i = np.arange(MAX_GOLES + 1).reshape(1, -1, 1)
-    j = np.arange(MAX_GOLES + 1).reshape(1, 1, -1)
+    # El tamaño crece con el máximo esperado para que la masa truncada sea despreciable.
+    mayor = float(max(lh.max(), la.max()))
+    k = max(MAX_GOLES, int(np.ceil(mayor + 6 * np.sqrt(mayor) + 10)))
+    i = np.arange(k + 1).reshape(1, -1, 1)
+    j = np.arange(k + 1).reshape(1, 1, -1)
     m = poisson.pmf(i, lh) * poisson.pmf(j, la)
-    return m / m.sum(axis=(1, 2), keepdims=True)
+    masa = m.sum(axis=(1, 2), keepdims=True)
+    if (1 - masa).max() > MASA_TRUNCADA_MAX:
+        raise ValueError("La matriz de marcadores pierde demasiada masa")
+    return m / masa
 
 
 def mercados(m):
