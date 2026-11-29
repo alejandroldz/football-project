@@ -206,7 +206,7 @@ def create_app() -> FastAPI:
 
     @app.post("/predict/goals", response_model=GoalsPrediction, tags=["goals"])
     def predict_goals(payload: GoalsPredictIn, predictor=Depends(get_goals_predictor)):
-        """Goles esperados, ambos marcan y más/menos goles de un partido."""
+        """Goles esperados, marcadores probables y más/menos goles de un partido."""
         try:
             return predictor.predict_request(
                 payload.features, payload.local, payload.visitante, payload.fecha
@@ -224,7 +224,7 @@ def create_app() -> FastAPI:
         predictor=Depends(get_goals_predictor),
         repo=Depends(get_next_matches_repository),
     ):
-        """Predice goles (ambos marcan, más/menos) para los próximos partidos."""
+        """Predice goles (marcadores, más/menos) para los próximos partidos."""
         try:
             df = repo.get(limite=limite)
         except FileNotFoundError as exc:
