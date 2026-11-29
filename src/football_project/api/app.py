@@ -7,7 +7,7 @@ from football_project.api.cache import history as _history, summary
 import pandas as pd
 from fastapi import FastAPI, Depends, HTTPException
 
-from football_project.api import analytics, history
+from football_project.api import analytics, history as history_stats
 from football_project.api.deps import (
     get_analyst,
     get_llm_client,
@@ -209,8 +209,8 @@ def create_app() -> FastAPI:
         repository=Depends(get_repository),
     ):
         """Historial de predicciones con el resultado real y métricas de acierto."""
-        df = history.resolver(history_repo.get(desde, hasta), _history(repository))
-        return {"partidos": history.registros(df), "resumen": history.resumen(df)}
+        df = history_stats.resolver(history_repo.get(desde, hasta), _history(repository))
+        return {"partidos": history_stats.registros(df), "resumen": history_stats.resumen(df)}
 
     @app.post("/next-matches/summary", tags=["next-matches"])
     def next_matches_summary(
