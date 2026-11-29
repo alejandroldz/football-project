@@ -7,7 +7,8 @@ from football_project.api.cache import cache_flag
 from football_project.genai.client import LLMClient
 from football_project.genai.football_analyst import FootballAnalyst
 from football_project.ml_1x2.predictor import Predictor
-from football_project.ml_goals.predictor import MODEL_DIR as GOALS_DIR, Predictor as GoalsPredictor
+from football_project.ml_goals.config import MODELS_DIR as GOALS_DIR
+from football_project.ml_goals.predictor import Predictor as GoalsPredictor
 from football_project.repositories.factory import (
     create_model_repository,
     create_next_matches_repository,
