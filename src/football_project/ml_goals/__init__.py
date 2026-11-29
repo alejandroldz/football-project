@@ -1,1 +1,1 @@
-"""Modelo de goles por equipo (ambos marcan, más/menos)."""
+"""Modelo de goles por equipo (marcadores y más/menos goles)."""
