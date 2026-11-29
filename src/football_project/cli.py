@@ -51,7 +51,7 @@ def save_quality_report(output: Path, data, validos, errores, metrics) -> None:
 
 
 def train_model(validos, model_dir: Path) -> None:
-    from football_project.ml.trainer import Trainer
+    from football_project.ml_1x2.trainer import Trainer
 
     trainer = Trainer(name="XGB", version="1.0.0")
     results = trainer.train(validos)
@@ -60,7 +60,7 @@ def train_model(validos, model_dir: Path) -> None:
 
 
 def predict_last_match(validos, model_dir: Path) -> None:
-    from football_project.ml.predictor import Predictor
+    from football_project.ml_1x2.predictor import Predictor
 
     predictor = Predictor(
         model_dir / "model.joblib",

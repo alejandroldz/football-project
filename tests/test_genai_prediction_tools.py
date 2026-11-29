@@ -7,7 +7,7 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
 from football_project.genai.tools.prediction_tools import PredictionTools
-from football_project.ml.predictors.match_predictor import MatchPredictor
+from football_project.ml_1x2.predictors.match_predictor import MatchPredictor
 
 
 class FakeNextRepo:

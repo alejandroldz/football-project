@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from football_project.ml.predictors.match_predictor import MatchPredictor
+from football_project.ml_1x2.predictors.match_predictor import MatchPredictor
 
 MERCADO = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
 

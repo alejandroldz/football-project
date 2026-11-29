@@ -6,8 +6,8 @@ from fastapi.testclient import TestClient
 
 from football_project.api import deps, history
 from football_project.api.app import create_app
-from football_project.ml.contracts.contracts import MatchPrediction
-from football_project.ml.predictor import Predictor
+from football_project.ml_1x2.contracts.contracts import MatchPrediction
+from football_project.ml_1x2.predictor import Predictor
 from football_project.repositories.factory import create_prediction_history_repository
 from football_project.repositories.providers.csv_prediction_history_repository import (
     CsvPredictionHistoryRepository,
@@ -195,3 +195,4 @@ def test_predictor_guardar_writes_all_predictions_once(tmp_path):
     r = repo(tmp_path)
     Predictor(predictor=FakeInner(), historial=r).guardar([pred("a", "b"), pred("c", "d", date(2026, 12, 5))])
     assert len(r.get()) == 2
+

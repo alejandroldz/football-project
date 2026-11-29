@@ -23,11 +23,11 @@ def update():
     from football_project.dataset.descargar_laliga import descargar_dataset
     from football_project.dataset.scripts.elo import calcular_elo
     from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
-    from football_project.ml.trainer import Trainer
-    from football_project.ml.predictor import Predictor
+    from football_project.ml_1x2.trainer import Trainer
+    from football_project.ml_1x2.predictor import Predictor
     from football_project.next_matches.factory import create_odds_provider
     from football_project.next_matches.next_matches_generator import generar_next_matches
-    from football_project.repositories.factory import create_repository
+    from football_project.repositories.factory import create_model_repository, create_repository
 
     raw = Path(DatasetConfig.OUTPUT_RAW)
     features = Path(DatasetConfig.OUTPUT_FEATURES)
@@ -68,6 +68,7 @@ def update():
             trainer.save_bundle(trainer.train_from_repository(repository), carpeta)
     else:
         log.info('2/4 Sin partidos nuevos: no se reentrena')
+    _entrenar_goles(repository, changed, len(data), model_dir)
     log.info('3/4 Próximos partidos con histórico actualizado')
 
     despues_de = None
@@ -97,7 +98,54 @@ def update():
         if not all(0 <= p <= 1 for p in probs) or abs(sum(probs) - 1) > 1e-5:
             raise ValueError('Probabilidades inválidas')
     predictor.guardar(predictions)
+    _validar_goles(fixtures, model_dir)
     log.info('4/4 Validado: %s próximos partidos', len(fixtures))
+
+
+def _entrenar_goles(repository, changed, n_partidos, model_dir):
+    """Entrena el modelo de goles (con y sin cuotas). Aislado: si falla se registra y
+    el 1X2 sigue publicando; los ficheros de goles quedan como estaban."""
+    from football_project.ml_goals.config import MODEL_NAME, MODELS_DIR, SIN_CUOTAS_DIRNAME
+    from football_project.ml_goals.trainer import Trainer
+    from football_project.repositories.factory import create_model_repository
+
+    goals_dir = model_dir / MODELS_DIR.name
+    modelos = [(True, goals_dir), (False, goals_dir / SIN_CUOTAS_DIRNAME)]
+    try:
+        pendientes = [(c, create_model_repository(d)) for c, d in modelos
+                      if changed or not create_model_repository(d).exists()]
+        if pendientes:
+            log.info('2/4 Reentrenamiento del modelo de goles con %s partidos', n_partidos)
+            version = datetime.now(timezone.utc).strftime('%Y.%m.%d.%H%M%S%f')
+            entrenados = []
+            for con_cuotas, destino in pendientes:
+                trainer = Trainer(name=MODEL_NAME, version=version, con_cuotas=con_cuotas)
+                entrenados.append((trainer, trainer.train_from_repository(repository), destino))
+            for trainer, results, destino in entrenados:  # solo se guarda si todo entrenó bien
+                trainer.save_bundle(results, destino)
+    except Exception:
+        log.exception('Modelo de goles: el entrenamiento falló; se conserva el anterior y el 1X2 sigue')
+
+
+def _validar_goles(fixtures, model_dir):
+    """Valida las predicciones de goles de los próximos partidos. Aislado como el entrenamiento."""
+    from football_project.ml_goals import scoreline
+    from football_project.ml_goals.config import MODELS_DIR
+    from football_project.ml_goals.predictor import Predictor
+
+    try:
+        goles = Predictor(model_dir / MODELS_DIR.name)
+        for _, row in fixtures.iterrows():
+            prediction = goles.predict(row)
+            totales = [prediction.total_mas[str(l)] for l in scoreline.LINEAS_TOTAL]
+            probs = [*totales, *prediction.local_mas.values(), *prediction.visitante_mas.values(),
+                     *prediction.marcadores_probables.values()]
+            if (not all(0 <= p <= 1 for p in probs) or prediction.goles_esperados_local <= 0
+                    or prediction.goles_esperados_visitante <= 0
+                    or any(a < b for a, b in zip(totales, totales[1:]))):
+                raise ValueError('Predicción de goles inválida')
+    except Exception:
+        log.exception('Modelo de goles: la validación falló; el 1X2 sigue publicando')
 
 
 def run(root=Path.cwd(), timeout=1800):

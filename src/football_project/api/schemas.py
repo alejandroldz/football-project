@@ -3,7 +3,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from football_project.ml.contracts.contracts import MatchPrediction, MatchRequest
+from football_project.ml_1x2.contracts.contracts import MatchPrediction, MatchRequest
+from football_project.ml_goals.contracts.contracts import GoalsRequest
 
 
 class PredictIn(BaseModel):
@@ -13,6 +14,15 @@ class PredictIn(BaseModel):
     visitante: str
     fecha: date
     features: MatchRequest
+
+
+class GoalsPredictIn(BaseModel):
+    """Entrada de predicción de goles: identidad del partido + features del modelo."""
+
+    local: str
+    visitante: str
+    fecha: date
+    features: GoalsRequest
 
 
 class ChatMessage(BaseModel):

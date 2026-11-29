@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from football_project.ml.contracts.contracts import MatchPrediction, MatchRequest
+from football_project.ml_1x2.contracts.contracts import MatchPrediction, MatchRequest
 
 
 class Predictor(Protocol):

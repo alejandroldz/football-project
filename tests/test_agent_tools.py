@@ -3,7 +3,7 @@ import pandas as pd
 from football_project.genai.agent import Agent
 from football_project.genai.providers.mock import MockProvider
 from football_project.repositories.factory import create_repository
-from football_project.ml.predictor import Predictor
+from football_project.ml_1x2.predictor import Predictor
 
 
 def test_query_matches_filter():

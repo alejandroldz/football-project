@@ -1,4 +1,4 @@
-from football_project.ml.predict import run
+from football_project.ml_1x2.predict import run
 
 
 def test_predict_run(monkeypatch, tmp_path):
@@ -12,7 +12,7 @@ def test_predict_run(monkeypatch, tmp_path):
 
         def predict(self, row, guardar=False):
             called["guardar"] = guardar
-            from football_project.ml.contracts.contracts import MatchPrediction
+            from football_project.ml_1x2.contracts.contracts import MatchPrediction
             from datetime import date
 
             return MatchPrediction(
@@ -38,9 +38,9 @@ def test_predict_run(monkeypatch, tmp_path):
                 }
             )
 
-    monkeypatch.setattr("football_project.ml.predict.Predictor", FakePredictor)
+    monkeypatch.setattr("football_project.ml_1x2.predict.Predictor", FakePredictor)
     monkeypatch.setattr(
-        "football_project.ml.predict.create_next_matches_repository",
+        "football_project.ml_1x2.predict.create_next_matches_repository",
         lambda: FakeRepo(),
     )
 

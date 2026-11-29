@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from football_project.api import deps
 from football_project.api.app import create_app
-from football_project.ml.contracts.contracts import MatchPrediction
+from football_project.ml_1x2.contracts.contracts import MatchPrediction
 
 
 class FakeRepository:

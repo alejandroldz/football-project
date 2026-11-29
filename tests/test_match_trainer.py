@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from football_project.ml.trainers.match_trainer import MatchTrainer
+from football_project.ml_1x2.trainers.match_trainer import MatchTrainer
 
 
 def _make_df(n=40):
