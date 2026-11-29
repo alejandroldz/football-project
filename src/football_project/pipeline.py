@@ -138,8 +138,8 @@ def _validar_goles(fixtures, model_dir):
         for _, row in fixtures.iterrows():
             prediction = goles.predict(row)
             totales = [prediction.total_mas[str(l)] for l in scoreline.LINEAS_TOTAL]
-            probs = [prediction.probabilidad_ambos_marcan, *totales,
-                     *prediction.local_mas.values(), *prediction.visitante_mas.values()]
+            probs = [*totales, *prediction.local_mas.values(), *prediction.visitante_mas.values(),
+                     *prediction.marcadores_probables.values()]
             if (not all(0 <= p <= 1 for p in probs) or prediction.goles_esperados_local <= 0
                     or prediction.goles_esperados_visitante <= 0
                     or any(a < b for a, b in zip(totales, totales[1:]))):
