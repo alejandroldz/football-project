@@ -50,6 +50,7 @@ pages = {
     "Partidos": [
         st.Page(page("jornada.py"), title="Jornada", icon=":material/calendar_month:"),
         st.Page(page("partido.py"), title="Centro de partido", icon=":material/stadium:"),
+        st.Page(page("historial.py"), title="Historial", icon=":material/history:"),
     ],
     "Inteligencia": [
         st.Page(page("modelo.py"), title="Modelo", icon=":material/memory:"),
