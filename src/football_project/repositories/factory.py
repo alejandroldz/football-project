@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 
 from football_project.repositories.config import DatabaseConfig
 from football_project.repositories.interfaces.match_repository import MatchRepository
+from football_project.repositories.interfaces.model_repository import ModelRepository
 from football_project.repositories.interfaces.next_matches_repository import (
     NextMatchesRepository,
 )
@@ -17,6 +18,9 @@ from football_project.repositories.providers.csv_prediction_history_repository i
     CsvPredictionHistoryRepository,
 )
 from football_project.repositories.providers.csv_repository import CsvMatchRepository
+from football_project.repositories.providers.joblib_model_repository import (
+    JoblibModelRepository,
+)
 
 load_dotenv()
 
@@ -55,5 +59,18 @@ def create_prediction_history_repository(
 
     if provider == "csv":
         return CsvPredictionHistoryRepository(base_dir=base_dir or "data/history")
+
+    raise ValueError(f"Unsupported provider: {provider}")
+
+
+def create_model_repository(
+    base_dir: str | Path,
+    provider: str | None = None,
+) -> ModelRepository:
+    """Devuelve el repositorio de un modelo entrenado (por defecto joblib + manifest.json)."""
+    provider = provider or "joblib"
+
+    if provider == "joblib":
+        return JoblibModelRepository(base_dir)
 
     raise ValueError(f"Unsupported provider: {provider}")
