@@ -288,6 +288,11 @@ def load_history():
     return _call("/history")
 
 
+@cache_success(ttl=120)
+def load_goles():
+    return _call("/next-matches/goals", method="POST")
+
+
 def load_health(timeout: float = 15):
     # Always probe live health. A previous successful probe is not readiness now.
     return _call("/health", timeout=timeout)
@@ -358,6 +363,7 @@ def clear_cache() -> None:
         load_model_info,
         load_jornada,
         load_history,
+        load_goles,
     ):
         loader.clear()
 
