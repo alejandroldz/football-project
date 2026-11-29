@@ -273,8 +273,8 @@ El núcleo de predicción es un modelo clásico de **scikit-learn** (actualmente
 
 Predice los goles esperados de cada equipo (regresión de Poisson regularizada y
 XGBoost de Poisson, promediados, con las mismas features `_pre` y modelo aparte
-sin cuotas) y de ahí la matriz de marcadores: ambos marcan, más/menos goles de
-cada equipo y del total, y marcador más probable. Se guarda en `models/goals/`
+sin cuotas) y de ahí la matriz de marcadores: los marcadores más probables y
+más/menos goles de cada equipo y del total. Se guarda en `models/goals/`
 (`model.joblib` + `manifest.json`, y `sin_cuotas/` para partidos sin cuotas).
 La API lo expone en `POST /predict/goals` y `POST /next-matches/goals`, y el
 pipeline lo reentrena junto al modelo 1X2. Todo el acceso a ficheros (datos,
