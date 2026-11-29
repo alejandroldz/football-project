@@ -26,6 +26,11 @@ class GoalsRequest(BaseModel):
     goles_contra_media_fuera_5_visitante_pre: float | None = None
 
 
+# Una sola fuente de verdad de las columnas del modelo de goles.
+FEATURES = list(GoalsRequest.model_fields)
+MERCADO = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
+
+
 class GoalsPrediction(BaseModel):
     """Goles esperados por equipo y probabilidades de los mercados de goles.
 
