@@ -39,7 +39,6 @@ class GoalsPredictor:
         la = goles_esperados(self.model["visitante"], df_input)
         m = scoreline.matriz(lh, la)
         mk = scoreline.mercados(m)
-        i, j = np.unravel_index(m[0].argmax(), m[0].shape)
 
         return GoalsPrediction(
             local=local,
@@ -47,10 +46,8 @@ class GoalsPredictor:
             fecha=fecha,
             goles_esperados_local=float(lh[0]),
             goles_esperados_visitante=float(la[0]),
-            probabilidad_ambos_marcan=float(mk["ambos_marcan"][0]),
             total_mas={str(l): float(p[0]) for l, p in mk["total_mas"].items()},
             local_mas={str(l): float(p[0]) for l, p in mk["local_mas"].items()},
             visitante_mas={str(l): float(p[0]) for l, p in mk["visitante_mas"].items()},
-            marcador_mas_probable=f"{i}-{j}",
-            probabilidad_marcador=float(m[0, i, j]),
+            marcadores_probables=scoreline.marcadores_probables(m),
         )
