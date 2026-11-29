@@ -40,7 +40,7 @@ class GoalsTools:
             return {"error": str(exc)}
 
     def list_next_matches_goals(self, limit: int = 10) -> dict[str, Any]:
-        df = self.next_repository.get(limite=max(1, min(int(limit), 20)))
+        df = self.next_repository.get().head(max(1, min(int(limit), 20)))
         partidos = []
         for _, row in df.iterrows():
             try:
