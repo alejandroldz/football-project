@@ -15,7 +15,7 @@ class Predictor:
     en los partidos sin cuotas; con cuotas se usa el modelo principal.
     """
 
-    def __init__(self, model_path=None, manifest_path=None, predictor=None, sin_cuotas=None):
+    def __init__(self, model_path=None, manifest_path=None, predictor=None, sin_cuotas=None, historial=None):
         if predictor is not None:
             self.predictor = predictor
         else:
@@ -29,6 +29,7 @@ class Predictor:
                 except Exception as error:
                     logging.warning("Modelo sin cuotas no disponible, se omite: %s", error)
         self.sin_cuotas = sin_cuotas
+        self.historial = historial
 
     def modelo(self, datos):
         """Modelo con cuotas si el partido las tiene; si no, el modelo sin cuotas."""
@@ -36,12 +37,23 @@ class Predictor:
             return self.sin_cuotas
         return self.predictor
 
-    def predict(self, row):
-        return self.modelo(row).predict(row)
+    def _guardar(self, prediction):
+        if self.historial is None:
+            from football_project.repositories.factory import create_prediction_history_repository
 
-    def predict_request(self, input_data, local, visitante, fecha):
+            self.historial = create_prediction_history_repository()
+        self.historial.save([prediction])
+        return prediction
+
+    def predict(self, row, guardar=False):
+        """Predice un partido. Con guardar=True lo añade al historial de predicciones."""
+        prediction = self.modelo(row).predict(row)
+        return self._guardar(prediction) if guardar else prediction
+
+    def predict_request(self, input_data, local, visitante, fecha, guardar=False):
         modelo = self.modelo(input_data.model_dump())
-        return modelo.predict_request(input_data, local, visitante, fecha)
+        prediction = modelo.predict_request(input_data, local, visitante, fecha)
+        return self._guardar(prediction) if guardar else prediction
 
     def __getattr__(self, item):
         return getattr(self.predictor, item)
