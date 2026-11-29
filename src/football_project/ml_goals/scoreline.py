@@ -4,6 +4,7 @@ from scipy.stats import poisson
 
 MAX_GOLES = 10  # tamaño mínimo de la matriz
 MASA_TRUNCADA_MAX = 1e-6
+TOP_MARCADORES = 3
 LINEAS_TOTAL = (0.5, 1.5, 2.5, 3.5, 4.5)
 LINEAS_EQUIPO = (0.5, 1.5, 2.5)
 
@@ -35,7 +36,6 @@ def mercados(m):
     j = np.arange(m.shape[2]).reshape(1, -1)
     p = lambda mask: (m * mask).sum(axis=(1, 2))
     return {
-        "ambos_marcan": p((i > 0) & (j > 0)),
         "total_mas": {l: p(i + j > l) for l in LINEAS_TOTAL},
         "local_mas": {l: p(i > l) for l in LINEAS_EQUIPO},
         "visitante_mas": {l: p(j > l) for l in LINEAS_EQUIPO},
@@ -43,3 +43,9 @@ def mercados(m):
         "empate": p(i == j),
         "visitante_gana": p(i < j),
     }
+
+
+def marcadores_probables(m, n=TOP_MARCADORES):
+    """Los n marcadores más probables de la primera matriz, como {"1-0": prob}."""
+    orden = np.argsort(m[0], axis=None)[::-1][:n]
+    return {f"{i}-{j}": float(m[0, i, j]) for i, j in zip(*np.unravel_index(orden, m[0].shape))}

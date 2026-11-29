@@ -24,14 +24,13 @@ def run():
     for _, row in matches.iterrows():
         prediction = predictor.predict(row)
         logger.info(
-            "%s vs %s: %.2f-%.2f, ambos marcan %.2f, más de 2.5 %.2f, marcador %s",
+            "%s vs %s: %.2f-%.2f, más de 2.5 %.2f, marcadores %s",
             prediction.local,
             prediction.visitante,
             prediction.goles_esperados_local,
             prediction.goles_esperados_visitante,
-            prediction.probabilidad_ambos_marcan,
             prediction.total_mas["2.5"],
-            prediction.marcador_mas_probable,
+            prediction.marcadores_probables,
         )
 
 
