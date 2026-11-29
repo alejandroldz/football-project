@@ -7,8 +7,14 @@ from football_project.repositories.interfaces.match_repository import MatchRepos
 from football_project.repositories.interfaces.next_matches_repository import (
     NextMatchesRepository,
 )
+from football_project.repositories.interfaces.prediction_history_repository import (
+    PredictionHistoryRepository,
+)
 from football_project.repositories.providers.csv_next_matches_repository import (
     CsvNextMatchesRepository,
+)
+from football_project.repositories.providers.csv_prediction_history_repository import (
+    CsvPredictionHistoryRepository,
 )
 from football_project.repositories.providers.csv_repository import CsvMatchRepository
 
@@ -37,5 +43,17 @@ def create_next_matches_repository(
 
     if provider == "csv":
         return CsvNextMatchesRepository(base_dir=base_dir or "data/next")
+
+    raise ValueError(f"Unsupported provider: {provider}")
+
+def create_prediction_history_repository(
+    provider: str | None = None,
+    base_dir: str | Path | None = None,
+) -> PredictionHistoryRepository:
+    """Devuelve el repositorio del historial de predicciones (por defecto CSV en data/history/)."""
+    provider = provider or "csv"
+
+    if provider == "csv":
+        return CsvPredictionHistoryRepository(base_dir=base_dir or "data/history")
 
     raise ValueError(f"Unsupported provider: {provider}")
