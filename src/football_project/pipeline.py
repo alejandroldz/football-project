@@ -23,11 +23,13 @@ def update():
     from football_project.dataset.descargar_laliga import descargar_dataset
     from football_project.dataset.scripts.elo import calcular_elo
     from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
-    from football_project.ml.trainer import Trainer
-    from football_project.ml.predictor import Predictor
+    from football_project.ml_1x2.trainer import Trainer
+    from football_project.ml_1x2.predictor import Predictor
+    from football_project.ml_goals import predictor as goals_predictor
+    from football_project.ml_goals import trainer as goals_trainer
     from football_project.next_matches.factory import create_odds_provider
     from football_project.next_matches.next_matches_generator import generar_next_matches
-    from football_project.repositories.factory import create_repository
+    from football_project.repositories.factory import create_model_repository, create_repository
 
     raw = Path(DatasetConfig.OUTPUT_RAW)
     features = Path(DatasetConfig.OUTPUT_FEATURES)
@@ -68,6 +70,16 @@ def update():
             trainer.save_bundle(trainer.train_from_repository(repository), carpeta)
     else:
         log.info('2/4 Sin partidos nuevos: no se reentrena')
+    # Modelo de goles (models/goals/ y models/goals/sin_cuotas/): mismo criterio.
+    goals_dir = model_dir / 'goals'
+    modelos_goles = [(True, goals_dir), (False, goals_dir / 'sin_cuotas')]
+    pendientes_goles = [(c, d) for c, d in modelos_goles if changed or not create_model_repository(d).exists()]
+    if pendientes_goles:
+        log.info('2/4 Reentrenamiento del modelo de goles con %s partidos', len(data))
+        version = datetime.now(timezone.utc).strftime('%Y.%m.%d.%H%M%S%f')
+        for con_cuotas, carpeta in pendientes_goles:
+            trainer = goals_trainer.Trainer(name='goles', version=version, con_cuotas=con_cuotas)
+            trainer.save_bundle(trainer.train_from_repository(repository), create_model_repository(carpeta))
     log.info('3/4 Próximos partidos con histórico actualizado')
 
     despues_de = None
@@ -97,6 +109,13 @@ def update():
         if not all(0 <= p <= 1 for p in probs) or abs(sum(probs) - 1) > 1e-5:
             raise ValueError('Probabilidades inválidas')
     predictor.guardar(predictions)
+    goles = goals_predictor.Predictor(goals_dir)
+    for _, row in fixtures.iterrows():
+        prediction = goles.predict(row)
+        probs = [prediction.probabilidad_ambos_marcan, *prediction.total_mas.values(),
+                 *prediction.local_mas.values(), *prediction.visitante_mas.values()]
+        if not all(0 <= p <= 1 for p in probs) or prediction.goles_esperados_local <= 0 or prediction.goles_esperados_visitante <= 0:
+            raise ValueError('Predicción de goles inválida')
     log.info('4/4 Validado: %s próximos partidos', len(fixtures))
 
 
