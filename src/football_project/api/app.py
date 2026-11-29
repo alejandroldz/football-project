@@ -46,6 +46,13 @@ def _row_to_match_request(row: pd.Series, feature_columns: list[str], schema=Mat
     return schema(**features)
 
 
+def _goals_predictor_or_none():
+    try:
+        return get_goals_predictor()
+    except HTTPException:
+        return None  # sin modelo de goles el chat sigue sin esas tools
+
+
 def _to_date(value) -> date:
     return pd.to_datetime(value).date()
 
@@ -390,6 +397,7 @@ def create_app() -> FastAPI:
             repository=repository,
             predictor=predictor,
             next_repository=next_repo,
+            goals_predictor=_goals_predictor_or_none(),
         )
         messages = [m.model_dump() for m in payload.messages]
         if not messages:
@@ -404,4 +412,3 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
-
