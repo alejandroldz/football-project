@@ -230,18 +230,21 @@ def create_app() -> FastAPI:
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 
-        feature_columns = predictor.predictor.manifest["feature_columns"]
+        feature_columns = predictor.feature_columns
         results: list[GoalsPrediction] = []
         for _, row in df.iterrows():
-            request = _row_to_match_request(row, feature_columns, GoalsRequest)
-            results.append(
-                predictor.predict_request(
-                    request,
-                    str(row["equipo_local"]),
-                    str(row["equipo_visitante"]),
-                    _to_date(row["fecha_partido"]),
+            try:
+                request = _row_to_match_request(row, feature_columns, GoalsRequest)
+                results.append(
+                    predictor.predict_request(
+                        request,
+                        str(row["equipo_local"]),
+                        str(row["equipo_visitante"]),
+                        _to_date(row["fecha_partido"]),
+                    )
                 )
-            )
+            except ValueError:
+                continue  # un partido incompleto no rompe el resto
         return results
 
     @app.get("/history", tags=["history"])
