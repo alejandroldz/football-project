@@ -1,4 +1,4 @@
-"""Goles: centro de partido con goles esperados, marcadores probables y más/menos goles."""
+"""Goles: marcadores probables y más/menos goles."""
 
 from __future__ import annotations
 
@@ -19,10 +19,7 @@ CSS = """
 .gc-name { font-size:1.35rem; font-weight:800; color:#f3faf4; overflow-wrap:anywhere; }
 .gc-role { font-size:.75rem; color:#94a89a; }
 .gc-mid { text-align:center; }
-.gc-date { font-size:.78rem; color:#94a89a; margin-bottom:.3rem; }
-.gc-xg { font-size:2.4rem; font-weight:800; color:#f3faf4; letter-spacing:.02em; white-space:nowrap; }
-.gc-xg i { color:#94a89a; font-style:normal; margin:0 .35rem; }
-.gc-cap { font-size:.72rem; color:#94a89a; text-transform:uppercase; letter-spacing:.08em; }
+.gc-date { font-size:1rem; font-weight:600; color:#b9c9bd; }
 .gc-card { border:1px solid rgba(163,217,158,0.14); border-radius:18px; padding:1rem 1.1rem;
   background: linear-gradient(160deg, rgba(18,35,26,0.85), rgba(8,16,11,0.92)); height:100%; }
 .gc-card h4 { margin:0 0 .7rem; font-size:.95rem; color:#f3faf4; }
@@ -94,7 +91,7 @@ x12 = {
 }
 
 st.html(CSS)
-section("Centro de partido", "Goles esperados, marcadores y más/menos goles")
+section("Goles", "Marcadores probables y más/menos goles")
 
 indice = st.selectbox(
     "Partido",
@@ -113,8 +110,6 @@ st.html(
       <div class="gc-team">{crest(local, 64)}<div><div class="gc-name">{html.escape(team(local))}</div><div class="gc-role">local</div></div></div>
       <div class="gc-mid">
         <div class="gc-date">{html.escape(weekday(fecha))} {html.escape(short_date(fecha))}{hora}</div>
-        <div class="gc-xg">{elegido['goles_esperados_local']:.2f}<i>-</i>{elegido['goles_esperados_visitante']:.2f}</div>
-        <div class="gc-cap">Goles esperados</div>
       </div>
       <div class="gc-team right">{crest(visitante, 64)}<div><div class="gc-name">{html.escape(team(visitante))}</div><div class="gc-role">visitante</div></div></div>
     </div>
@@ -154,12 +149,12 @@ with b:
     st.html(card(f"Goles de {team(visitante)}", lineas(elegido.get("visitante_mas"), "Goles")))
 
 st.write("")
-section("Más partidos", "Goles esperados y marcador más probable")
+section("Más partidos", "Marcador más probable")
 st.html(
     '<div class="gc-list">'
     + "".join(
         f'<div class="gc-mini{" sel" if i == indice else ""}"><div class="t">{html.escape(team(p["local"]))} - {html.escape(team(p["visitante"]))}</div>'
-        f'<div class="m">{html.escape(short_date(p["fecha"]))} · {p["goles_esperados_local"]:.2f}-{p["goles_esperados_visitante"]:.2f} · prob. {html.escape(mas_probable(p))}</div></div>'
+        f'<div class="m">{html.escape(short_date(p["fecha"]))} · prob. {html.escape(mas_probable(p))}</div></div>'
         for i, p in enumerate(partidos)
     )
     + "</div>"
