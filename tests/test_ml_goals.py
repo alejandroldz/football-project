@@ -1,0 +1,129 @@
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from football_project.ml_goals import scoreline
+from football_project.ml_goals.contracts.contracts import GoalsPrediction, GoalsRequest
+from football_project.ml_goals.predictor import Predictor
+from football_project.ml_goals.predictors.goals_predictor import GoalsPredictor
+from football_project.ml_goals.trainer import Trainer
+from football_project.ml_goals.trainers.goals_trainer import FEATURES, MERCADO, GoalsTrainer
+from football_project.repositories.factory import create_model_repository
+from football_project.repositories.providers.joblib_model_repository import JoblibModelRepository
+
+
+def test_contract_matches_trainer_features():
+    assert list(GoalsRequest.model_fields) == FEATURES
+
+
+def test_scoreline_is_a_distribution_and_btts_matches_closed_form():
+    lh, la = np.array([1.5, 0.4]), np.array([1.1, 2.0])
+    m = scoreline.matriz(lh, la)
+    assert np.allclose(m.sum(axis=(1, 2)), 1)
+    mk = scoreline.mercados(m)
+    assert np.allclose(mk["ambos_marcan"], (1 - np.exp(-lh)) * (1 - np.exp(-la)), atol=1e-4)
+    assert np.allclose(mk["local_gana"] + mk["empate"] + mk["visitante_gana"], 1)
+    totales = [mk["total_mas"][l] for l in scoreline.LINEAS_TOTAL]
+    assert all(a[0] >= b[0] for a, b in zip(totales, totales[1:]))
+
+
+def test_split_is_temporal_without_overlap(partidos_goles):
+    trainer = GoalsTrainer("g", "1")
+    d = partidos_goles
+    X_train, X_test, y_train, y_test = trainer.prepare(d, test_size=0.25)
+    assert len(X_train) + len(X_test) == len(d)
+    assert list(X_train.columns) == FEATURES and list(y_train.columns) == ["goles_local", "goles_visitante"]
+    assert X_train.index.max() < X_test.index.min()
+
+
+def test_without_odds_drops_market_features():
+    assert not set(MERCADO) & set(GoalsTrainer("g", "1", con_cuotas=False).features)
+    assert set(MERCADO) <= set(GoalsTrainer("g", "1").features)
+
+
+def test_trainer_validates_arguments(partidos_goles):
+    trainer = GoalsTrainer("g", "1")
+    with pytest.raises(ValueError):
+        trainer.prepare(partidos_goles, test_size=1.5)
+    with pytest.raises(ValueError):
+        trainer.prepare(partidos_goles.assign(partidos_temporada_local_pre=0), min_matches=3)
+
+
+def test_model_beats_constant_baseline(goles_entrenado):
+    results, _ = goles_entrenado
+    assert results["metrics"]["log_score_marcador"] < results["baseline"]["log_score_marcador"]
+
+
+def test_bundle_roundtrip_through_repository(goles_entrenado):
+    results, repo = goles_entrenado
+    assert repo.exists()
+    modelo, manifest = repo.load()
+    assert manifest["feature_columns"] == FEATURES and manifest["metrics"] == results["metrics"]
+    assert set(modelo) == {"local", "visitante"}
+
+
+def test_predictor_returns_valid_contract(goles_entrenado, partidos_goles):
+    _, repo = goles_entrenado
+    predictor = GoalsPredictor(repo)
+    row = partidos_goles.iloc[0]
+    p = predictor.predict(row)
+    assert isinstance(p, GoalsPrediction)
+    assert p.goles_esperados_local > 0 and p.goles_esperados_visitante > 0
+    assert 0 <= p.probabilidad_ambos_marcan <= 1 and 0 < p.probabilidad_marcador <= 1
+    assert set(p.total_mas) == {str(l) for l in scoreline.LINEAS_TOTAL}
+    assert len(p.marcador_mas_probable.split("-")) == 2
+
+
+def test_predictor_accepts_missing_odds_and_rejects_missing_columns(goles_entrenado, partidos_goles):
+    _, repo = goles_entrenado
+    predictor = GoalsPredictor(repo)
+    row = partidos_goles.iloc[0].copy()
+    row[MERCADO] = np.nan
+    assert predictor.predict(row).local == "a"
+    with pytest.raises(ValueError, match="Missing"):
+        predictor.validate_features(GoalsRequest(elo_diferencia_ajustada_pre=0.1))
+
+
+def test_wrappers_and_odds_fallback(tmp_path, partidos_goles):
+    d = partidos_goles
+    for con_cuotas, carpeta in ((True, tmp_path), (False, tmp_path / "sin_cuotas")):
+        trainer = Trainer(name="goles", version="1", con_cuotas=con_cuotas)
+        trainer.save_bundle(trainer.train(d), create_model_repository(carpeta))
+    predictor = Predictor(tmp_path)
+    row = d.iloc[0].copy()
+    assert predictor.modelo(row) is predictor.predictor
+    row[MERCADO] = np.nan
+    assert predictor.modelo(row) is predictor.sin_cuotas
+    assert predictor.predict(row).local == "a"
+    assert "prob_local_mercado" not in predictor.sin_cuotas.manifest["feature_columns"]
+
+
+def test_model_repository_factory_and_stamp(tmp_path):
+    repo = create_model_repository(tmp_path / "m")
+    assert not repo.exists()
+    with pytest.raises(FileNotFoundError):
+        repo.load()
+    repo.save({"x": 1}, {"name": "n"})
+    antes = repo.stamp()
+    assert repo.load() == ({"x": 1}, {"name": "n"})
+    repo.save({"x": list(range(500))}, {"name": "n"})
+    assert repo.stamp() != antes
+    with pytest.raises(ValueError):
+        create_model_repository(tmp_path, provider="s3")
+
+
+def test_ml_goals_does_no_file_io():
+    """Todo acceso a ficheros pasa por repositorios."""
+    src = Path(__file__).resolve().parents[1] / "src/football_project/ml_goals"
+    for f in src.rglob("*.py"):
+        text = f.read_text()
+        for prohibido in ("joblib", "read_csv", "to_csv", "open(", "read_text", "write_text", "json.dump"):
+            assert prohibido not in text, f"{f.name} usa {prohibido}"
+
+
+def test_ml_goals_does_not_depend_on_ml_1x2():
+    src = Path(__file__).resolve().parents[1] / "src/football_project/ml_goals"
+    assert all("ml_1x2" not in f.read_text() for f in src.rglob("*.py"))
