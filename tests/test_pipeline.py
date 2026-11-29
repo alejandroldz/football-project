@@ -86,7 +86,9 @@ def test_missing_history_refuses_full_download(tmp_path, monkeypatch):
 def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     from football_project.dataset import descargar_laliga
     from football_project.dataset.config import DatasetConfig
-    from football_project.ml import trainer, predictor
+    from football_project.ml_1x2 import trainer, predictor
+    from football_project.ml_goals import predictor as goals_predictor, trainer as goals_trainer
+    from football_project.repositories.factory import create_model_repository
     from football_project.next_matches import next_matches_generator
     from football_project.repositories.factory import create_repository
     monkeypatch.chdir(tmp_path)
@@ -97,6 +99,8 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
         Path('models/sin_cuotas').mkdir()
         for model_file in ('models/model.joblib', 'models/sin_cuotas/model.joblib'):
             Path(model_file).write_bytes(b'model')
+        for carpeta in ('models/goals', 'models/goals/sin_cuotas'):
+            create_model_repository(carpeta).save({}, {})
     old = pd.DataFrame({'fecha_partido':['2025-01-01'], 'equipo_local':['Barcelona'],
                         'equipo_visitante':['Real Madrid'], 'resultado_final':['H'],
                         'goles_local':[1], 'goles_visitante':[0], 'temporada':['2024/2025']})
@@ -127,15 +131,28 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     model.manifest = {'feature_columns':['feature']}
     model.predict.return_value = type('Prediction', (), dict(probabilidad_local=.5, probabilidad_empate=.3, probabilidad_visitante=.2))()
     monkeypatch.setattr(predictor, 'Predictor', lambda *a: model)
+    fake_goals_trainer = Mock()
+    fake_goals_trainer.train_from_repository.side_effect = lambda repo, **kw: events.append('train_goles') or {}
+    fake_goals_trainer.save_bundle.side_effect = lambda result, repository: events.append('save_goles')
+    goals_factory = Mock(return_value=fake_goals_trainer)
+    monkeypatch.setattr(goals_trainer, 'Trainer', goals_factory)
+    goals_model = Mock()
+    goals_model.predict.side_effect = lambda row: events.append('predict_goles') or type('G', (), dict(
+        probabilidad_ambos_marcan=.5, total_mas={'2.5': .5}, local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
+        goles_esperados_local=1.5, goles_esperados_visitante=1.1))()
+    monkeypatch.setattr(goals_predictor, 'Predictor', lambda *a: goals_model)
     pipeline.update()
-    assert events == (['download','train','save','train','save','fixtures'] if changed else ['download','fixtures'])
+    assert events == (['download','train','save','train','save','train_goles','save_goles','train_goles','save_goles','fixtures','predict_goles']
+                      if changed else ['download','fixtures','predict_goles'])
     if changed:
         assert [c.kwargs['con_cuotas'] for c in factory.call_args_list] == [True, False]
+        assert [c.kwargs['con_cuotas'] for c in goals_factory.call_args_list] == [True, False]
         assert factory.call_args.kwargs['name'] == 'existing'
         assert factory.call_args.kwargs['version'] != '2'
         assert len(create_repository(path=DatasetConfig.OUTPUT_FEATURES).get_all()) == 2
     else:
         factory.assert_not_called()
+        goals_factory.assert_not_called()
 
 
 def test_worker_refuses_shrinking_dataset(tmp_path, monkeypatch):
