@@ -1,5 +1,6 @@
 from datetime import date, datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from typing import Callable, Sequence
 
 import pandas as pd
@@ -10,6 +11,7 @@ from football_project.repositories.interfaces.prediction_history_repository impo
 )
 
 CLAVE = ["fecha", "local", "visitante"]
+PROBS = ["probabilidad_local", "probabilidad_empate", "probabilidad_visitante", "prediction"]
 COLUMNAS = [
     *CLAVE,
     "probabilidad_local",
@@ -25,13 +27,14 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
     """Guarda las predicciones en data/history/predictions.csv.
 
     La clave es (fecha, local, visitante). Mientras el partido no se ha jugado la
-    predicción se actualiza; una vez pasada su fecha se conserva la original.
+    predicción se actualiza si cambia; una vez pasada su fecha, o si no cambia, se
+    conserva la fila original (con su predicted_at).
     """
 
     def __init__(
         self,
         base_dir: str | Path = "data/history",
-        hoy: Callable[[], date] = date.today,
+        hoy: Callable[[], date] = lambda: datetime.now(ZoneInfo("Europe/Madrid")).date(),
     ) -> None:
         self.path = Path(base_dir) / "predictions.csv"
         self.hoy = hoy
@@ -72,12 +75,15 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
         )
         actuales = self.get()
         if not actuales.empty:
-            jugados = actuales["fecha"] < self.hoy().isoformat()
-            conservar = actuales[jugados].set_index(CLAVE).index
-            nuevas = nuevas[~nuevas.set_index(CLAVE).index.isin(conservar)]
-            actuales = actuales[
-                ~actuales.set_index(CLAVE).index.isin(nuevas.set_index(CLAVE).index)
+            antiguas = actuales.set_index(CLAVE)
+            nuevas = nuevas.set_index(CLAVE)
+            comunes = nuevas.index.intersection(antiguas.index)
+            jugadas = comunes[comunes.get_level_values("fecha") < self.hoy().isoformat()]
+            iguales = comunes[
+                (antiguas.loc[comunes, PROBS].round(6) == nuevas.loc[comunes, PROBS].round(6)).all(axis=1).to_numpy()
             ]
+            nuevas = nuevas.drop(jugadas.union(iguales)).reset_index()
+            actuales = antiguas.drop(nuevas.set_index(CLAVE).index.intersection(antiguas.index)).reset_index()
         df = pd.concat([actuales, nuevas], ignore_index=True).sort_values(CLAVE)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         df.to_csv(self.path, index=False, encoding="utf-8-sig")
