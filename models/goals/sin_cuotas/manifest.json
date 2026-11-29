@@ -1,0 +1,70 @@
+{
+    "name": "goles",
+    "version": "2026.11.29.165806914341",
+    "model_type": "Poisson GLM + XGBoost (promedio)",
+    "targets": {
+        "local": "goles_local",
+        "visitante": "goles_visitante"
+    },
+    "feature_columns": [
+        "elo_diferencia_ajustada_pre",
+        "goles_favor_media_10_local_pre",
+        "goles_contra_media_10_local_pre",
+        "goles_favor_media_10_visitante_pre",
+        "goles_contra_media_10_visitante_pre",
+        "xg_favor_media_10_local_pre",
+        "xg_contra_media_10_local_pre",
+        "xg_favor_media_10_visitante_pre",
+        "xg_contra_media_10_visitante_pre",
+        "goles_favor_media_casa_5_local_pre",
+        "goles_contra_media_casa_5_local_pre",
+        "goles_favor_media_fuera_5_visitante_pre",
+        "goles_contra_media_fuera_5_visitante_pre"
+    ],
+    "filter": {
+        "column": "partidos_temporada_local_pre",
+        "operator": ">=",
+        "min_value": 3
+    },
+    "split": {
+        "strategy": "temporal",
+        "test_size": 0.2
+    },
+    "training": {
+        "params": {
+            "glm": {
+                "alpha": 0.1,
+                "max_iter": 1000
+            },
+            "xgb": {
+                "n_estimators": 150,
+                "learning_rate": 0.05,
+                "max_depth": 3,
+                "min_child_weight": 30,
+                "subsample": 0.9,
+                "colsample_bytree": 0.5,
+                "reg_lambda": 50,
+                "reg_alpha": 1,
+                "gamma": 0
+            }
+        }
+    },
+    "metrics": {
+        "log_score_marcador": 2.8204420268207957,
+        "log_loss_mas_2_5": 0.6729327829612409,
+        "ece_mas_2_5": 0.02062430238715379,
+        "deviance_goles_local": 1.0102083170106706,
+        "deviance_goles_visitante": 1.0174512638622972,
+        "mae_goles_local": 0.915463951458389,
+        "mae_goles_visitante": 0.7818101446397434
+    },
+    "baseline": {
+        "log_score_marcador": 2.953140694980945,
+        "log_loss_mas_2_5": 0.6934281339407702,
+        "ece_mas_2_5": 0.012354213326563113,
+        "deviance_goles_local": 1.1886596935640636,
+        "deviance_goles_visitante": 1.1043972236292035,
+        "mae_goles_local": 1.0302714418063663,
+        "mae_goles_visitante": 0.8062724426381386
+    }
+}
