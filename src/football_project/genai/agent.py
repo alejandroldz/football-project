@@ -11,6 +11,7 @@ from football_project.genai.tools.advanced_tools import (
     AdvancedTools,
 )
 from football_project.genai.tools.data_tools import DATA_TOOL_DEFINITIONS, DataTools
+from football_project.genai.tools.goals_tools import GOALS_TOOL_DEFINITIONS, GoalsTools
 from football_project.genai.tools.prediction_tools import (
     PREDICTION_TOOL_DEFINITIONS,
     PredictionTools,
@@ -29,6 +30,7 @@ class FootballAgent:
         repository: MatchRepository | None = None,
         predictor=None,
         next_repository: NextMatchesRepository | None = None,
+        goals_predictor=None,
         max_iterations: int = 8,
         system_prompt: str | None = None,
     ):
@@ -58,12 +60,20 @@ class FootballAgent:
         self.prediction_tools = (
             PredictionTools(predictor, next_repository) if predictor is not None else None
         )
+        self.goals_tools = (
+            GoalsTools(goals_predictor, next_repository)
+            if goals_predictor is not None and next_repository is not None
+            else None
+        )
         self.advanced_tools = (
             AdvancedTools(repository) if repository is not None else None
         )
         self.tool_functions = self._build_tool_functions()
         self.tool_definitions = (
-            DATA_TOOL_DEFINITIONS + PREDICTION_TOOL_DEFINITIONS + ADVANCED_TOOL_DEFINITIONS
+            DATA_TOOL_DEFINITIONS
+            + PREDICTION_TOOL_DEFINITIONS
+            + (GOALS_TOOL_DEFINITIONS if self.goals_tools is not None else [])
+            + ADVANCED_TOOL_DEFINITIONS
         )
 
     def _build_tool_functions(self) -> dict[str, Any]:
@@ -88,6 +98,13 @@ class FootballAgent:
                         self.repository, **kwargs
                     ),
                     "list_next_matches": self.prediction_tools.list_next_matches,
+                }
+            )
+        if self.goals_tools is not None:
+            functions.update(
+                {
+                    "predict_goals": self.goals_tools.predict_goals,
+                    "list_next_matches_goals": self.goals_tools.list_next_matches_goals,
                 }
             )
         if self.advanced_tools is not None:
