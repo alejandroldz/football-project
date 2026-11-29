@@ -1,4 +1,4 @@
-from football_project.ml.train import run
+from football_project.ml_1x2.train import run
 
 
 def test_train_run(monkeypatch, tmp_path):
@@ -21,9 +21,9 @@ def test_train_run(monkeypatch, tmp_path):
             called["save_bundle"] = True
             output_path.mkdir(parents=True, exist_ok=True)
 
-    monkeypatch.setattr("football_project.ml.train.Trainer", FakeTrainer)
+    monkeypatch.setattr("football_project.ml_1x2.train.Trainer", FakeTrainer)
     monkeypatch.setattr(
-        "football_project.ml.train.create_repository",
+        "football_project.ml_1x2.train.create_repository",
         lambda path=None: object(),
     )
 
