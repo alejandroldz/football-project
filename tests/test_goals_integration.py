@@ -15,8 +15,7 @@ from football_project.ml_goals.trainers.goals_trainer import FEATURES
 class FakeGoals:
     def __init__(self, prediccion):
         self.prediccion = prediccion
-        self.predictor = self
-        self.manifest = {"feature_columns": FEATURES}
+        self.feature_columns = FEATURES
 
     def predict_request(self, features, local, visitante, fecha):
         if features.elo_diferencia_ajustada_pre == -1:
@@ -25,9 +24,18 @@ class FakeGoals:
 
 
 class FakeNext:
+    def __init__(self, elo=(0.5,)):
+        self.elo = list(elo)
+
     def get(self, limite=None):
-        return pd.DataFrame({"equipo_local": ["A"], "equipo_visitante": ["B"],
-                             "fecha_partido": ["2025-01-01"], "elo_diferencia_ajustada_pre": [0.5]})
+        n = len(self.elo)
+        return pd.DataFrame({"equipo_local": ["A"] * n, "equipo_visitante": ["B"] * n,
+                             "fecha_partido": ["2025-01-01"] * n, "elo_diferencia_ajustada_pre": self.elo})
+
+
+class MissingNext:
+    def get(self, limite=None):
+        raise FileNotFoundError("sin próximos partidos")
 
 
 @pytest.fixture
@@ -52,6 +60,16 @@ def test_predict_goals_endpoint(client):
 def test_next_matches_goals_endpoint(client):
     r = client.post("/next-matches/goals")
     assert r.status_code == 200 and r.json()[0]["marcador_mas_probable"] == "1-1"
+
+
+def test_next_matches_goals_skips_bad_rows_and_handles_missing_file(prediccion_goles):
+    app = create_app()
+    app.dependency_overrides[deps.get_goals_predictor] = lambda: FakeGoals(prediccion_goles)
+    app.dependency_overrides[deps.get_predictor] = lambda: None
+    app.dependency_overrides[deps.get_next_matches_repository] = lambda: FakeNext(elo=(0.5, -1, 0.1))
+    assert len(TestClient(app).post("/next-matches/goals").json()) == 2
+    app.dependency_overrides[deps.get_next_matches_repository] = lambda: MissingNext()
+    assert TestClient(app).post("/next-matches/goals").status_code == 404
 
 
 def test_goals_endpoints_return_503_without_model(tmp_path, monkeypatch):
@@ -134,6 +152,23 @@ def test_frontend_goals_page_renders(monkeypatch, prediccion_goles):
     at = AppTest.from_file(str(root / "app_pages/goles.py"), default_timeout=30).run()
     assert not at.exception
     assert at.selectbox
+    common.load_goles.clear()
+
+
+def test_frontend_goals_page_states(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    root = Path(__file__).resolve().parents[1] / "frontend"
+    monkeypatch.syspath_prepend(str(root))
+    import common
+
+    for respuesta, texto in (([], "No hay próximos partidos"), (None, "aún no está disponible")):
+        error = "503" if respuesta is None else None
+        monkeypatch.setattr(common, "_call", lambda *a, _r=respuesta, _e=error, **k: (_r, _e))
+        common.load_goles.clear()
+        at = AppTest.from_file(str(root / "app_pages/goles.py"), default_timeout=30).run()
+        assert not at.exception
+        assert any(texto in m.value for m in [*at.warning, *at.info])
     common.load_goles.clear()
 
 
