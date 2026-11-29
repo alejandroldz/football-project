@@ -191,3 +191,20 @@ def test_frontend_history_page_renders(monkeypatch, tmp_path):
     at.selectbox(key="historial_estado").select("Fallados").run()
     assert not at.exception
     common.load_history.clear()
+
+
+def test_unchanged_future_prediction_keeps_original_row(tmp_path):
+    r = repo(tmp_path)
+    r.save([pred("c", "d", date(2026, 12, 5))])
+    antes = r.path.read_bytes()
+    r.save([pred("c", "d", date(2026, 12, 5))])
+    assert r.path.read_bytes() == antes
+    r.save([pred("c", "d", date(2026, 12, 5), probs=(0.5, 0.3, 0.2))])
+    assert r.path.read_bytes() != antes
+    assert float(r.get().loc[0, "probabilidad_local"]) == 0.5
+
+
+def test_predictor_guardar_writes_all_predictions_once(tmp_path):
+    r = repo(tmp_path)
+    Predictor(predictor=FakeInner(), historial=r).guardar([pred("a", "b"), pred("c", "d", date(2026, 12, 5))])
+    assert len(r.get()) == 2
