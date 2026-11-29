@@ -50,7 +50,7 @@ def client(prediccion_goles):
 def test_predict_goals_endpoint(client):
     body = {"local": "A", "visitante": "B", "fecha": "2025-01-01", "features": {"elo_diferencia_ajustada_pre": 0.2}}
     r = client.post("/predict/goals", json=body)
-    assert r.status_code == 200 and r.json()["probabilidad_ambos_marcan"] == 0.55
+    assert r.status_code == 200 and r.json()["marcadores_probables"]["1-1"] == 0.12
     body["features"]["elo_diferencia_ajustada_pre"] = -1
     assert client.post("/predict/goals", json=body).status_code == 400
     body["features"] = {"desconocida": 1}
@@ -59,7 +59,7 @@ def test_predict_goals_endpoint(client):
 
 def test_next_matches_goals_endpoint(client):
     r = client.post("/next-matches/goals")
-    assert r.status_code == 200 and r.json()[0]["marcador_mas_probable"] == "1-1"
+    assert r.status_code == 200 and r.json()[0]["marcadores_probables"]["1-1"] == 0.12
 
 
 def test_next_matches_goals_skips_bad_rows_and_handles_missing_file(prediccion_goles):

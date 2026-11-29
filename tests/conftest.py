@@ -79,9 +79,8 @@ def prediccion_goles():
         return GoalsPrediction(
             local=local, visitante=visitante, fecha=date(2025, 1, 1),
             goles_esperados_local=1.6, goles_esperados_visitante=1.1,
-            probabilidad_ambos_marcan=0.55,
             total_mas={"2.5": 0.5}, local_mas={"1.5": 0.4}, visitante_mas={"1.5": 0.3},
-            marcador_mas_probable="1-1", probabilidad_marcador=0.12,
+            marcadores_probables={"1-1": 0.12, "1-0": 0.1},
         )
 
     return crear
