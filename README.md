@@ -44,7 +44,7 @@ El proyecto está separado en capas sencillas:
   `football_data` y `understat`.
 - **Repositories** (`repositories/`): lee los datos preparados. Actualmente
   usa el provider `csv`.
-- **ML** (`ml/`): entrena el modelo (`MatchTrainer`) y realiza inferencias
+- **ML 1X2** (`ml_1x2/`) y **ML goles** (`ml_goals/`): entrenan los modelos (`MatchTrainer`, `GoalsTrainer`) y realiza inferencias
   (`MatchPredictor`).
 - **GenAI** (`genai/`): genera respuestas sobre una predicción. Sus providers
   son `groq`, `huggingface`, `nvidia` y `mock`.
@@ -279,6 +279,15 @@ cada equipo y del total, y marcador más probable. Se guarda en `models/goals/`
 La API lo expone en `POST /predict/goals` y `POST /next-matches/goals`, y el
 pipeline lo reentrena junto al modelo 1X2. Todo el acceso a ficheros (datos,
 modelos) pasa por repositorios.
+
+Los `.joblib` de goles no se versionan en la rama: tras fusionar hay que lanzar
+el workflow `pipeline` (o `uv run python -m football_project.ml_goals.train`
+y `--sin_cuotas --output models/goals/sin_cuotas`) para generarlos. Hasta
+entonces la API responde 503 en los endpoints de goles y la ventana Goles
+muestra un aviso. Entrenar los dos modelos de goles tarda unos 2 segundos.
+Si el entrenamiento o la validación de goles falla, el pipeline lo registra y
+el modelo 1X2 sigue publicando. `docker/entrypoint.sh` copia `models/goals`
+a un volumen ya poblado solo si todavía no existe (no pisa modelos entrenados).
 
 Métricas del modelo 1X2 guardado (`models/manifest.json`):
 
