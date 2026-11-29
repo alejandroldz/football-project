@@ -2,7 +2,7 @@ from datetime import date
 
 from football_project.genai.football_analyst import FootballAnalyst
 from football_project.genai.providers.mock import MockProvider
-from football_project.ml.contracts.contracts import MatchPrediction, MatchRequest
+from football_project.ml_1x2.contracts.contracts import MatchPrediction, MatchRequest
 
 
 def test_analyst_init_default_llm():
