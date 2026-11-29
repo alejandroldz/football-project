@@ -1,4 +1,4 @@
-"""Goles: goles esperados, ambos marcan y más/menos goles de los próximos partidos."""
+"""Goles: goles esperados, marcadores probables y más/menos goles de los próximos partidos."""
 
 from __future__ import annotations
 
@@ -29,18 +29,16 @@ LINEA = min(partidos[0]["total_mas"], key=lambda linea: abs(float(linea) - 2.5))
 
 media_local = sum(p["goles_esperados_local"] for p in partidos) / len(partidos)
 media_visitante = sum(p["goles_esperados_visitante"] for p in partidos) / len(partidos)
-media_btts = sum(p["probabilidad_ambos_marcan"] for p in partidos) / len(partidos)
 
 hero(
     "Goles",
     "Cuántos goles",
     "habrá",
     "Goles esperados de cada equipo en los próximos partidos y, a partir de ellos, "
-    "la probabilidad de que ambos marquen o de pasar una línea de goles.",
+    "la probabilidad de cada marcador y de pasar una línea de goles.",
     chips=[
         ("Partidos", len(partidos)),
         ("Goles esperados", f"{media_local + media_visitante:.2f}"),
-        ("Ambos marcan", pct(media_btts * 100)),
     ],
     live=True,
 )
@@ -52,10 +50,9 @@ columnas = st.columns(2, gap="small")
 for indice, item in enumerate(partidos):
     meta = [
         ("Goles esperados", f"{item['goles_esperados_local']:.2f} - {item['goles_esperados_visitante']:.2f}"),
-        ("Ambos marcan", pct(item["probabilidad_ambos_marcan"] * 100)),
         (f"Más de {LINEA}", pct(item["total_mas"][LINEA] * 100)),
         (f"Menos de {LINEA}", pct((1 - item["total_mas"][LINEA]) * 100)),
-        ("Marcador probable", f"{item['marcador_mas_probable']} ({pct(item['probabilidad_marcador'] * 100)})"),
+        ("Marcadores probables", ", ".join(f"{m} ({pct(p * 100)})" for m, p in item["marcadores_probables"].items())),
     ]
     with columnas[indice % 2]:
         st.html(match_card(item["local"], item["visitante"], item["fecha"], meta=meta))
