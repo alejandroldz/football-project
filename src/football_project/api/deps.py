@@ -5,7 +5,11 @@ from football_project.api.cache import cache_flag
 from football_project.genai.client import LLMClient
 from football_project.genai.football_analyst import FootballAnalyst
 from football_project.ml.predictor import Predictor
-from football_project.repositories.factory import create_next_matches_repository, create_repository
+from football_project.repositories.factory import (
+    create_next_matches_repository,
+    create_prediction_history_repository,
+    create_repository,
+)
 
 
 @lru_cache(maxsize=1)
@@ -18,6 +22,12 @@ def get_repository():
 def get_next_matches_repository():
     """Repositorio de próximos partidos (data/next/)."""
     return create_next_matches_repository()
+
+
+@lru_cache(maxsize=1)
+def get_prediction_history_repository():
+    """Repositorio del historial de predicciones (data/history/)."""
+    return create_prediction_history_repository()
 
 
 def get_predictor():
