@@ -34,10 +34,10 @@ def test_get_without_file_is_empty(tmp_path):
 
 def test_save_and_get_roundtrip_with_date_filter(tmp_path):
     r = repo(tmp_path)
-    r.save([pred(), pred("c", "d", date(2026, 12, 5))], origen="backfill")
+    r.save([pred(), pred("c", "d", date(2026, 12, 5))])
     df = r.get()
     assert list(df["local"]) == ["a", "c"]
-    assert set(df["origen"]) == {"backfill"}
+    assert "origen" not in df.columns
     assert list(r.get(desde=date(2026, 12, 1))["local"]) == ["c"]
     assert list(r.get(hasta=date(2026, 11, 30))["local"]) == ["a"]
     assert list(r.get(desde=date(2026, 12, 1), hasta=date(2026, 11, 1))["local"]) == []
@@ -101,9 +101,6 @@ PARTIDOS = pd.DataFrame({
     "resultado_final": ["H", "A", "D"],
     "goles_local": [2, 0, 1],
     "goles_visitante": [0, 1, 1],
-    "prob_local_mercado": [0.5, 0.5, 0.3],
-    "prob_empate_mercado": [0.3, 0.3, 0.3],
-    "prob_visitante_mercado": [0.2, 0.2, 0.4],
 })
 
 
@@ -111,7 +108,7 @@ def historial(tmp_path):
     r = repo(tmp_path)
     r.save([pred(), pred("c", "d", date(2026, 11, 21), (0.5, 0.3, 0.2)),
             pred("e", "f", date(2026, 11, 22), (0.2, 0.3, 0.5), "A"),
-            pred("g", "h", date(2026, 12, 5))], origen="backfill")
+            pred("g", "h", date(2026, 12, 5))])
     return r
 
 
@@ -121,22 +118,13 @@ def test_resolver_and_resumen(tmp_path):
     assert por.loc["a", "acierto"] == True  # noqa: E712
     assert por.loc["c", "acierto"] == False  # noqa: E712
     assert pd.isna(por.loc["g", "acierto"])
-    assert por.loc["e", "mercado"] == "A"
-    r = history.resumen(df)
-    assert (r["total"], r["resueltos"], r["pendientes"], r["aciertos"]) == (4, 3, 1, 1)
-    assert r["accuracy"] == 33.3
-    assert r["racha"] == -2
-    assert 0 < r["brier"] < 2 and r["log_loss"] > 0
-    assert r["acumulado"][-1]["partidos"] == 3
-    assert sum(c["partidos"] for c in r["calibracion"]) == 3
-    assert r["por_origen"][0]["origen"] == "backfill"
-    assert r["mercado"]["partidos"] == 3
+    assert history.resumen(df) == {"total": 4, "resueltos": 3, "pendientes": 1}
 
 
 def test_resumen_without_resolved_matches(tmp_path):
     df = history.resolver(historial(tmp_path).get(), PARTIDOS.iloc[0:0])
     r = history.resumen(df)
-    assert r["resueltos"] == 0 and r["accuracy"] is None and r["acumulado"] == []
+    assert r == {"total": 4, "resueltos": 0, "pendientes": 4}
     assert history.registros(df)[0]["resultado"] is None
 
 
@@ -187,7 +175,6 @@ def test_frontend_history_page_renders(monkeypatch, tmp_path):
     common.load_history.clear()
     at = AppTest.from_file(str(root / "app_pages/historial.py"), default_timeout=30).run()
     assert not at.exception
-    assert any("Acierto" in m.label for m in at.metric)
     at.selectbox(key="historial_estado").select("Fallados").run()
     assert not at.exception
     common.load_history.clear()
