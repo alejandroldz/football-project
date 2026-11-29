@@ -7,6 +7,8 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBRegressor
 
 from football_project.ml_goals import scoreline
+from football_project.ml_goals.contracts.contracts import FEATURES, MERCADO
+from football_project.ml_goals.scoreline import goles_esperados
 from football_project.repositories.interfaces.match_repository import MatchRepository
 from football_project.repositories.interfaces.model_repository import ModelRepository
 
@@ -32,6 +34,7 @@ FEATURES = [
 # Un modelo por equipo (goles_local, goles_visitante). Cada uno promedia una
 # regresión de Poisson regularizada y un XGBoost de Poisson (ver manifest).
 TARGETS = {"local": "goles_local", "visitante": "goles_visitante"}
+COLUMNA_FILTRO = "partidos_temporada_local_pre"
 
 DEFAULT_PARAMS = {
     "glm": {"alpha": 0.1, "max_iter": 1000},
@@ -56,9 +59,20 @@ def _estimadores(params, random_state):
     ]
 
 
-def goles_esperados(models, X):
-    """Media de los estimadores de un equipo (mínimo > 0 para la Poisson)."""
-    return np.clip(np.mean([m.predict(X) for m in models], axis=0), 1e-3, None)
+def _deviance_poisson(mu, y):
+    """Deviance media de Poisson (menor es mejor); más justa que el MAE para conteos."""
+    mu = np.clip(mu, 1e-9, None)
+    y = np.asarray(y, float)
+    termino = np.where(y > 0, y * np.log(np.where(y > 0, y, 1) / mu), 0) - (y - mu)
+    return float(2 * termino.mean())
+
+
+def _ece(p, y, bins=5):
+    """Error de calibración esperado: diferencia media entre probabilidad y frecuencia por tramo."""
+    p = np.asarray(p, float)
+    y = np.asarray(y, float)
+    tramos = np.minimum((p * bins).astype(int), bins - 1)
+    return float(sum(abs(p[tramos == b].mean() - y[tramos == b].mean()) * (tramos == b).mean() for b in np.unique(tramos)))
 
 
 def _log_loss(p, y):
@@ -94,9 +108,17 @@ class GoalsTrainer:
         if min_matches < 0:
             raise ValueError("min_matches must be non-negative")
 
-        d = df.copy()
+        requeridas = {"fecha_partido", COLUMNA_FILTRO, *self.features, *TARGETS.values()}
+        faltan = sorted(requeridas - set(df.columns))
+        if faltan:
+            raise ValueError(f"Missing required columns: {faltan}")
+
+        d = df.dropna(subset=list(TARGETS.values())).copy()
+        if MERCADO[0] in self.features:
+            # El modelo con cuotas solo aprende de partidos con las tres cuotas.
+            d = d.dropna(subset=MERCADO)
         d["fecha_partido"] = pd.to_datetime(d["fecha_partido"])
-        d = d[d["partidos_temporada_local_pre"] >= min_matches]
+        d = d[d[COLUMNA_FILTRO] >= min_matches]
         d = d.sort_values(by="fecha_partido").reset_index(drop=True)
         if d.empty:
             raise ValueError("No matches remain after applying the training filter")
@@ -151,12 +173,16 @@ class GoalsTrainer:
         gl = y_test["goles_local"].to_numpy()
         gv = y_test["goles_visitante"].to_numpy()
         mk = scoreline.mercados(m)
-        k = scoreline.MAX_GOLES
+        k = m.shape[1] - 1
         acierto = m[np.arange(len(gl)), np.minimum(gl, k), np.minimum(gv, k)]
         return {
             "log_score_marcador": float(-np.log(np.clip(acierto, 1e-12, 1)).mean()),
             "log_loss_ambos_marcan": _log_loss(mk["ambos_marcan"], (gl > 0) & (gv > 0)),
             "log_loss_mas_2_5": _log_loss(mk["total_mas"][2.5], gl + gv > 2.5),
+            "ece_ambos_marcan": _ece(mk["ambos_marcan"], (gl > 0) & (gv > 0)),
+            "ece_mas_2_5": _ece(mk["total_mas"][2.5], gl + gv > 2.5),
+            "deviance_goles_local": _deviance_poisson(lh, gl),
+            "deviance_goles_visitante": _deviance_poisson(la, gv),
             "mae_goles_local": float(np.abs(lh - gl).mean()),
             "mae_goles_visitante": float(np.abs(la - gv).mean()),
         }
@@ -172,7 +198,7 @@ class GoalsTrainer:
             "targets": TARGETS,
             "feature_columns": results["feature_columns"],
             "filter": {
-                "column": "partidos_temporada_local_pre",
+                "column": COLUMNA_FILTRO,
                 "operator": ">=",
                 "min_value": results["min_matches"],
             },
