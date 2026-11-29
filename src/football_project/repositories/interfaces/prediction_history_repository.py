@@ -10,7 +10,7 @@ from football_project.ml.contracts.contracts import MatchPrediction
 class PredictionHistoryRepository(Protocol):
     """Lee y guarda el historial de predicciones (una fila por partido)."""
 
-    def save(self, predictions: Sequence[MatchPrediction], origen: str = "live") -> Path:
+    def save(self, predictions: Sequence[MatchPrediction]) -> Path:
         """Añade o actualiza predicciones. Un partido ya jugado no se reescribe."""
         ...
 
