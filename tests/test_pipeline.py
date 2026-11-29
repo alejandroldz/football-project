@@ -138,7 +138,7 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     monkeypatch.setattr(goals_trainer, 'Trainer', goals_factory)
     goals_model = Mock()
     goals_model.predict.side_effect = lambda row: events.append('predict_goles') or type('G', (), dict(
-        probabilidad_ambos_marcan=.5, total_mas={'0.5': .9, '1.5': .7, '2.5': .5, '3.5': .3, '4.5': .1}, local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
+        marcadores_probables={"1-1": .1}, total_mas={'0.5': .9, '1.5': .7, '2.5': .5, '3.5': .3, '4.5': .1}, local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
         goles_esperados_local=1.5, goles_esperados_visitante=1.1))()
     monkeypatch.setattr(goals_predictor, 'Predictor', lambda *a: goals_model)
     pipeline.update()

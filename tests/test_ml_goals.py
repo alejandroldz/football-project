@@ -19,12 +19,13 @@ def test_contract_matches_trainer_features():
     assert list(GoalsRequest.model_fields) == FEATURES
 
 
-def test_scoreline_is_a_distribution_and_btts_matches_closed_form():
+def test_scoreline_is_a_distribution():
     lh, la = np.array([1.5, 0.4]), np.array([1.1, 2.0])
     m = scoreline.matriz(lh, la)
     assert np.allclose(m.sum(axis=(1, 2)), 1)
     mk = scoreline.mercados(m)
-    assert np.allclose(mk["ambos_marcan"], (1 - np.exp(-lh)) * (1 - np.exp(-la)), atol=1e-4)
+    top = scoreline.marcadores_probables(m)
+    assert len(top) == scoreline.TOP_MARCADORES and list(top.values()) == sorted(top.values(), reverse=True)
     assert np.allclose(mk["local_gana"] + mk["empate"] + mk["visitante_gana"], 1)
     totales = [mk["total_mas"][l] for l in scoreline.LINEAS_TOTAL]
     assert all(a[0] >= b[0] for a, b in zip(totales, totales[1:]))
@@ -72,9 +73,9 @@ def test_predictor_returns_valid_contract(goles_entrenado, partidos_goles):
     p = predictor.predict(row)
     assert isinstance(p, GoalsPrediction)
     assert p.goles_esperados_local > 0 and p.goles_esperados_visitante > 0
-    assert 0 <= p.probabilidad_ambos_marcan <= 1 and 0 < p.probabilidad_marcador <= 1
+    assert all(0 < v <= 1 for v in p.marcadores_probables.values())
     assert set(p.total_mas) == {str(l) for l in scoreline.LINEAS_TOTAL}
-    assert len(p.marcador_mas_probable.split("-")) == 2
+    assert all(len(k.split("-")) == 2 for k in p.marcadores_probables)
 
 
 def test_predictor_accepts_missing_odds_and_rejects_missing_columns(goles_entrenado, partidos_goles):
@@ -155,8 +156,8 @@ def test_model_with_odds_trains_only_on_rows_with_all_odds(partidos_goles):
 
 def test_metrics_include_calibration_and_poisson_deviance(goles_entrenado):
     metrics = goles_entrenado[0]["metrics"]
-    assert {"ece_ambos_marcan", "ece_mas_2_5", "deviance_goles_local", "deviance_goles_visitante"} <= set(metrics)
-    assert 0 <= metrics["ece_ambos_marcan"] <= 1 and metrics["deviance_goles_local"] > 0
+    assert {"ece_mas_2_5", "deviance_goles_local", "deviance_goles_visitante"} <= set(metrics)
+    assert 0 <= metrics["ece_mas_2_5"] <= 1 and metrics["deviance_goles_local"] > 0
 
 
 def test_predictor_wrapper_requires_odds_model_when_odds_are_missing(goles_entrenado):
