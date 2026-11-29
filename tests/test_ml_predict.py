@@ -10,7 +10,8 @@ def test_predict_run(monkeypatch, tmp_path):
             self.manifest_path = manifest_path
             self.manifest = {"feature_columns": ["a"], "class_labels": ["A", "H"]}
 
-        def predict(self, row):
+        def predict(self, row, guardar=False):
+            called["guardar"] = guardar
             from football_project.ml.contracts.contracts import MatchPrediction
             from datetime import date
 
@@ -46,10 +47,10 @@ def test_predict_run(monkeypatch, tmp_path):
     import sys
 
     monkeypatch.setattr(sys, "argv", ["predict", "--limit", "1"])
-    try:
-        run()
-    except SystemExit:
-        pass
+    run()
+    assert called["guardar"] is False
 
-    assert True  # if we got here without exception, the run() executed
+    monkeypatch.setattr(sys, "argv", ["predict", "--limit", "1", "--guardar"])
+    run()
+    assert called["guardar"] is True
 
