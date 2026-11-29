@@ -127,3 +127,40 @@ def test_ml_goals_does_no_file_io():
 def test_ml_goals_does_not_depend_on_ml_1x2():
     src = Path(__file__).resolve().parents[1] / "src/football_project/ml_goals"
     assert all("ml_1x2" not in f.read_text() for f in src.rglob("*.py"))
+
+
+def test_scoreline_matrix_grows_with_lambda_and_rejects_lost_mass(monkeypatch):
+    assert scoreline.matriz([8.0], [0.5]).shape[1] > scoreline.MAX_GOLES + 1
+    assert np.isclose(scoreline.matriz([8.0], [0.5]).sum(), 1)
+    monkeypatch.setattr(scoreline, "MASA_TRUNCADA_MAX", -1)
+    with pytest.raises(ValueError, match="masa"):
+        scoreline.matriz([1.0], [1.0])
+
+
+def test_trainer_requires_columns_and_drops_rows_without_targets(partidos_goles):
+    trainer = GoalsTrainer("g", "1")
+    with pytest.raises(ValueError, match="Missing required columns"):
+        trainer.prepare(partidos_goles.drop(columns=["goles_local"]))
+    partidos_goles.loc[:9, "goles_local"] = np.nan
+    X_train, X_test, *_ = trainer.prepare(partidos_goles)
+    assert len(X_train) + len(X_test) == len(partidos_goles) - 10
+
+
+def test_model_with_odds_trains_only_on_rows_with_all_odds(partidos_goles):
+    partidos_goles.loc[:49, "prob_local_mercado"] = np.nan
+    con, sin = GoalsTrainer("g", "1"), GoalsTrainer("g", "1", con_cuotas=False)
+    assert sum(map(len, con.prepare(partidos_goles)[:2])) == len(partidos_goles) - 50
+    assert sum(map(len, sin.prepare(partidos_goles)[:2])) == len(partidos_goles)
+
+
+def test_metrics_include_calibration_and_poisson_deviance(goles_entrenado):
+    metrics = goles_entrenado[0]["metrics"]
+    assert {"ece_ambos_marcan", "ece_mas_2_5", "deviance_goles_local", "deviance_goles_visitante"} <= set(metrics)
+    assert 0 <= metrics["ece_ambos_marcan"] <= 1 and metrics["deviance_goles_local"] > 0
+
+
+def test_predictor_wrapper_requires_odds_model_when_odds_are_missing(goles_entrenado):
+    _, repo = goles_entrenado
+    solo_con_cuotas = Predictor(predictor=GoalsPredictor(repo))
+    with pytest.raises(ValueError, match="cuotas"):
+        solo_con_cuotas.modelo({c: np.nan for c in MERCADO})
