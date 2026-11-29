@@ -2,7 +2,7 @@ from pathlib import Path
 
 from football_project.genai.agent import FootballAgent
 from football_project.genai.client import LLMClient
-from football_project.ml.predictor import Predictor
+from football_project.ml_1x2.predictor import Predictor
 from football_project.repositories.factory import (
     create_next_matches_repository,
     create_repository,
