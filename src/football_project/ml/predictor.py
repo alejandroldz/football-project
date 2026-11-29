@@ -37,23 +37,28 @@ class Predictor:
             return self.sin_cuotas
         return self.predictor
 
-    def _guardar(self, prediction):
+    def guardar(self, predictions):
+        """Añade las predicciones al historial en una sola escritura."""
         if self.historial is None:
             from football_project.repositories.factory import create_prediction_history_repository
 
             self.historial = create_prediction_history_repository()
-        self.historial.save([prediction])
+        self.historial.save(list(predictions))
+
+    def _con_guardado(self, prediction, guardar):
+        if guardar:
+            self.guardar([prediction])
         return prediction
 
     def predict(self, row, guardar=False):
         """Predice un partido. Con guardar=True lo añade al historial de predicciones."""
         prediction = self.modelo(row).predict(row)
-        return self._guardar(prediction) if guardar else prediction
+        return self._con_guardado(prediction, guardar)
 
     def predict_request(self, input_data, local, visitante, fecha, guardar=False):
         modelo = self.modelo(input_data.model_dump())
         prediction = modelo.predict_request(input_data, local, visitante, fecha)
-        return self._guardar(prediction) if guardar else prediction
+        return self._con_guardado(prediction, guardar)
 
     def __getattr__(self, item):
         return getattr(self.predictor, item)
