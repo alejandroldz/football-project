@@ -50,6 +50,7 @@ pages = {
     "Partidos": [
         st.Page(page("jornada.py"), title="Jornada", icon=":material/calendar_month:"),
         st.Page(page("partido.py"), title="Centro de partido", icon=":material/stadium:"),
+        st.Page(page("goles.py"), title="Goles", icon=":material/sports_score:"),
         st.Page(page("historial.py"), title="Historial", icon=":material/history:"),
     ],
     "Inteligencia": [
@@ -91,7 +92,7 @@ with st.sidebar:
         on_click=clear_cache,
     )
 
-    st.caption("Modelo XGBoost · 1X2")
+    st.caption("Modelos 1X2 y goles")
 
 if not ok:
     st.info("El servicio está arrancando o no está disponible. Inténtalo de nuevo en unos segundos.")
