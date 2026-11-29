@@ -5,8 +5,8 @@ from pathlib import Path
 import joblib
 from sklearn.linear_model import LogisticRegression
 
-from football_project.ml.predictor import Predictor
-from football_project.ml.predictors.match_predictor import MatchPredictor
+from football_project.ml_1x2.predictor import Predictor
+from football_project.ml_1x2.predictors.match_predictor import MatchPredictor
 
 
 def test_predictor_wraps_match_predictor(tmp_path):
