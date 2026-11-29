@@ -18,7 +18,6 @@ COLUMNAS = [
     "probabilidad_empate",
     "probabilidad_visitante",
     "prediction",
-    "origen",
     "predicted_at",
 ]
 
@@ -54,7 +53,7 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
             df = df[fechas <= hasta]
         return df.sort_values(CLAVE).reset_index(drop=True)
 
-    def save(self, predictions: Sequence[MatchPrediction], origen: str = "live") -> Path:
+    def save(self, predictions: Sequence[MatchPrediction]) -> Path:
         ahora = datetime.now(timezone.utc).isoformat(timespec="seconds")
         nuevas = pd.DataFrame(
             [
@@ -66,7 +65,6 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
                     "probabilidad_empate": round(p.probabilidad_empate, 6),
                     "probabilidad_visitante": round(p.probabilidad_visitante, 6),
                     "prediction": p.prediction,
-                    "origen": origen,
                     "predicted_at": ahora,
                 }
                 for p in predictions
