@@ -138,11 +138,11 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     monkeypatch.setattr(goals_trainer, 'Trainer', goals_factory)
     goals_model = Mock()
     goals_model.predict.side_effect = lambda row: events.append('predict_goles') or type('G', (), dict(
-        probabilidad_ambos_marcan=.5, total_mas={'2.5': .5}, local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
+        probabilidad_ambos_marcan=.5, total_mas={'0.5': .9, '1.5': .7, '2.5': .5, '3.5': .3, '4.5': .1}, local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
         goles_esperados_local=1.5, goles_esperados_visitante=1.1))()
     monkeypatch.setattr(goals_predictor, 'Predictor', lambda *a: goals_model)
     pipeline.update()
-    assert events == (['download','train','save','train','save','train_goles','save_goles','train_goles','save_goles','fixtures','predict_goles']
+    assert events == (['download','train','save','train','save','train_goles','train_goles','save_goles','save_goles','fixtures','predict_goles']
                       if changed else ['download','fixtures','predict_goles'])
     if changed:
         assert [c.kwargs['con_cuotas'] for c in factory.call_args_list] == [True, False]
@@ -167,3 +167,33 @@ def test_worker_refuses_shrinking_dataset(tmp_path, monkeypatch):
     monkeypatch.setattr(descargar_laliga, 'descargar_dataset', lambda **k: (old.iloc[:0], True))
     with pytest.raises(ValueError, match='reducido'):
         pipeline.update()
+
+
+def test_goals_failure_does_not_block_the_1x2(tmp_path, monkeypatch, caplog):
+    from unittest.mock import Mock
+
+    from football_project.ml_goals import predictor as goals_predictor, trainer as goals_trainer
+
+    guardados = []
+
+    class Roto:
+        def __init__(self, **kw):
+            pass
+
+        def train_from_repository(self, repository):
+            raise RuntimeError('sin datos')
+
+        def save_bundle(self, results, destino):
+            guardados.append(destino)
+
+    monkeypatch.setattr(goals_trainer, 'Trainer', Roto)
+    pipeline._entrenar_goles(Mock(), True, 10, tmp_path)
+    assert guardados == []
+    assert 'el entrenamiento falló' in caplog.text
+
+    def predictor_roto(*a):
+        raise FileNotFoundError('sin modelo')
+
+    monkeypatch.setattr(goals_predictor, 'Predictor', predictor_roto)
+    pipeline._validar_goles(pd.DataFrame({'x': [1]}), tmp_path)
+    assert 'la validación falló' in caplog.text
