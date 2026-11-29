@@ -1,11 +1,1 @@
-fecha,local,visitante,probabilidad_local,probabilidad_empate,probabilidad_visitante,prediction,origen,predicted_at
-2026-11-20,athletic bilbao,espanyol,0.67993,0.186012,0.134058,H,backfill,2026-11-29T14:11:59+00:00
-2026-11-21,alaves,deportivo la coruna,0.439131,0.303633,0.257236,H,backfill,2026-11-29T14:11:59+00:00
-2026-11-21,rayo vallecano,valencia,0.520395,0.262048,0.217556,H,backfill,2026-11-29T14:11:59+00:00
-2026-11-21,real madrid,celta,0.815074,0.114381,0.070544,H,backfill,2026-11-29T14:11:59+00:00
-2026-11-21,sevilla,real betis,0.287326,0.27255,0.440124,A,backfill,2026-11-29T14:11:59+00:00
-2026-11-22,barcelona,villarreal,0.810285,0.115507,0.074208,H,backfill,2026-11-29T14:11:59+00:00
-2026-11-22,getafe,atletico madrid,0.193283,0.20158,0.605137,A,backfill,2026-11-29T14:11:59+00:00
-2026-11-22,osasuna,malaga,0.531576,0.277128,0.191296,H,backfill,2026-11-29T14:11:59+00:00
-2026-11-22,racing santander,real sociedad,0.245296,0.264897,0.489808,A,backfill,2026-11-29T14:11:59+00:00
-2026-11-23,levante,elche,0.436545,0.294749,0.268705,H,backfill,2026-11-29T14:11:59+00:00
+﻿fecha,local,visitante,probabilidad_local,probabilidad_empate,probabilidad_visitante,prediction,predicted_at
