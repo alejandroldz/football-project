@@ -177,9 +177,7 @@ class GoalsTrainer:
         acierto = m[np.arange(len(gl)), np.minimum(gl, k), np.minimum(gv, k)]
         return {
             "log_score_marcador": float(-np.log(np.clip(acierto, 1e-12, 1)).mean()),
-            "log_loss_ambos_marcan": _log_loss(mk["ambos_marcan"], (gl > 0) & (gv > 0)),
             "log_loss_mas_2_5": _log_loss(mk["total_mas"][2.5], gl + gv > 2.5),
-            "ece_ambos_marcan": _ece(mk["ambos_marcan"], (gl > 0) & (gv > 0)),
             "ece_mas_2_5": _ece(mk["total_mas"][2.5], gl + gv > 2.5),
             "deviance_goles_local": _deviance_poisson(lh, gl),
             "deviance_goles_visitante": _deviance_poisson(la, gv),
