@@ -749,6 +749,68 @@ def kv_list(items: Sequence[tuple[str, str]]) -> str:
     return f'<div class="lali-kv">{rows}</div>'
 
 
+
+def goals_detail_html(item: dict) -> str:
+    """Detalle visual de la predicción de goles guardada en el historial."""
+    detalle = item.get("goles_detalle") or {}
+    nombre_local = team(item["local"])
+    nombre_visitante = team(item["visitante"])
+
+    def barra(label: str, mas: float) -> str:
+        mas = max(0.0, min(1.0, float(mas)))
+        return (
+            '<div style="margin:.35rem 0;">'
+            '<div style="display:flex;justify-content:space-between;font-size:.74rem;color:#94a89a;">'
+            f'<span>Menos <b style="color:#f3faf4;">{pct((1 - mas) * 100)}</b></span>'
+            f"<span>{html.escape(label)}</span>"
+            f'<span>Más <b style="color:#f3faf4;">{pct(mas * 100)}</b></span></div>'
+            '<div style="display:flex;height:8px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06);">'
+            f'<i style="display:block;height:100%;width:{(1 - mas) * 100:.1f}%;background:{BLUE};"></i>'
+            f'<i style="display:block;height:100%;width:{mas * 100:.1f}%;background:{PRIMARY};"></i>'
+            "</div></div>"
+        )
+
+    def grupo(titulo: str, datos: dict | None, prefijo: str) -> str:
+        cuerpo = "".join(barra(f"{prefijo} {linea}", p) for linea, p in (datos or {}).items())
+        return (
+            f'<div style="font-size:.8rem;font-weight:700;color:#b9c9bd;margin:.5rem 0 .1rem;">{html.escape(titulo)}</div>'
+            + cuerpo
+        )
+
+    esperados = ""
+    gl, gv = item.get("goles_esperados_local"), item.get("goles_esperados_visitante")
+    if gl is not None and gv is not None:
+        esperados = (
+            '<div style="font-size:.8rem;color:#94a89a;margin-bottom:.3rem;">Goles esperados: '
+            f'<b style="color:#f3faf4;">{html.escape(nombre_local)} {gl:.2f} · '
+            f"{html.escape(nombre_visitante)} {gv:.2f}</b></div>"
+        )
+    chips = "".join(
+        '<span style="border:1px solid rgba(163,217,158,.25);border-radius:12px;padding:.25rem .7rem;'
+        'margin:0 .4rem .4rem 0;display:inline-block;font-size:.8rem;color:#f3faf4;">'
+        f"<b>{html.escape(m)}</b> "
+        f'<span style="color:#94a89a;">{pct(p * 100, 1)}</span></span>'
+        for m, p in (detalle.get("marcadores_probables") or {}).items()
+    )
+    real = ""
+    if item.get("goles_local") is not None and item.get("goles_visitante") is not None:
+        real = (
+            '<div style="font-size:.8rem;color:#94a89a;margin-top:.4rem;">Resultado real: '
+            f'<b style="color:#f3faf4;">{int(item["goles_local"])}-{int(item["goles_visitante"])}</b></div>'
+        )
+    return (
+        '<div style="padding:.2rem .1rem;">'
+        + esperados
+        + grupo("Total de goles", detalle.get("total_mas"), "Total")
+        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 1rem;">'
+        + f"<div>{grupo('Goles de ' + nombre_local, detalle.get('local_mas'), 'Goles')}</div>"
+        + f"<div>{grupo('Goles de ' + nombre_visitante, detalle.get('visitante_mas'), 'Goles')}</div>"
+        + "</div>"
+        + ('<div style="margin-top:.5rem;">' + chips + "</div>" if chips else "")
+        + real
+        + "</div>"
+    )
+
 def match_card(
     local: str,
     visitante: str,
