@@ -77,15 +77,22 @@ if not filtrados:
 
 def insignia(item: dict) -> str:
     if item["acierto"] is None:
-        texto, color = "Pendiente", "#94a89a"
+        lineas = [("Pendiente", "#94a89a")]
     elif item["acierto"]:
-        texto, color = "✔ Acierto", "#a3d99e"
+        lineas = [("✔ Acierto", "#a3d99e")]
     else:
-        texto, color = "✘ Fallo", "#fc8181"
-    return (
-        f'<div style="margin-top:.6rem;text-align:right;font-weight:700;color:{color};">'
-        f"{html.escape(texto)}</div>"
+        lineas = [("✘ Fallo", "#fc8181")]
+    if item.get("acierto_goles") is not None:
+        lineas.append(
+            ("Goles ✔", "#a3d99e") if item["acierto_goles"] else ("Goles ✘", "#fc8181")
+        )
+    filas = "".join(
+        f'<div style="color:{color};">{html.escape(texto)}</div>' for texto, color in lineas
     )
+    return f'<div style="margin-top:.6rem;text-align:right;font-weight:700;">{filas}</div>'
+
+
+GOLES_LABELS = {"MAS_2_5": "Más de 2.5", "MENOS_2_5": "Menos de 2.5"}
 
 
 columnas = st.columns(2, gap="small")
@@ -97,6 +104,12 @@ for indice, item in enumerate(filtrados):
         else "—"
     )
     meta = [("Predicción", OUTCOME_LABELS[item["prediction"]]), ("Resultado", real)]
+    if item.get("prediction_goles"):
+        esperados = ""
+        gl, gv = item.get("goles_esperados_local"), item.get("goles_esperados_visitante")
+        if gl is not None and gv is not None:
+            esperados = f" · esperados {gl:.1f}-{gv:.1f}"
+        meta.append(("Goles", GOLES_LABELS.get(item["prediction_goles"], item["prediction_goles"]) + esperados))
     with columnas[indice % 2]:
         st.html(
             match_card(
