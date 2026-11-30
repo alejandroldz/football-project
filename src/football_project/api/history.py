@@ -5,12 +5,21 @@ import math
 
 import pandas as pd
 
+from football_project.repositories.providers.csv_prediction_history_repository import (
+    COLUMNAS_GOLES,
+    LINEA_GOLES,
+    PREDICCION_MAS,
+    PREDICCION_MENOS,
+)
+
 CLASES = ["H", "D", "A"]
 PROB = {"H": "probabilidad_local", "D": "probabilidad_empate", "A": "probabilidad_visitante"}
 
 
 def _limpio(valor):
     if valor is None or (isinstance(valor, float) and math.isnan(valor)):
+        return None
+    if valor is pd.NA:
         return None
     return valor.item() if hasattr(valor, "item") else valor
 
@@ -30,6 +39,15 @@ def resolver(historial: pd.DataFrame, partidos: pd.DataFrame) -> pd.DataFrame:
         how="left",
     ).rename(columns={"resultado_final": "resultado"})
     df["acierto"] = (df["prediction"] == df["resultado"]).where(df["resultado"].isin(CLASES))
+    df["acierto_goles"] = pd.Series(pd.NA, index=df.index, dtype="object")
+    if "prediction_goles" in df.columns:
+        resueltos = df["resultado"].isin(CLASES) & df["prediction_goles"].isin(
+            [PREDICCION_MAS, PREDICCION_MENOS]
+        )
+        mas_real = (df["goles_local"] + df["goles_visitante"]) > LINEA_GOLES
+        df.loc[resueltos, "acierto_goles"] = (
+            df.loc[resueltos, "prediction_goles"] == PREDICCION_MAS
+        ) == mas_real[resueltos]
     return df.sort_values(["fecha", "local"], ascending=[False, True]).reset_index(drop=True)
 
 
@@ -38,6 +56,8 @@ def registros(df: pd.DataFrame) -> list[dict]:
         "fecha", "local", "visitante", *PROB.values(), "prediction",
         "resultado", "goles_local", "goles_visitante", "acierto",
     ]
+    columnas += [c for c in COLUMNAS_GOLES if c in df.columns]
+    columnas += ["acierto_goles"] if "acierto_goles" in df.columns else []
     return [{c: _limpio(v) for c, v in fila.items()} for fila in df[columnas].to_dict(orient="records")]
 
 
