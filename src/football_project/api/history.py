@@ -5,6 +5,7 @@ import math
 
 import pandas as pd
 
+from football_project.ml_goals.scoreline import marcadores_probables, matriz, mercados
 from football_project.repositories.providers.csv_prediction_history_repository import (
     COLUMNAS_GOLES,
     LINEA_GOLES,
@@ -51,6 +52,18 @@ def resolver(historial: pd.DataFrame, partidos: pd.DataFrame) -> pd.DataFrame:
     return df.sort_values(["fecha", "local"], ascending=[False, True]).reset_index(drop=True)
 
 
+def _detalle_goles(gl: float, gv: float) -> dict:
+    """Mercados y marcadores derivados de los goles esperados guardados (Poisson)."""
+    m = matriz([gl], [gv])
+    mk = mercados(m)
+    return {
+        "total_mas": {str(l): _limpio(p[0]) for l, p in mk["total_mas"].items()},
+        "local_mas": {str(l): _limpio(p[0]) for l, p in mk["local_mas"].items()},
+        "visitante_mas": {str(l): _limpio(p[0]) for l, p in mk["visitante_mas"].items()},
+        "marcadores_probables": marcadores_probables(m),
+    }
+
+
 def registros(df: pd.DataFrame) -> list[dict]:
     columnas = [
         "fecha", "local", "visitante", *PROB.values(), "prediction",
@@ -58,7 +71,11 @@ def registros(df: pd.DataFrame) -> list[dict]:
     ]
     columnas += [c for c in COLUMNAS_GOLES if c in df.columns]
     columnas += ["acierto_goles"] if "acierto_goles" in df.columns else []
-    return [{c: _limpio(v) for c, v in fila.items()} for fila in df[columnas].to_dict(orient="records")]
+    salida = [{c: _limpio(v) for c, v in fila.items()} for fila in df[columnas].to_dict(orient="records")]
+    for r in salida:
+        gl, gv = r.get("goles_esperados_local"), r.get("goles_esperados_visitante")
+        r["goles_detalle"] = _detalle_goles(gl, gv) if gl is not None and gv is not None else None
+    return salida
 
 
 def resumen(df: pd.DataFrame) -> dict:
