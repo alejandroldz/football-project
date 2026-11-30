@@ -85,7 +85,8 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     hubo_cambios = False
 
     if fecha_corte is not None and not df_nuevos.empty:
-        df_nuevos = df_nuevos.loc[df_nuevos["Date"] >= fecha_corte].copy()
+        # Margen: la fuente puede publicar con retraso un partido anterior al último ya guardado.
+        df_nuevos = df_nuevos.loc[df_nuevos["Date"] >= fecha_corte - pd.Timedelta(days=14)].copy()
 
     # Renombrar los nuevos a los nombres que espera el resto del pipeline
     if not df_nuevos.empty:
