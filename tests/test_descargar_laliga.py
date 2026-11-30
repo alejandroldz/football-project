@@ -157,3 +157,41 @@ def test_incremental_recovers_missing_matches_on_last_date(tmp_path, monkeypatch
     repeated, changed = descargar_dataset(FakeDatasetClient(full), incremental=True)
     assert changed is False
     assert len(repeated) == 5
+
+
+def test_descargar_dataset_ingiere_partido_publicado_tarde(tmp_path):
+    """Un partido anterior al último guardado (pero reciente) publicado más tarde se añade."""
+    output_file = tmp_path / "laliga.csv"
+    pd.DataFrame(
+        {
+            "fecha_partido": pd.to_datetime(["2026-11-29"]),
+            "equipo_local": ["celta"],
+            "equipo_visitante": ["villarreal"],
+            "goles_local": [1],
+            "goles_visitante": [2],
+            "goles_esperados_local": [0.9],
+            "goles_esperados_visitante": [1.1],
+            "resultado_final": ["A"],
+            "temporada": ["2026/2027"],
+        }
+    ).to_csv(output_file, index=False, encoding="utf-8-sig")
+    tarde = pd.DataFrame(
+        {
+            "Date": pd.to_datetime(["2026-11-28"]),
+            "HomeTeam": ["real madrid"],
+            "AwayTeam": ["alaves"],
+            "FTHG": [1],
+            "FTAG": [2],
+            "FTR": ["A"],
+            "HxG": [1.0],
+            "AxG": [1.0],
+            "temporada": ["2026/2027"],
+        }
+    )
+    with patch("football_project.dataset.descargar_laliga.OUTPUT_FILE", output_file):
+        with patch("football_project.dataset.descargar_laliga.DatasetConfig") as mock_config:
+            mock_config.INCREMENTAL = True
+            mock_config.ANIO_INICIO = 2014
+            df, hubo = descargar_dataset(client=FakeDatasetClient(tarde), incremental=True)
+    assert hubo is True
+    assert len(df) == 2
