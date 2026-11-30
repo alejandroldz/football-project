@@ -9,6 +9,7 @@ import streamlit as st
 from common import (
     OUTCOME_LABELS,
     error_banner,
+    goals_detail_html,
     hero,
     load_history,
     match_card,
@@ -121,3 +122,7 @@ for indice, item in enumerate(filtrados):
                 extra=insignia(item),
             )
         )
+        if item.get("goles_detalle"):
+            titulo = GOLES_LABELS.get(item.get("prediction_goles"), "Predicción de goles")
+            with st.expander(f"Goles: {titulo}"):
+                st.html(goals_detail_html(item))
