@@ -12,6 +12,7 @@ from football_project.genai.tools.advanced_tools import (
 )
 from football_project.genai.tools.data_tools import DATA_TOOL_DEFINITIONS, DataTools
 from football_project.genai.tools.goals_tools import GOALS_TOOL_DEFINITIONS, GoalsTools
+from football_project.genai.tools.insight_tools import INSIGHT_TOOL_DEFINITIONS, InsightTools
 from football_project.genai.tools.prediction_tools import (
     PREDICTION_TOOL_DEFINITIONS,
     PredictionTools,
@@ -53,7 +54,9 @@ class FootballAgent:
             "reales y predicciones. No inventes estadísticas, resultados ni "
             "probabilidades. Diferencia datos históricos, estadísticas calculadas y "
             "predicciones. Si falta información, indícalo y pide aclaraciones. No escribas "
-            "textos extensos. Sé conciso."
+            "textos extensos. Sé conciso. Al analizar un próximo partido usa "
+            "predict_match_full: trae el 1X2 y los goles a la vez, y razona con ambos "
+            "(por ejemplo, favorito claro pero partido de pocos goles)."
         )
 
         self.data_tools = DataTools(repository) if repository is not None else None
@@ -65,6 +68,11 @@ class FootballAgent:
             if goals_predictor is not None and next_repository is not None
             else None
         )
+        self.insight_tools = (
+            InsightTools(self.prediction_tools, self.goals_tools)
+            if self.prediction_tools is not None and self.goals_tools is not None
+            else None
+        )
         self.advanced_tools = (
             AdvancedTools(repository) if repository is not None else None
         )
@@ -73,6 +81,7 @@ class FootballAgent:
             DATA_TOOL_DEFINITIONS
             + PREDICTION_TOOL_DEFINITIONS
             + (GOALS_TOOL_DEFINITIONS if self.goals_tools is not None else [])
+            + (INSIGHT_TOOL_DEFINITIONS if self.insight_tools is not None else [])
             + ADVANCED_TOOL_DEFINITIONS
         )
 
@@ -105,6 +114,12 @@ class FootballAgent:
                 {
                     "predict_goals": self.goals_tools.predict_goals,
                     "list_next_matches_goals": self.goals_tools.list_next_matches_goals,
+                }
+            )
+        if self.insight_tools is not None:
+            functions.update(
+                {
+                    "predict_match_full": self.insight_tools.predict_match_full,
                 }
             )
         if self.advanced_tools is not None:
