@@ -39,6 +39,17 @@ def resolver(historial: pd.DataFrame, partidos: pd.DataFrame) -> pd.DataFrame:
         on=["fecha", "local", "visitante"],
         how="left",
     ).rename(columns={"resultado_final": "resultado"})
+    # Un partido cambiado de fecha deja su fila antigua sin resultado: se descarta si hay otra
+    # fila del mismo cruce con fecha posterior (menos de 120 días después).
+    df["_f"] = pd.to_datetime(df["fecha"])
+    otra = df.merge(df[["local", "visitante", "_f"]], on=["local", "visitante"], suffixes=("", "_o"))
+    fantasma = otra[
+        otra["resultado"].isna()
+        & (otra["_f_o"] > otra["_f"])
+        & ((otra["_f_o"] - otra["_f"]).dt.days < 120)
+    ][["fecha", "local", "visitante"]].drop_duplicates()
+    df = df.merge(fantasma.assign(_g=True), on=["fecha", "local", "visitante"], how="left")
+    df = df[df.pop("_g").isna()].drop(columns="_f").reset_index(drop=True)
     df["acierto"] = (df["prediction"] == df["resultado"]).where(df["resultado"].isin(CLASES))
     df["acierto_goles"] = pd.Series(pd.NA, index=df.index, dtype="object")
     if "prediction_goles" in df.columns:
