@@ -196,3 +196,91 @@ def test_predictor_guardar_writes_all_predictions_once(tmp_path):
     Predictor(predictor=FakeInner(), historial=r).guardar([pred("a", "b"), pred("c", "d", date(2026, 12, 5))])
     assert len(r.get()) == 2
 
+
+
+
+def pred_goles(local="a", visitante="b", fecha=date(2026, 12, 5), mas_2_5=0.6):
+    from football_project.ml_goals.contracts.contracts import GoalsPrediction
+
+    return GoalsPrediction(
+        local=local, visitante=visitante, fecha=fecha,
+        goles_esperados_local=1.6, goles_esperados_visitante=1.2,
+        total_mas={"0.5": 0.9, "1.5": 0.7, "2.5": mas_2_5, "3.5": 0.3, "4.5": 0.1},
+        local_mas={"1.5": 0.4}, visitante_mas={"1.5": 0.3},
+        marcadores_probables={"1-1": 0.12},
+    )
+
+
+def test_save_goals_se_acopla_a_la_fila_existente(tmp_path):
+    r = repo(tmp_path)
+    r.save([pred("c", "d", date(2026, 12, 5))])
+    r.save_goals([pred_goles("c", "d", date(2026, 12, 5))])
+    fila = r.get().iloc[0]
+    assert fila["prediction_goles"] == "MAS_2_5"
+    assert float(fila["probabilidad_mas_2_5"]) == 0.6
+    assert float(fila["goles_esperados_local"]) == 1.6
+    r.save_goals([pred_goles("c", "d", date(2026, 12, 5), mas_2_5=0.4)])
+    assert r.get().iloc[0]["prediction_goles"] == "MENOS_2_5"
+
+
+def test_save_goals_no_crea_filas_ni_toca_jugados(tmp_path):
+    r = repo(tmp_path)
+    r.save([pred(fecha=date(2026, 11, 20))])  # ya jugado
+    antes = r.path.read_bytes()
+    r.save_goals([pred_goles(fecha=date(2026, 11, 20)), pred_goles("x", "y", date(2026, 12, 5))])
+    assert r.path.read_bytes() == antes  # ni el jugado ni el desconocido cambian nada
+    r.save_goals([])
+    assert r.path.read_bytes() == antes
+
+
+
+def test_save_goals_sin_historial_no_crea_archivo(tmp_path):
+    r = repo(tmp_path)
+    r.save_goals([pred_goles()])
+    assert not r.exists()
+
+
+def test_save_1x2_conserva_las_columnas_de_goles(tmp_path):
+    r = repo(tmp_path)
+    r.save([pred("c", "d", date(2026, 12, 5))])
+    r.save_goals([pred_goles("c", "d", date(2026, 12, 5))])
+    r.save([pred("c", "d", date(2026, 12, 5))])  # sin cambios: no se toca
+    fila = r.get().iloc[0]
+    assert fila["prediction_goles"] == "MAS_2_5"
+    r.save([pred("c", "d", date(2026, 12, 5), probs=(0.5, 0.3, 0.2))])  # 1X2 cambia
+    fila = r.get().iloc[0]
+    assert float(fila["probabilidad_local"]) == 0.5
+    assert fila["prediction_goles"] == "MAS_2_5"  # los goles sobreviven
+
+
+def test_resolver_acierto_goles(tmp_path):
+    r = repo(tmp_path, hoy=date(2026, 11, 19))
+    r.save([pred(fecha=date(2026, 11, 20)), pred("c", "d", date(2026, 11, 21), (0.5, 0.3, 0.2)),
+            pred("g", "h", date(2026, 12, 5))])
+    r.save_goals([pred_goles(fecha=date(2026, 11, 20), mas_2_5=0.6),
+                  pred_goles("c", "d", date(2026, 11, 21), mas_2_5=0.3)])
+    df = history.resolver(r.get(), PARTIDOS)
+    por = df.set_index("local")
+    assert por.loc["a", "acierto_goles"] == False  # noqa: E712  (dijo MAS 2.5 y fue 2-0)
+    assert por.loc["c", "acierto_goles"] == True  # noqa: E712  (dijo MENOS y fue 0-1)
+    assert pd.isna(por.loc["g", "acierto_goles"]) or por.loc["g", "acierto_goles"] is pd.NA
+
+
+def test_resolver_sin_columnas_de_goles_no_las_inventa(tmp_path):
+    df = history.resolver(historial(tmp_path).get(), PARTIDOS)
+    assert "prediction_goles" not in df.columns
+    registro = history.registros(df)[0]
+    assert "prediction_goles" not in registro
+    assert registro["acierto_goles"] is None
+
+
+def test_history_endpoint_con_goles(tmp_path):
+    r = repo(tmp_path, hoy=date(2026, 11, 19))
+    r.save([pred(fecha=date(2026, 11, 20)), pred("c", "d", date(2026, 11, 21), (0.5, 0.3, 0.2))])
+    r.save_goals([pred_goles("c", "d", date(2026, 11, 21))])
+    c = client(tmp_path)
+    c.app.dependency_overrides[deps.get_prediction_history_repository] = lambda: r
+    partidos = c.get("/history").json()["partidos"]
+    fila = next(p for p in partidos if p["local"] == "c")
+    assert fila["prediction_goles"] == "MAS_2_5"
+    assert fila["acierto_goles"] is False  # dijo MAS 2.5 y fue 0-1 (MENOS)

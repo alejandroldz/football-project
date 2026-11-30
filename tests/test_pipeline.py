@@ -1,3 +1,4 @@
+from datetime import date
 import json
 from pathlib import Path
 import subprocess
@@ -7,6 +8,7 @@ import pandas as pd
 import pytest
 
 from football_project import pipeline
+from football_project.ml_1x2.contracts.contracts import MatchPrediction
 
 
 @pytest.fixture
@@ -138,10 +140,25 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     monkeypatch.setattr(goals_trainer, 'Trainer', goals_factory)
     goals_model = Mock()
     goals_model.predict.side_effect = lambda row: events.append('predict_goles') or type('G', (), dict(
-        marcadores_probables={"1-1": .1}, total_mas={'0.5': .9, '1.5': .7, '2.5': .5, '3.5': .3, '4.5': .1}, local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
+        local='Barcelona', visitante='Real Madrid', fecha=date(2025, 1, 3),
+        marcadores_probables={"1-1": .1}, total_mas={'0.5': .9, '1.5': .7, '2.5': .6, '3.5': .3, '4.5': .1}, local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
         goles_esperados_local=1.5, goles_esperados_visitante=1.1))()
     monkeypatch.setattr(goals_predictor, 'Predictor', lambda *a: goals_model)
+    from football_project.repositories.providers.csv_prediction_history_repository import (
+        CsvPredictionHistoryRepository,
+    )
+    historial = CsvPredictionHistoryRepository(tmp_path / 'historial', hoy=lambda: date(2025, 1, 2))
+    historial.save([MatchPrediction(local='Barcelona', visitante='Real Madrid', fecha=date(2025, 1, 3),
+                                    probabilidad_local=.5, probabilidad_empate=.3,
+                                    probabilidad_visitante=.2, prediction='H')])
+    monkeypatch.setattr(
+        'football_project.repositories.factory.create_prediction_history_repository',
+        lambda: historial,
+    )
     pipeline.update()
+    fila = historial.get().iloc[0]
+    assert fila['prediction_goles'] == 'MAS_2_5'
+    assert float(fila['probabilidad_mas_2_5']) == .6
     assert events == (['download','train','save','train','save','train_goles','train_goles','save_goles','save_goles','fixtures','predict_goles']
                       if changed else ['download','fixtures','predict_goles'])
     if changed:
@@ -195,5 +212,5 @@ def test_goals_failure_does_not_block_the_1x2(tmp_path, monkeypatch, caplog):
         raise FileNotFoundError('sin modelo')
 
     monkeypatch.setattr(goals_predictor, 'Predictor', predictor_roto)
-    pipeline._validar_goles(pd.DataFrame({'x': [1]}), tmp_path)
-    assert 'la validación falló' in caplog.text
+    pipeline._guardar_goles(pd.DataFrame({'x': [1]}), tmp_path)
+    assert 'la validación o el guardado falló' in caplog.text

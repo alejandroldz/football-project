@@ -6,6 +6,7 @@ from typing import Callable, Sequence
 import pandas as pd
 
 from football_project.ml_1x2.contracts.contracts import MatchPrediction
+from football_project.ml_goals.contracts.contracts import GoalsPrediction
 from football_project.repositories.interfaces.prediction_history_repository import (
     PredictionHistoryRepository,
 )
@@ -19,6 +20,17 @@ COLUMNAS = [
     "probabilidad_visitante",
     "prediction",
     "predicted_at",
+]
+
+# Predicción de goles guardada junto al 1X2: la línea principal es el más/menos 2.5.
+LINEA_GOLES = 2.5
+PREDICCION_MAS = "MAS_2_5"
+PREDICCION_MENOS = "MENOS_2_5"
+COLUMNAS_GOLES = [
+    "goles_esperados_local",
+    "goles_esperados_visitante",
+    "probabilidad_mas_2_5",
+    "prediction_goles",
 ]
 
 
@@ -75,6 +87,10 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
         if not actuales.empty:
             antiguas = actuales.set_index(CLAVE)
             nuevas = nuevas.set_index(CLAVE)
+            # Las columnas de goles sobreviven a una reescritura del 1X2.
+            extra = [c for c in COLUMNAS_GOLES if c in antiguas.columns]
+            if extra:
+                nuevas[extra] = antiguas[extra].reindex(nuevas.index)
             comunes = nuevas.index.intersection(antiguas.index)
             jugadas = comunes[comunes.get_level_values("fecha") < self.hoy().isoformat()]
             iguales = comunes[
@@ -87,3 +103,35 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
         df.to_csv(self.path, index=False, encoding="utf-8-sig")
         return self.path
 
+    def save_goals(self, predictions: Sequence[GoalsPrediction]) -> Path:
+        nuevas = pd.DataFrame(
+            [
+                {
+                    "fecha": p.fecha.isoformat(),
+                    "local": p.local,
+                    "visitante": p.visitante,
+                    "goles_esperados_local": round(p.goles_esperados_local, 4),
+                    "goles_esperados_visitante": round(p.goles_esperados_visitante, 4),
+                    "probabilidad_mas_2_5": round(p.total_mas[str(LINEA_GOLES)], 6),
+                    "prediction_goles": PREDICCION_MAS
+                    if p.total_mas[str(LINEA_GOLES)] >= 0.5
+                    else PREDICCION_MENOS,
+                }
+                for p in predictions
+            ],
+            columns=[*CLAVE, *COLUMNAS_GOLES],
+        )
+        if nuevas.empty or not self.exists():
+            return self.path
+        df = self.get().set_index(CLAVE)
+        nuevas = nuevas.set_index(CLAVE)
+        comunes = nuevas.index.intersection(df.index)
+        futuras = comunes[comunes.get_level_values("fecha") >= self.hoy().isoformat()]
+        if futuras.empty:
+            return self.path
+        for columna in COLUMNAS_GOLES:
+            if columna not in df.columns:
+                df[columna] = pd.NA
+        df.loc[futuras, COLUMNAS_GOLES] = nuevas.loc[futuras, COLUMNAS_GOLES]
+        df.reset_index().sort_values(CLAVE).to_csv(self.path, index=False, encoding="utf-8-sig")
+        return self.path

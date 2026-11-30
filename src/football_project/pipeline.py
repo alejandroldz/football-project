@@ -98,7 +98,7 @@ def update():
         if not all(0 <= p <= 1 for p in probs) or abs(sum(probs) - 1) > 1e-5:
             raise ValueError('Probabilidades inválidas')
     predictor.guardar(predictions)
-    _validar_goles(fixtures, model_dir)
+    _guardar_goles(fixtures, model_dir)
     log.info('4/4 Validado: %s próximos partidos', len(fixtures))
 
 
@@ -127,16 +127,24 @@ def _entrenar_goles(repository, changed, n_partidos, model_dir):
         log.exception('Modelo de goles: el entrenamiento falló; se conserva el anterior y el 1X2 sigue')
 
 
-def _validar_goles(fixtures, model_dir):
-    """Valida las predicciones de goles de los próximos partidos. Aislado como el entrenamiento."""
+def _guardar_goles(fixtures, model_dir):
+    """Valida las predicciones de goles de los próximos partidos y las guarda en el
+    historial (misma clave que el 1X2). Aislado como el entrenamiento: si falla se
+    registra, se conserva el historial como estaba y el 1X2 sigue publicando."""
     from football_project.ml_goals import scoreline
     from football_project.ml_goals.config import MODELS_DIR
     from football_project.ml_goals.predictor import Predictor
+    from football_project.repositories.factory import create_prediction_history_repository
 
     try:
         goles = Predictor(model_dir / MODELS_DIR.name)
+        predictions = []
         for _, row in fixtures.iterrows():
-            prediction = goles.predict(row)
+            try:
+                prediction = goles.predict(row)
+            except Exception:
+                log.warning('Modelo de goles: partido sin predicción válida, se omite', exc_info=True)
+                continue  # un partido incompleto no rompe el resto
             totales = [prediction.total_mas[str(l)] for l in scoreline.LINEAS_TOTAL]
             probs = [*totales, *prediction.local_mas.values(), *prediction.visitante_mas.values(),
                      *prediction.marcadores_probables.values()]
@@ -144,8 +152,10 @@ def _validar_goles(fixtures, model_dir):
                     or prediction.goles_esperados_visitante <= 0
                     or any(a < b for a, b in zip(totales, totales[1:]))):
                 raise ValueError('Predicción de goles inválida')
+            predictions.append(prediction)
+        create_prediction_history_repository().save_goals(predictions)
     except Exception:
-        log.exception('Modelo de goles: la validación falló; el 1X2 sigue publicando')
+        log.exception('Modelo de goles: la validación o el guardado falló; el 1X2 sigue publicando')
 
 
 def run(root=Path.cwd(), timeout=1800):
