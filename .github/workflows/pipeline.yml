@@ -6,7 +6,8 @@ name: Pipeline
 # todo en main.
 # El push a main dispara el auto-despliegue de Render (CD nativo).
 # Si el pipeline falla, no se publica nada (el paso Run pipeline sale con error
-# antes de tocar el repositorio).
+# antes de tocar el repositorio) y se abre un issue de aviso "Pipeline fallido"
+# (uno solo: si ya hay uno abierto se comenta; al recuperarse se cierra solo).
 
 on:
   schedule:
@@ -20,6 +21,7 @@ concurrency:
 
 permissions:
   contents: write  # el bot necesita commitear data/ y models/
+  issues: write    # abrir/comentar/cerrar el issue de aviso de fallo
 
 jobs:
   update:
@@ -59,3 +61,30 @@ jobs:
           fi
           git commit -m "Pipeline: actualización automática $(date -u +%Y-%m-%d)"
           git push
+
+      - name: Avisar si el pipeline falla
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          abierta=$(gh issue list --state open --limit 50 --search "Pipeline fallido in:title" \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$abierta" ]; then
+            gh issue comment "$abierta" --body "Nuevo fallo: $url"
+          else
+            gh issue create --title "Pipeline fallido" \
+              --body "La actualización automática ha fallado. Revisa la ejecución: $url"
+          fi
+
+      - name: Cerrar el aviso al recuperarse
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          abierta=$(gh issue list --state open --limit 50 --search "Pipeline fallido in:title" \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$abierta" ]; then
+            gh issue close "$abierta" --comment \
+              "Pipeline recuperado: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
