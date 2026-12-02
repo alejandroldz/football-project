@@ -1,6 +1,6 @@
 {
     "name": "XGB",
-    "version": "2026.11.30.101053971658",
+    "version": "2026.12.02.082729439663",
     "model_type": "XGBClassifier",
     "artifact": "models/sin_cuotas/model.joblib",
     "target": "resultado_final",
@@ -201,8 +201,8 @@
         }
     },
     "metrics": {
-        "cv_accuracy": 0.5233449477351917,
-        "test_accuracy": 0.5313953488372093,
-        "test_log_loss": 0.972048819065094
+        "cv_accuracy": 0.5254355400696864,
+        "test_accuracy": 0.5319396051103368,
+        "test_log_loss": 0.9710625410079956
     }
 }
