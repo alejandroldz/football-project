@@ -1,6 +1,6 @@
 {
     "name": "goles",
-    "version": "2026.12.02.082736220535",
+    "version": "2026.12.03.130522961696",
     "model_type": "Poisson GLM + XGBoost (promedio)",
     "targets": {
         "local": "goles_local",
@@ -53,21 +53,21 @@
         }
     },
     "metrics": {
-        "log_score_marcador": 2.8077358254047966,
-        "log_loss_mas_2_5": 0.6705457585563636,
-        "ece_mas_2_5": 0.009220045355323798,
-        "deviance_goles_local": 1.0026448584393857,
-        "deviance_goles_visitante": 0.9900131071327404,
-        "mae_goles_local": 0.9040318473440973,
-        "mae_goles_visitante": 0.7672912925624716
+        "log_score_marcador": 2.8063169572539746,
+        "log_loss_mas_2_5": 0.670548230812157,
+        "ece_mas_2_5": 0.005743795076099697,
+        "deviance_goles_local": 1.004014764596208,
+        "deviance_goles_visitante": 0.9876880791583093,
+        "mae_goles_local": 0.9029477785465536,
+        "mae_goles_visitante": 0.766679509149587
     },
     "baseline": {
-        "log_score_marcador": 2.96329780315294,
-        "log_loss_mas_2_5": 0.6934887403778756,
-        "ece_mas_2_5": 0.014073880059947252,
-        "deviance_goles_local": 1.184136307650406,
-        "deviance_goles_visitante": 1.1196456134180073,
-        "mae_goles_local": 1.0262863421640513,
-        "mae_goles_visitante": 0.8167282418598135
+        "log_score_marcador": 2.963465816499408,
+        "log_loss_mas_2_5": 0.6934949632429499,
+        "ece_mas_2_5": 0.014405412171213106,
+        "deviance_goles_local": 1.1831975016906144,
+        "deviance_goles_visitante": 1.122803060554769,
+        "mae_goles_local": 1.0246434791617192,
+        "mae_goles_visitante": 0.8183279191184237
     }
 }
