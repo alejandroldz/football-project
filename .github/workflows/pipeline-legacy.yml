@@ -1,0 +1,88 @@
+name: Pipeline legacy
+
+# GitHub programa el workflow desde main. El trabajo y la publicación
+# se hacen en la rama legacy.
+
+on:
+  schedule:
+    # Todos los días a las 11:00 UTC.
+    - cron: '0 11 * * *'
+  workflow_dispatch:  # ejecución manual desde la pestaña Actions
+
+concurrency:
+  # Comparte grupo con las ejecuciones manuales del workflow original.
+  group: pipeline-main
+  cancel-in-progress: false  # nunca interrumpir una ejecución a medias
+
+permissions:
+  contents: write  # el bot necesita commitear data/ y models/
+  issues: write    # abrir/comentar/cerrar el issue de aviso de fallo
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    name: Actualizar dataset y modelo legacy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: produccion-legacy-WorkflowGithubActions
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run pipeline
+        env:
+          ODDS_PROVIDER: ${{ vars.ODDS_PROVIDER || 'football_data' }}
+          THE_ODDS_API_KEY: ${{ secrets.THE_ODDS_API_KEY }}
+          DEVIG_METHOD: ${{ vars.DEVIG_METHOD || 'proporcional' }}
+        run: uv run python -m football_project.pipeline
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data models
+          if git diff --cached --quiet -- data/next data/raw data/processed data/history models; then
+            echo "Sin cambios en próximos partidos, histórico ni modelos: nada que publicar"
+            exit 0
+          fi
+          git commit -m "Pipeline: actualización automática $(date -u +%Y-%m-%d)"
+          git push origin HEAD:refs/heads/produccion-legacy-WorkflowGithubActions
+
+      - name: Avisar si el pipeline falla
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          abierta=$(gh issue list --state open --limit 50 --search "Pipeline legacy fallido in:title" \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$abierta" ]; then
+            gh issue comment "$abierta" --body "Nuevo fallo: $url"
+          else
+            gh issue create --title "Pipeline legacy fallido" \
+              --body "La actualización automática ha fallado. Revisa la ejecución: $url"
+          fi
+
+      - name: Cerrar el aviso al recuperarse
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          abierta=$(gh issue list --state open --limit 50 --search "Pipeline legacy fallido in:title" \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$abierta" ]; then
+            gh issue close "$abierta" --comment \
+              "Pipeline recuperado: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
