@@ -16,6 +16,9 @@ def cache_flag():
 
 
 def version(repository):
+    stamp = getattr(repository, 'stamp', None)
+    if stamp is not None:
+        return (*stamp(), cache_flag())
     path = getattr(repository, 'path', None)
     if path is None:
         return None

@@ -4,6 +4,7 @@ import pandas as pd
 
 from football_project.dataset.client import DatasetClient
 from football_project.dataset.config import DatasetConfig
+from football_project.repositories.factory import create_repository
 from football_project.dataset.scripts.equipos import normalizar_equipo
 
 OUTPUT_FILE = Path(DatasetConfig.OUTPUT_RAW)
@@ -65,8 +66,13 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     df_existente = None
     fecha_corte = None
 
-    if incremental and OUTPUT_FILE.exists():
-        df_existente = pd.read_csv(OUTPUT_FILE, encoding="utf-8-sig")
+    if incremental:
+        try:
+            df_existente = create_repository(path=OUTPUT_FILE).get_all()
+        except FileNotFoundError:
+            pass
+
+    if df_existente is not None:
         df_existente["fecha_partido"] = pd.to_datetime(df_existente["fecha_partido"])
         # Normalizar nombres para consistencia con el proveedor (que ya normaliza).
         if "equipo_local" in df_existente.columns:

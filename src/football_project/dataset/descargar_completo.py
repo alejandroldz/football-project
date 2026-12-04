@@ -25,6 +25,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from football_project.repositories.factory import create_repository
+
 # Permitir importar el diccionario centralizado de equipos al ejecutar el script.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from football_project.dataset.scripts.equipos import EQUIVALENCIAS, normalizar_equipo  # noqa: E402
@@ -268,8 +270,7 @@ def descargar_dataset() -> pd.DataFrame:
 def main() -> None:
     df = descargar_dataset()
 
-    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(OUTPUT_FILE, index=False, encoding="utf-8-sig", date_format="%Y-%m-%d")
+    create_repository(path=OUTPUT_FILE).save(df)
 
     print(f"Archivo generado: {OUTPUT_FILE}")
 

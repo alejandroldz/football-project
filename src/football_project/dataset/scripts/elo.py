@@ -2,6 +2,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from football_project.repositories.factory import create_repository
+
 from football_project.dataset.scripts.equipos import normalizar_equipo
 
 INPUT_FILE = Path("data/raw/laliga.csv")
@@ -151,10 +153,11 @@ def calcular_elo(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
-    df = pd.read_csv(INPUT_FILE, encoding="utf-8-sig")
+    repository = create_repository(path=INPUT_FILE)
+    df = repository.get_all()
     df = calcular_elo(df)
 
-    df.to_csv(OUTPUT_FILE, index=False, date_format="%Y-%m-%d")
+    repository.save(df, OUTPUT_FILE)
 
     print(f"Archivo generado: {OUTPUT_FILE}")
 

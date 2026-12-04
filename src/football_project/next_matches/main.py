@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from football_project.repositories.factory import create_repository
+
 from football_project.dataset.config import DatasetConfig
 from football_project.next_matches.config import NEXT_DIR
 from football_project.next_matches.factory import (
@@ -65,10 +67,13 @@ def main() -> None:
 
     despues_de = None
 
-    if opciones.features and opciones.features.is_file():
-        df_feat = pd.read_csv(opciones.features)
+    if opciones.features:
+        try:
+            df_feat = create_repository(path=opciones.features).get_all()
+        except FileNotFoundError:
+            df_feat = None
 
-        if "fecha_partido" in df_feat.columns:
+        if df_feat is not None and "fecha_partido" in df_feat.columns:
             fechas = pd.to_datetime(
                 df_feat["fecha_partido"],
                 errors="coerce",

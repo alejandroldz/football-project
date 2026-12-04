@@ -38,8 +38,7 @@ def get_prediction_history_repository():
 def get_predictor():
     """Predictor del modelo ML cargado desde models/."""
     model_dir = Path("models")
-    paths = (model_dir / "model.joblib", model_dir / "manifest.json")
-    stamp = tuple((p.stat().st_mtime_ns, p.stat().st_size, p.stat().st_ino) for p in paths)
+    stamp = create_model_repository(model_dir).stamp()
     return _load_predictor(model_dir, (stamp, cache_flag()))
 
 

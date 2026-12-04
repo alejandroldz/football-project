@@ -27,17 +27,22 @@ def update():
     from football_project.ml_1x2.predictor import Predictor
     from football_project.next_matches.factory import create_odds_provider
     from football_project.next_matches.next_matches_generator import generar_next_matches
-    from football_project.repositories.factory import create_model_repository, create_repository
+    from football_project.repositories.factory import (
+        create_model_repository, create_next_matches_repository, create_repository,
+    )
 
     raw = Path(DatasetConfig.OUTPUT_RAW)
     features = Path(DatasetConfig.OUTPUT_FEATURES)
     for path in (raw, features, Path(DatasetConfig.OUTPUT_ELO)):
         if path.is_absolute() or '..' in path.parts:
             raise ValueError('Las rutas del pipeline deben ser relativas al repositorio')
-    if not raw.is_file() or not features.is_file():
-        raise FileNotFoundError('Se requiere el histórico existente: no se permite descarga completa')
     repository = create_repository(path=features)
-    old = create_repository(path=raw).get_all()
+    raw_repository = create_repository(path=raw)
+    try:
+        old = raw_repository.get_all()
+        features_data = repository.get_all()
+    except FileNotFoundError as error:
+        raise FileNotFoundError("Se requiere el histórico existente: no se permite descarga completa") from error
     log.info('1/4 Dataset incremental: %s partidos existentes', len(old))
     data, changed = descargar_dataset(incremental=True)
     keys = ['fecha_partido', 'equipo_local', 'equipo_visitante']
@@ -50,18 +55,19 @@ def update():
     if len(data) < len(old) or data.duplicated(keys).any() or not old_keys <= new_keys:
         raise ValueError('Histórico reducido o con partidos duplicados')
     if changed:
-        repository.save(data, raw)
+        raw_repository.save(data)
         elo = calcular_elo(data)
         repository.save(elo, DatasetConfig.OUTPUT_ELO)
-        repository.save(calcular_metricas(elo), features)
+        features_data = calcular_metricas(elo)
+        repository.save(features_data)
     model_dir = Path('models')
     # Modelo con cuotas (models/) y modelo sin cuotas (models/sin_cuotas/), que se
     # usa en los partidos sin cuotas. Se entrena también si aún no existe.
     modelos = [(True, model_dir), (False, model_dir / 'sin_cuotas')]
-    pendientes = [(c, d) for c, d in modelos if changed or not (d / 'model.joblib').is_file()]
+    pendientes = [(c, d) for c, d in modelos if changed or not create_model_repository(d).model_exists()]
     if pendientes:
         log.info('2/4 Reentrenamiento con %s partidos', len(data))
-        manifest = json.loads((model_dir / 'manifest.json').read_text())
+        manifest = create_model_repository(model_dir).load_manifest()
         version = datetime.now(timezone.utc).strftime('%Y.%m.%d.%H%M%S%f')
         for con_cuotas, carpeta in pendientes:
             trainer = Trainer(name=manifest['name'], version=version, con_cuotas=con_cuotas)
@@ -73,23 +79,19 @@ def update():
 
     despues_de = None
 
-    if Path(DatasetConfig.OUTPUT_FEATURES).is_file():
-        df_feat = pd.read_csv(DatasetConfig.OUTPUT_FEATURES)
+    if "fecha_partido" in features_data.columns:
+        despues_de = pd.to_datetime(features_data["fecha_partido"], errors="coerce").max()
 
-        if "fecha_partido" in df_feat.columns:
-            despues_de = pd.to_datetime(
-                df_feat["fecha_partido"],
-                errors="coerce",
-            ).max()
-
-    target = generar_next_matches(
+    upcoming = create_next_matches_repository()
+    generar_next_matches(
+        repositorio=upcoming,
         historico=raw,
         despues_de=despues_de,
         limite=PROXIMOS_PARTIDOS,
         guardar_como_defecto=True,
         proveedor_cuotas=create_odds_provider(),
     )
-    fixtures = create_repository(path=target).get_all()
+    fixtures = upcoming.get()
     model_dir = Path('models')
     predictor = Predictor(model_dir / 'model.joblib', model_dir / 'manifest.json')
     predictions = [predictor.predict(row) for _, row in fixtures.iterrows()]

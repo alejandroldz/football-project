@@ -1,73 +1,18 @@
-# render.yaml
-# Blueprint de Render para despliegue continuo (CD) de Football Project.
-#
-# Cómo usar:
-#   1. Conecta este repositorio de GitHub a Render (https://dashboard.render.com).
-#   2. Render detectará este archivo render.yaml y creará dos servicios web:
-#        - football-api  (FastAPI + uvicorn)
-#        - football-frontend (Streamlit)
-#   3. En el dashboard de Render, añade las variables de entorno secretas
-#      (NVIDIA_API_KEY, GROQ_API_KEY, HF_TOKEN, etc.).
-#   4. En el servicio frontend, define API_URL = https://football-api.onrender.com
-#
-# Render hace auto-despliegue en cada push a la rama conectada (CD nativo).
-
 services:
-  # ---------------------------------------------------------------------------
-  # API — FastAPI + uvicorn
-  # ---------------------------------------------------------------------------
   - type: web
-    name: football-api
+    name: football-unificado
     runtime: docker
+    plan: free
     autoDeployTrigger: commit
-    # plan: starter   # descomenta y ajusta si no usas el plan gratuito
-    # region: oregon  # opcional: región más cercana a tus usuarios
-    dockerContext: .
-    dockerfilePath: Dockerfile.api
-    # El Dockerfile ya usa ${PORT:-8000}; Render inyecta PORT automáticamente.
+    healthCheckPath: /_stcore/health
     envVars:
-      - key: PYTHONPATH
-        value: /app/src
-      - key: DATABASE_PROVIDER
-        value: csv
-      - key: DATABASE_PATH
-        value: data/processed/laliga_features.csv
-      - key: DATASET_PROVIVER
-        value: football_data
-      - key: DATASET_INCREMENTAL
-        value: "true"
+      - key: R2_ENDPOINT_URL
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
       - key: LLM_PROVIDER
         value: mock
-      - key: TEMPERATURE
-        value: "0.3"
-      - key: MAX_TOKENS
-        value: "1000"
-    # La imagen contiene los artefactos publicados por el pipeline en main.
-    # Variables sensibles (configurarlas en Render Dashboard > Environment):
-    #   NVIDIA_API_KEY, GROQ_API_KEY, HF_TOKEN, NVIDIA_URL, NVIDIA_MODEL,
-    #   GROQ_MODEL, HF_MODEL, HF_PROVIDER, ANIO_INICIO, DATASET_OUTPUT_*,
-    #   DATASET_OUTPUT_ELO, etc.
-    healthCheckPath: /health
-
-  # ---------------------------------------------------------------------------
-  # Frontend — Streamlit
-  # ---------------------------------------------------------------------------
-  - type: web
-    name: football-frontend
-    runtime: docker
-    # plan: starter
-    # region: oregon
-    dockerContext: .
-    dockerfilePath: Dockerfile.frontend
-    # El Dockerfile ya usa ${PORT:-8501}; Render inyecta PORT automáticamente.
-    envVars:
-      - key: PYTHONPATH
-        value: /app/src
-      # API_URL: apuntar a la URL pública del servicio api en Render.
-      # Ejemplo: https://football-api.onrender.com
-      # Configúralo en Render Dashboard > Environment (o déjalo aquí si ya conoces la URL).
-      - key: API_URL
-        value: https://football-api.onrender.com
-    # Variables sensibles (configurarlas en Render Dashboard > Environment):
-    #   Las mismas claves LLM que la API si el frontend las usa directamente.
-    healthCheckPath: /
