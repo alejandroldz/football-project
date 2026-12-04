@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
 from football_project.repositories.providers.r2 import R2Repository
 from football_project.repositories.snapshot import SnapshotStore
 
@@ -66,17 +67,35 @@ def main():
             shutil.copytree(APP / "seed", current)
 
         current_etag = info["ETag"] if info else None
-        api = frontend = worker = None
-        try:
-            api = start_api(current, store.prefix(info) if store else "")
+        api = frontend = worker = maintenance = None
+        port = os.getenv("PORT", "8501")
+
+        def start_web(prefix):
+            nonlocal api, frontend
+            api = start_api(current, prefix)
             frontend = start(
                 "streamlit", "run", "frontend/streamlit_app.py", "--server.address=0.0.0.0",
-                f"--server.port={os.getenv('PORT', '8501')}", "--server.headless=true",
+                f"--server.port={port}", "--server.headless=true",
                 "--server.fileWatcherType=none",
                 env={**data_env, "API_URL": f"http://127.0.0.1:{API_PORT}"},
             )
+
+        def stop_web():
+            nonlocal api, frontend
+            stop(frontend)
+            stop(api)
+            api = frontend = None
+
+        def close_maintenance():
+            nonlocal maintenance
+            if maintenance:
+                maintenance.close()
+                maintenance = None
+
+        try:
+            start_web(store.prefix(info) if store else "")
             next_check = 0
-            while api.poll() is None and frontend.poll() is None:
+            while worker is not None or (api.poll() is None and frontend.poll() is None):
                 now = time.monotonic()
                 if worker is not None:
                     result = worker.poll()
@@ -87,18 +106,20 @@ def main():
                     if result is not None:
                         worker = None
                         next_check = now + RETRY_SECONDS
+                        prefix = store.prefix(base)
                         try:
                             if result != 0:
                                 raise RuntimeError(f"El pipeline terminó con código {result}")
+                            write_duration(staging, now - started)
                             etag, prefix = store.publish(staging, base)
-                            stop(api)
                             current, staging = staging, current
-                            api = start_api(current, prefix)
                             current_etag = etag
                             next_check = now + POLL_SECONDS
                             logger.info("Actualización publicada en R2")
                         except Exception:
                             logger.exception("No se pudo completar la actualización")
+                        close_maintenance()
+                        start_web(prefix)
                 elif store and now >= next_check:
                     next_check = now + POLL_SECONDS
                     try:
@@ -115,6 +136,9 @@ def main():
                         if store.update_due(base, datetime.now(timezone.utc)):
                             shutil.rmtree(staging, ignore_errors=True)
                             shutil.copytree(current, staging)
+                            # Libera la API y Streamlit antes de entrenar y sirve solo el aviso.
+                            stop_web()
+                            maintenance = Maintenance(port, read_duration(current))
                             worker = start(
                                 "football_project.deployment.update", cwd=staging,
                                 env={**data_env, "DATABASE_PROVIDER": "csv"},
@@ -123,10 +147,14 @@ def main():
                     except Exception:
                         logger.exception("No se pudo preparar la actualización")
                         next_check = now + RETRY_SECONDS
+                        if worker is None and api is None:
+                            close_maintenance()
+                            start_web(store.prefix(base))
                 time.sleep(2)
             raise RuntimeError("Se detuvo la API o el frontend")
         finally:
             stop(worker)
+            close_maintenance()
             stop(frontend)
             stop(api)
 

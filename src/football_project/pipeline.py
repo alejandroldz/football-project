@@ -18,6 +18,17 @@ log = logging.getLogger(__name__)
 PROXIMOS_PARTIDOS = 10
 
 
+def liberar_memoria():
+    """Devuelve al sistema la memoria que Python ya no usa (el servicio tiene solo 512 MB)."""
+    import ctypes
+    import gc
+    gc.collect()
+    try:
+        ctypes.CDLL('libc.so.6').malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+
+
 def update():
     from football_project.dataset.config import DatasetConfig
     from football_project.dataset.descargar_laliga import descargar_dataset
@@ -60,6 +71,8 @@ def update():
         repository.save(elo, DatasetConfig.OUTPUT_ELO)
         features_data = calcular_metricas(elo)
         repository.save(features_data)
+        del elo
+        liberar_memoria()
     model_dir = Path('models')
     # Modelo con cuotas (models/) y modelo sin cuotas (models/sin_cuotas/), que se
     # usa en los partidos sin cuotas. Se entrena también si aún no existe.
