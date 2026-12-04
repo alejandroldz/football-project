@@ -30,6 +30,7 @@ from football_project.genai.agent import FootballAgent
 from football_project.genai.client import LLMError, LLM_UNAVAILABLE
 from football_project.ml_1x2.contracts.contracts import MatchPrediction, MatchRequest
 from football_project.ml_goals.contracts.contracts import GoalsPrediction, GoalsRequest
+from football_project.ml_liga import cache as liga_cache
 
 
 def _clean_records(df: pd.DataFrame) -> list[dict]:
@@ -274,6 +275,19 @@ def create_app() -> FastAPI:
             except ValueError:
                 continue  # un partido incompleto no rompe el resto
         return results
+
+    @app.get("/simulation/season", tags=["simulation"])
+    def season_simulation(
+        n: int = 100_000,
+        predictor=Depends(get_goals_predictor),
+        repository=Depends(get_repository),
+    ):
+        """Montecarlo de lo que queda de liga con el calendario real y el modelo de goles."""
+        n = max(1_000, min(n, liga_cache.MAX_SIMULACIONES))
+        try:
+            return liga_cache.simulacion(repository, predictor, n)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Simulación no disponible: {exc}") from exc
 
     @app.get("/history", tags=["history"])
     def prediction_history(
