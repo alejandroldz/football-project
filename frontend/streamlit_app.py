@@ -54,6 +54,7 @@ pages = {
         st.Page(page("historial.py"), title="Historial", icon=":material/history:"),
     ],
     "Inteligencia": [
+        st.Page(page("simulador.py"), title="Simulador", icon=":material/casino:"),
         st.Page(page("modelo.py"), title="Modelo", icon=":material/memory:"),
         st.Page(page("chat.py"), title="Analista IA", icon=":material/forum:"),
     ],
