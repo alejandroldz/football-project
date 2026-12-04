@@ -5,6 +5,7 @@ from pathlib import Path
 
 from football_project.loader import load
 from football_project.metrics import compute_metrics
+from football_project.repositories.factory import create_repository
 from football_project.validate import validate
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
@@ -43,10 +44,7 @@ def save_quality_report(output: Path, data, validos, errores, metrics) -> None:
         ),
     }
     quality_path = output.parent / "calidad_datos.json"
-    quality_path.write_text(
-        json.dumps(quality, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    quality_path.write_text(json.dumps(quality, indent=2, ensure_ascii=False), encoding="utf-8")
     logger.info("Métricas de calidad guardadas en: %s", quality_path)
 
 
@@ -63,7 +61,8 @@ def main() -> None:
     args = create_parser().parse_args()
     model_dir = args.model_dir or Path("models")
 
-    data = load(args.input)
+    repository = create_repository(path=args.input)
+    data = load(args.input, repository)
     validos, errores = validate(data)
     metrics = compute_metrics(validos)
 
@@ -76,8 +75,7 @@ def main() -> None:
         metrics["goles_por_equipo"].head(3).to_string(index=False),
     )
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    validos.to_csv(args.output, index=False, encoding="utf-8-sig")
+    repository.save(validos, args.output)
     logger.info("Archivo limpio guardado en: %s", args.output)
 
     save_quality_report(args.output, data, validos, errores, metrics)

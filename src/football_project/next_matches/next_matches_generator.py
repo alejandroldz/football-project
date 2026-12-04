@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from football_project.repositories.factory import create_repository
+
 from football_project.dataset.config import DatasetConfig
 from football_project.dataset.devig import probabilidades
 from football_project.dataset.scripts.elo import (
@@ -136,7 +138,7 @@ class NextMatchesGenerator:
     def _cargar_estados(self):
         """Recorre el histórico jugado y deja el rating ELO y el estado de métricas
         acumuladas finales de cada equipo, más el historial de enfrentamientos."""
-        df = pd.read_csv(self._historico, encoding="utf-8-sig")
+        df = create_repository(path=self._historico).get_all()
         desconocidos = equipos_desconocidos(
             list(df.get("equipo_local", [])) + list(df.get("equipo_visitante", []))
         )

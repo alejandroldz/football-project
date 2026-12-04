@@ -302,6 +302,8 @@ def wake_backend_in_browser():
     # A simple no-cors GET can wake the public service without reading its response.
     parsed = urlsplit(API_URL)
     host = parsed.hostname or ""
+    if host in {"localhost", "127.0.0.1", "::1"}:
+        return
     if ":" in host:
         host = f"[{host}]"
     port = f":{parsed.port}" if parsed.port is not None else ""

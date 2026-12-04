@@ -4,6 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 from football_project.ml_1x2.predictors.match_predictor import MatchPredictor
+from football_project.repositories.factory import create_model_repository
 
 MERCADO = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
 
@@ -23,7 +24,7 @@ class Predictor:
                 model_path=model_path, manifest_path=manifest_path
             )
             carpeta = Path(model_path).parent / "sin_cuotas"
-            if sin_cuotas is None and (carpeta / "model.joblib").is_file():
+            if sin_cuotas is None and create_model_repository(carpeta).model_exists():
                 try:
                     sin_cuotas = MatchPredictor(carpeta / "model.joblib", carpeta / "manifest.json")
                 except Exception as error:

@@ -1,11 +1,10 @@
-import json
 from datetime import date
 from pathlib import Path
 
-import joblib
 import pandas as pd
 
 from football_project.ml_1x2.contracts.contracts import MatchPrediction, MatchRequest
+from football_project.repositories.factory import create_model_repository, create_repository
 
 
 class MatchPredictor:
@@ -13,20 +12,15 @@ class MatchPredictor:
         self.model, self.manifest = self.load_bundle(model_path, manifest_path)
 
     def load_bundle(self, model_path: str | Path, manifest_path: str | Path) -> tuple:
-        model_path = Path(model_path)
-        manifest_path = Path(manifest_path)
-        if not model_path.is_file():
-            raise FileNotFoundError(f"Model file not found at {model_path}")
-        if not manifest_path.is_file():
-            raise FileNotFoundError(f"Manifest file not found at {manifest_path}")
-
+        repository = create_model_repository(
+            Path(model_path).parent, model_path=model_path, manifest_path=manifest_path
+        )
         try:
-            model = joblib.load(model_path)
-            with manifest_path.open("r", encoding="utf-8") as file:
-                manifest = json.load(file)
+            return repository.load()
+        except FileNotFoundError:
+            raise
         except Exception as error:
             raise RuntimeError(f"Error loading bundle: {error}") from error
-        return model, manifest
 
     def validate_features(self, input_data: MatchRequest) -> None:
         expected = self.manifest["feature_columns"]
@@ -85,7 +79,7 @@ if __name__ == "__main__":
     manifest_path = raiz / "models" / "manifest.json"
     predictor = MatchPredictor(model_path=model_path, manifest_path=manifest_path)
     
-    csv = pd.read_csv(Path(raiz) / "data" / "processed" / "laliga_features.csv")
+    csv = create_repository(path=raiz / "data" / "processed" / "laliga_features.csv").get_all()
     data = csv.tail(10)
     for index, row in data.iterrows():
         prediction = predictor.predict(row)
@@ -95,6 +89,3 @@ if __name__ == "__main__":
         print(f"Probabilidad Visitante: {prediction.probabilidad_visitante:.2f}")
         print(f"Predicción: {prediction.prediction}")
         print("-" * 50)
-    
-    
-    

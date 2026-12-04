@@ -22,6 +22,11 @@ from football_project.repositories.providers.joblib_model_repository import (
     JoblibModelRepository,
 )
 
+from football_project.repositories.providers.r2 import R2Repository
+from football_project.repositories.providers.r2_match_repository import R2MatchRepository
+from football_project.repositories.providers.r2_next_matches_repository import R2NextMatchesRepository
+from football_project.repositories.providers.r2_prediction_history_repository import R2PredictionHistoryRepository
+
 load_dotenv()
 
 
@@ -35,6 +40,9 @@ def create_repository(
         path = path or DatabaseConfig.PATH
         return CsvMatchRepository(path)
 
+    if provider == "r2":
+        return R2MatchRepository(path or DatabaseConfig.PATH, R2Repository())
+
     raise ValueError(f"Unsupported provider: {provider}")
 
 
@@ -43,10 +51,12 @@ def create_next_matches_repository(
     base_dir: str | Path | None = None,
 ) -> NextMatchesRepository:
     """Devuelve el repositorio de próximos partidos (por defecto CSV en data/next/)."""
-    provider = provider or "csv"
+    provider = provider or DatabaseConfig.PROVIDER
 
     if provider == "csv":
         return CsvNextMatchesRepository(base_dir=base_dir or "data/next")
+    if provider == "r2":
+        return R2NextMatchesRepository(base_dir or "data/next", R2Repository())
 
     raise ValueError(f"Unsupported provider: {provider}")
 
@@ -55,10 +65,12 @@ def create_prediction_history_repository(
     base_dir: str | Path | None = None,
 ) -> PredictionHistoryRepository:
     """Devuelve el repositorio del historial de predicciones (por defecto CSV en data/history/)."""
-    provider = provider or "csv"
+    provider = provider or DatabaseConfig.PROVIDER
 
     if provider == "csv":
         return CsvPredictionHistoryRepository(base_dir=base_dir or "data/history")
+    if provider == "r2":
+        return R2PredictionHistoryRepository(base_dir or "data/history", R2Repository())
 
     raise ValueError(f"Unsupported provider: {provider}")
 
@@ -66,11 +78,14 @@ def create_prediction_history_repository(
 def create_model_repository(
     base_dir: str | Path,
     provider: str | None = None,
+    *,
+    model_path: str | Path | None = None,
+    manifest_path: str | Path | None = None,
 ) -> ModelRepository:
     """Devuelve el repositorio de un modelo entrenado (por defecto joblib + manifest.json)."""
     provider = provider or "joblib"
 
     if provider == "joblib":
-        return JoblibModelRepository(base_dir)
+        return JoblibModelRepository(base_dir, model_path=model_path, manifest_path=manifest_path)
 
     raise ValueError(f"Unsupported provider: {provider}")

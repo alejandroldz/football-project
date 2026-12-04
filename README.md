@@ -250,31 +250,17 @@ El badge de arriba es una imagen que GitHub actualiza automáticamente: muestra
 si el último workflow de GitHub Actions terminó correctamente (`passing`) o
 falló (`failing`). No es un test adicional ni sustituye a ejecutar pytest.
 
-## Actualización automática (GitHub Actions)
+## Actualización automática
 
-El workflow `.github/workflows/pipeline.yml` está programado a las **11:00 UTC**
-(12:00 en invierno y 13:00 en verano en Madrid). También se puede ejecutar
-a mano desde la pestaña Actions. En cada
-ejecución:
+En Render, un proceso del contenedor comprueba si han pasado 24 horas desde la última publicación correcta en Cloudflare R2. Si toca, ejecuta el pipeline sobre una copia de trabajo. Al arrancar tras una pausa o un reinicio, hace la misma comprobación. Si una ejecución falla, conserva la versión anterior y lo vuelve a intentar después de una hora.
 
-1. Descarga los partidos nuevos y reentrena el modelo solo si hay partidos nuevos.
-2. Regenera los próximos partidos con sus cuotas.
-3. Publica los cambios en los próximos partidos, los datos históricos, el
-   historial de predicciones o los modelos. Si no hay cambios, no hace commit.
+Cada ejecución descarga el histórico de forma incremental, incorpora los resultados nuevos y regenera el calendario y las predicciones. El modelo se reentrena cuando hay datos nuevos o falta un modelo.
 
-Con Render conectado a `main` en modo **On Commit**, el push del pipeline
-dispara el despliegue nativo. GitHub no vuelve a lanzar el workflow de CD
-por un push hecho con `GITHUB_TOKEN`. [Render](https://render.com/docs/deploys)
-[GitHub Actions](https://docs.github.com/en/actions/concepts/security/github_token)
+Para ejecutar el pipeline sobre los archivos locales:
 
-Variables del repositorio que usa el pipeline (Settings > Secrets and
-variables > Actions):
-
-| Nombre | Tipo | Por defecto | Para qué |
-|--------|------|-------------|----------|
-| `THE_ODDS_API_KEY` | Secret | — | Clave de the-odds-api.com para las cuotas |
-| `ODDS_PROVIDER` | Variable | `football_data` | Proveedor de cuotas (`football_data`, `the_odds_api`) |
-| `DEVIG_METHOD` | Variable | `proporcional` | Método de de-vig |
+```bash
+uv run python -m football_project.pipeline
+```
 
 ## Modelo sklearn y métricas
 
@@ -297,7 +283,7 @@ pipeline lo reentrena junto al modelo 1X2. Todo el acceso a ficheros (datos,
 modelos) pasa por repositorios.
 
 Los `.joblib` de goles no se versionan en la rama: tras fusionar hay que lanzar
-el workflow `pipeline` (o `uv run python -m football_project.ml_goals.train`
+el pipeline (o `uv run python -m football_project.ml_goals.train`
 y `--sin_cuotas --output models/goals/sin_cuotas`) para generarlos. Hasta
 entonces la API responde 503 en los endpoints de goles y la ventana Goles
 muestra un aviso. Entrenar los dos modelos de goles tarda unos 2 segundos.
@@ -362,131 +348,32 @@ textual generado por un modelo de lenguaje a través de una API externa.
 
 ## Despliegue con Docker
 
-El proyecto incluye dos imágenes (API y frontend) orquestadas con Docker Compose, listas para desplegar en un servidor.
-
-### 1. Preparar la configuración
+Docker Compose monta `data/` y `models/` para trabajar con los archivos locales. La web está en `http://localhost:8501`.
 
 ```bash
 cp .env.docker.example .env
-# edita .env con tus claves reales (NVIDIA_API_KEY, GROQ_API_KEY, etc.)
+docker compose up --build
 ```
 
-### 2. Construir y levantar
+## Despliegue en Render
 
-```bash
-docker compose up -d --build
-```
+El Blueprint crea un servicio web. Streamlit escucha en el puerto público de Render y FastAPI escucha en `127.0.0.1:8000` dentro del mismo contenedor. Los repositorios conservan las mismas interfaces. En local se usa el proveedor CSV. Tras la primera publicación en Render, FastAPI usa el proveedor R2 para partidos, calendario e historial; el pipeline trabaja con CSV temporales.
 
-Esto levanta dos servicios:
+### Configuración externa
 
-| Servicio | Puerto | Descripción |
-|----------|--------|-------------|
-| `api` | 8000 | FastAPI + uvicorn (docs en `/docs`) |
-| `frontend` | 8501 | Streamlit (consumió la API) |
+1. Crea un bucket privado de Cloudflare R2 y un token **Object Read & Write** limitado a ese bucket. [Credenciales de R2](https://developers.cloudflare.com/r2/api/tokens/)
+2. Vincula el Blueprint en Render a la rama del despliegue. Configura `R2_ENDPOINT_URL`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` en el panel. El endpoint suele tener formato `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`. Una vez verificado el servicio unificado, se pueden retirar los servicios anteriores para dejar de consumir su cuota.
+3. En cron-job.org, programa un **GET cada 10 minutos** (`*/10 * * * *`) a `https://<servicio>.onrender.com/_stcore/health`. Comprueba que devuelve HTTP 200. Ese monitor mantiene el servicio activo entre visitas. El calendario de actualización lo gestiona el contenedor. [cron-job.org](https://cron-job.org/en/)
 
-La frontend se conecta a la API a través de la red interna Docker (`http://api:8000`), por lo que no necesitas publicar el puerto de la API si solo usas el frontend.
+### Persistencia y recuperación
 
-### 3. Comandos útiles
+Cada repositorio R2 lee y escribe sus propios archivos en el bucket. El pipeline recupera los archivos de la última publicación o usa los iniciales si el bucket está vacío. Cuando termina, sube los archivos a una carpeta nueva en R2 y actualiza la referencia a la versión publicada. FastAPI arranca con esa versión y los modelos correspondientes. [Consistencia de R2](https://developers.cloudflare.com/r2/reference/consistency/)
 
-```bash
-# Ver logs
-docker compose logs -f
+### Límites del plan gratuito
 
-# Parar servicios
-docker compose stop
-
-# Parar y eliminar contenedores (mantiene volumes)
-docker compose down
-
-# Parar y eliminar todo incl. volumes (borra datos/modelos persistidos)
-docker compose down -v
-
-# Reconstruir tras cambios de código
-docker compose up -d --build
-```
-
-### 4. Estructura de archivos Docker
-
-```
-Dockerfile.api        # Imagen del backend (FastAPI/uvicorn)
-Dockerfile.frontend   # Imagen del frontend (Streamlit)
-docker-compose.yml    # Orquestación de ambos servicios
-.dockerignore         # Archivos excluidos del contexto de build
-.env.docker.example   # Ejemplo de variables de entorno
-```
-
-### 5. Notas de despliegue en servidor
-
-- **Persistencia:** `docker-compose.yml` define volumes nombrados (`football_data`, `football_models`) para que los datos y el modelo ML persistan entre reinicios sin reconstruir la imagen.
-- **Variables de entorno:** el `.env` se monta en ambos contenedores. Cambia `LLM_PROVIDER` y sus claves según el proveedor que quieras usar (`mock` funciona sin credenciales).
-- **Puertos:** expone solo los puertos que necesites (`8000` para la API, `8501` para el frontend). Usa un reverse proxy (Nginx, Traefik, Caddy) frente a ellos si quieres HTTPS o un dominio.
-- **Imagen ligera:** se usa `python:3.12-slim` y `uv` para dependencias, con usuario no root y healthchecks en ambos servicios.
-
-## Despliegue en Render (CD)
-
-Render es una plataforma cloud que despliega directamente desde GitHub. El proyecto incluye un **blueprint** (`render.yaml`) que crea dos servicios web (API + frontend) y un **workflow de CD** (`.github/workflows/cd.yml`).
-
-### 1. Conectar el repositorio a Render
-
-1. Entra en [Render Dashboard](https://dashboard.render.com).
-2. Crea un **Blueprint** o conecta el repositorio de GitHub.
-3. Render detectará `render.yaml` y provisionará dos servicios:
-   - `football-api` (FastAPI, expone `/health`)
-   - `football-frontend` (Streamlit)
-
-### 2. Variables de entorno en Render
-
-En **Render Dashboard > cada servicio > Environment**, añade:
-
-**API (`football-api`)** — variables obligatorias (no las subas a Git):
-- `NVIDIA_API_KEY` (o `GROQ_API_KEY` / `HF_TOKEN` según el proveedor)
-- `NVIDIA_MODEL`, `GROQ_MODEL`, `HF_MODEL`
-- `LLM_PROVIDER` (por defecto `mock` si no quieres claves)
-- `DATABASE_PROVIDER=csv`, `DATABASE_PATH=data/processed/laliga_features.csv`
-- `PYTHONPATH=/app/src`
-
-**Frontend (`football-frontend`)**:
-- `API_URL=https://football-api.onrender.com` (usa la URL real que te asigne Render)
-
-> Las variables no sensibles ya están en `render.yaml`; las sensibles (API keys) configúralas solo en el dashboard de Render.
-
-### 3. CD automático
-
-- **Render hace auto-despliegue** en cada `push` a `main` cuando el repo está conectado (CD nativo).
-- El workflow `.github/workflows/cd.yml` puede disparar desplegues manuales o vía deploy hooks si configuras los secretos `RENDER_DEPLOY_HOOK_API` y `RENDER_DEPLOY_HOOK_FRONTEND` en GitHub.
-
-### 4. Archivos de Render
-
-```
-render.yaml          # Blueprint de Render (dos servicios web)
-.github/workflows/cd.yml  # Workflow de CD (despliegue opcional vía hook)
-docker/entrypoint.sh # Pobla los volúmenes si están vacíos y arranca uvicorn
-```
-
-### 5. Limitaciones del plan gratuito
-
-- **Arranque en frío.** Render detiene cada servicio web gratuito tras 15 minutos sin tráfico entrante. La primera petición lo vuelve a arrancar y ese proceso puede tardar alrededor de un minuto. Como Streamlit y FastAPI son servicios separados, ambos pueden estar dormidos. La interfaz comprueba `/health` y muestra un estado de carga mientras espera a la API. [Servicios gratuitos en Render](https://render.com/docs/free#spinning-down-on-idle)
-- **Cuota compartida.** La API y el frontend consumen las mismas 750 horas de instancia al mes del workspace. Si ambos estuvieran activos todo el día, consumirían 48 horas de instancia al día y agotarían la cuota en unos 16 días. Al agotarla, Render suspende los servicios gratuitos hasta el mes siguiente. Para esta entrega acepto el arranque en frío y dejo que los servicios se activen cuando alguien accede. [Cuota mensual de Render](https://render.com/docs/free#monthly-usage-limits)
-- **Almacenamiento efímero.** Render pierde los cambios en el sistema de archivos local cuando un servicio gratuito se duerme, se reinicia o se vuelve a desplegar. El plan gratuito tampoco permite adjuntar un disco persistente. Al arrancar, la API recupera los CSV y modelos que trae la imagen, por lo que la jornada y el historial que muestra corresponden al último despliegue completado. [Sistema de archivos en Render](https://render.com/docs/free#local-files-lost-on-redeploy)
-
-### 6. Por qué el pipeline se ejecuta en GitHub Actions
-
-He separado la actualización de datos del servicio web para que el calendario y las predicciones se preparen aunque nadie visite la aplicación. Eso permite guardar los pronósticos antes de que se jueguen los partidos. El workflow descarga resultados de forma incremental, regenera los próximos partidos y reentrena cuando hay resultados nuevos o falta un modelo. El trabajo de descarga, validación y entrenamiento queda fuera del arranque de FastAPI.
-
-El pipeline trabaja sobre una copia temporal y publica los cambios al terminar. El workflow hace un commit si cambian los datos, el historial o los modelos. Ese commit reúne el calendario, el histórico y los modelos que corresponde usar juntos. Render construye la imagen a partir de ese commit y el contenedor copia los archivos a las rutas que usa la API. Si el pipeline falla antes de publicar, la aplicación puede seguir sirviendo la última versión desplegada y el workflow abre o actualiza un aviso en GitHub. [Despliegues de Render](https://render.com/docs/deploys)
-
-El coste de esta decisión es que se acumulan commits de datos y modelos en el repositorio y cada publicación requiere que termine un nuevo despliegue. Para el tamaño actual del proyecto, el mismo repositorio sirve para conservar las versiones y preparar la imagen. Si se configura un disco desde el dashboard sobre `/app/data` o `/app/models`, ese disco puede conservar una versión anterior de los archivos. El Blueprint de la entrega usa los artefactos incluidos en la imagen. Las condiciones de redistribución y frecuencia de descarga se explican en [Licencia y uso de los datos](#licencia-y-uso-de-los-datos).
-
-### 7. Despliegue local con Docker Compose (volumes)
-
-Para probar localmente con persistencia, `docker-compose.yml` ya monta volumes nombrados:
-
-```bash
-cp .env.docker.example .env
-docker compose up -d --build
-```
-
-Los volúmenes `football_data` y `football_models` se montan en `/app/data` y `/app/models` para conservar datos y modelos en local.
+- Render detiene la instancia tras 15 minutos sin peticiones. El monitor reduce las pausas por inactividad, aunque todavía puede haber reinicios. R2 conserva el estado entre arranques. [Render Free](https://render.com/docs/free)
+- Una instancia activa durante un mes de 31 días consume 744 de las 750 horas gratuitas del workspace. Los demás servicios gratuitos del mismo workspace también cuentan para esa cuota. [Cuota mensual](https://render.com/docs/free#monthly-usage-limits)
+- Streamlit, FastAPI y el pipeline comparten los 512 MB del servicio gratuito. Falta medir un reentrenamiento real con la web abierta en Render. [Recursos del plan gratuito](https://render.com/articles/from-side-project-to-production-scaling-your-first-app)
 
 ## Qué haré en el Proyecto III
 
@@ -497,10 +384,10 @@ Para el Proyecto III quiero que el proyecto se pueda usar semana a semana, desde
 - **Historial de predicciones.** Guardo las predicciones 1X2 y de goles antes de conocer el resultado. Cuando llegan los marcadores, la API cruza los datos y muestra qué se acertó. Esto permite revisar las predicciones publicadas en su momento y seguir la evolución del modelo.
 - **API y aplicación.** He añadido FastAPI para exponer datos, métricas y predicciones, y Streamlit para consultar la jornada, cada partido, los goles, la clasificación, los equipos, la liga, el modelo y el historial. La API y la interfaz se ejecutan en servicios separados y he añadido caché para evitar lecturas y cálculos repetidos.
 - **Analista y chat.** He integrado las explicaciones y el análisis de apuestas en la página de partido mediante la API. El chat usa herramientas del proyecto para consultar datos y combinar las predicciones 1X2 y de goles. Uso `mock` por defecto para poder probar todo sin credenciales y mantengo la predicción disponible aunque falle el proveedor de lenguaje.
-- **Actualización y despliegue.** He añadido un workflow programado para tener predicciones antes de cada jornada y poder servirlas desde Render aunque la aplicación haya estado dormida. Los commits de actualización permiten desplegar el calendario, el historial y los modelos juntos. Docker Compose permite probar los dos servicios en local. [Por qué el pipeline se ejecuta en GitHub Actions](#6-por-qué-el-pipeline-se-ejecuta-en-github-actions)
+- **Actualización y despliegue.** Un solo servicio ejecuta Streamlit, FastAPI y la actualización diaria. R2 conserva los datos y modelos aunque el disco local de Render se borre. [Despliegue en Render](#despliegue-en-render)
 - **Pruebas e instalación.** He ampliado las pruebas de CI para cubrir datos, modelos, calendario, API, analista, historial y pipeline. He añadido `requirements.txt` para poder instalar las dependencias con `pip` y he documentado las fuentes y sus condiciones de uso.
 
-Para cerrar el Proyecto III, quiero comprobar en Render que un commit del pipeline actualiza juntos el calendario, el historial y los modelos, y comparar con más jornadas las predicciones con cuotas, sin cuotas y las probabilidades del mercado. Antes de activar la publicación automática con datos de terceros, queda confirmar los permisos y ajustar la frecuencia de descarga a las condiciones de la fuente.
+Para cerrar el Proyecto III, quiero comprobar en Render que la actualización y el siguiente arranque recuperan juntos el calendario, el historial y los modelos, y comparar con más jornadas las predicciones con cuotas, sin cuotas y las probabilidades del mercado. Antes de activar la publicación automática con datos de terceros, queda confirmar que las fuentes permiten el uso y la redistribución previstos.
 
 
 

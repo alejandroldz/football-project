@@ -6,12 +6,11 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.model_selection import GridSearchCV
 from sklearn.preprocessing import LabelEncoder
 from pathlib import Path
-import joblib
-import json
 from xgboost import XGBClassifier
 from sklearn.metrics import accuracy_score, log_loss
 from sklearn.model_selection import TimeSeriesSplit
 
+from football_project.repositories.factory import create_model_repository
 from football_project.repositories.interfaces.match_repository import MatchRepository
 
 
@@ -173,16 +172,9 @@ class MatchTrainer:
         return results
 
     def save_bundle(self, results, output_path: Path):
-        
-        model_path = output_path / "model.joblib"
-        manifest_path = output_path / "manifest.json"
-        model_path.parent.mkdir(parents=True, exist_ok=True)
-        manifest_path.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump(results["model"], model_path)
-        manifest = self.create_manifest(results, output_path)
-        with open(manifest_path, "w") as f:      
-            json.dump(manifest, f, indent=4)   
-            
+        repository = create_model_repository(output_path)
+        repository.save(results["model"], self.create_manifest(results, output_path))
+
     def create_manifest(self, results, output_path: Path):
         model_path = (output_path / "model.joblib").resolve()
         try:

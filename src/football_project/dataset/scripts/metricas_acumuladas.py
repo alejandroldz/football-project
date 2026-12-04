@@ -4,6 +4,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from football_project.repositories.factory import create_repository
+
 from football_project.dataset.scripts.equipos import normalizar_equipo
 from football_project.dataset.config import DatasetConfig
 from football_project.dataset.devig import probabilidades
@@ -593,10 +595,11 @@ def calcular_metricas(df):
 
 def main():
     """Lee el CSV con Elo, calcula las variables prepartido y guarda el archivo final."""
-    df = pd.read_csv(INPUT_FILE, encoding="utf-8-sig")
+    repository = create_repository(path=INPUT_FILE)
+    df = repository.get_all()
     df = calcular_metricas(df)
 
-    df.to_csv(OUTPUT_FILE, index=False, encoding="utf-8-sig", date_format="%Y-%m-%d")
+    repository.save(df, OUTPUT_FILE)
 
     print(f"Archivo generado: {OUTPUT_FILE}")
 
