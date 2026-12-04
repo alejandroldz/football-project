@@ -408,6 +408,7 @@ def create_app() -> FastAPI:
         predictor=Depends(get_predictor),
         next_repo=Depends(get_next_matches_repository),
         llm=Depends(get_llm_client),
+        history_repo=Depends(get_prediction_history_repository),
     ):
         """Mantener conversación libre con el agente de fútbol (usa FootballAgent + tools)."""
         agent = FootballAgent(
@@ -416,6 +417,7 @@ def create_app() -> FastAPI:
             predictor=predictor,
             next_repository=next_repo,
             goals_predictor=_goals_predictor_or_none(),
+            history_repository=history_repo,
         )
         messages = [m.model_dump() for m in payload.messages]
         if not messages:
