@@ -5,7 +5,11 @@ from football_project.genai.config import LLMConfig
 class GroqProvider:
 
     def __init__(self):
-        self.client = Groq(api_key=LLMConfig.GROQ_API_KEY)
+        self.client = Groq(
+            api_key=LLMConfig.GROQ_API_KEY,
+            timeout=LLMConfig.TIMEOUT,
+            max_retries=0,
+        )
         self.model = LLMConfig.GROQ_MODEL
         self.max_tokens = LLMConfig.MAX_TOKENS
         self.temperature = LLMConfig.TEMPERATURE

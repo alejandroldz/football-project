@@ -20,7 +20,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--model-dir",
         type=Path,
-        help="Directorio del modelo para inferir sobre la última fila válida.",
+        help="Directorio del modelo para predecir los próximos partidos.",
     )
     parser.add_argument(
         "--train",
@@ -59,17 +59,6 @@ def train_model(validos, model_dir: Path) -> None:
     logger.info("Modelo guardado en: %s", model_dir)
 
 
-def predict_last_match(validos, model_dir: Path) -> None:
-    from football_project.ml_1x2.predictor import Predictor
-
-    predictor = Predictor(
-        model_dir / "model.joblib",
-        model_dir / "manifest.json",
-    )
-    prediction = predictor.predict(validos.iloc[-1])
-    logger.info("Inferencia: %s", prediction.model_dump())
-
-
 def main() -> None:
     args = create_parser().parse_args()
     model_dir = args.model_dir or Path("models")
@@ -97,7 +86,11 @@ def main() -> None:
         train_model(validos, model_dir)
 
     if args.model_dir or args.train:
-        predict_last_match(validos, model_dir)
+        from football_project.ml_1x2.predict import predict_upcoming_matches
+
+        predict_upcoming_matches(
+            model_dir / "model.joblib", model_dir / "manifest.json"
+        )
 
 
 if __name__ == "__main__":

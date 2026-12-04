@@ -1,6 +1,6 @@
 {
     "name": "goles",
-    "version": "2026.12.03.130522961696",
+    "version": "2026.12.04.122853606358",
     "model_type": "Poisson GLM + XGBoost (promedio)",
     "targets": {
         "local": "goles_local",
@@ -53,13 +53,13 @@
         }
     },
     "metrics": {
-        "log_score_marcador": 2.8063169572539746,
-        "log_loss_mas_2_5": 0.670548230812157,
-        "ece_mas_2_5": 0.005743795076099697,
-        "deviance_goles_local": 1.004014764596208,
-        "deviance_goles_visitante": 0.9876880791583093,
-        "mae_goles_local": 0.9029477785465536,
-        "mae_goles_visitante": 0.766679509149587
+        "log_score_marcador": 2.807250261208183,
+        "log_loss_mas_2_5": 0.6700868455608969,
+        "ece_mas_2_5": 0.009543346291837965,
+        "deviance_goles_local": 1.0038933165099717,
+        "deviance_goles_visitante": 0.9896761351529608,
+        "mae_goles_local": 0.9024795026658349,
+        "mae_goles_visitante": 0.7674684547355133
     },
     "baseline": {
         "log_score_marcador": 2.963465816499408,

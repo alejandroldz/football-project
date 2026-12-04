@@ -10,7 +10,12 @@ predecir el resultado 1X2.
 La fuente principal es [Football-Data.co.uk](https://www.football-data.co.uk/).
 Los datos de xG pueden completarse con [Understat](https://understat.com/).
 
-**Licencia:** los datos provienen de fuentes públicas de terceros. Respeta los términos de uso de cada proveedor antes de usarlos en un proyecto público o comercial.
+### Licencia y uso de los datos
+
+- **Football-Data.co.uk** aporta resultados, estadísticas y cuotas históricas, además de cuotas para partidos futuros. Su política permite el uso personal y la investigación académica con descargas manuales o automatización ligera, hasta dos veces por semana. También restringe el uso comercial y los proyectos de entrenamiento de IA con descargas intensivas. La política no concede un permiso explícito para redistribuir sus CSV. [Política de uso de Football-Data.co.uk](https://football-data.co.uk/contact.php)
+- **Fixture Download** aporta el calendario por defecto. Sus términos permiten la descarga para uso personal y no comercial y restringen la republicación sin permiso escrito. [Términos de Fixture Download](https://fixturedownload.com/terms)
+- **Understat** es una fuente opcional de xG. No he podido verificar una licencia abierta para redistribuir sus datos. [Understat](https://understat.com/)
+- **The Odds API** es una fuente opcional de cuotas. Sus términos permiten mostrar los datos en una aplicación, calcular valores derivados y entrenar modelos. Prohíben revender las cuotas como un servicio de datos. [Términos de The Odds API](https://the-odds-api.com/terms-and-conditions.html)
 
 Si ya existen datos, el dataset se descarga de manera incremental por defecto. (DATASET_INCREMENTAL=true en .env)
 
@@ -24,11 +29,20 @@ El pipeline calcula:
 
 ## Instalación
 
-Se necesita Python 3.12 o superior y [uv].
+Se necesita Python 3.12 o superior. Con `uv`:
 
 ```bash
 uv sync --dev
 ```
+
+Con `pip`, en un entorno virtual:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip install --no-deps -e .
+```
+
+`requirements.txt` se genera desde `uv.lock` con `uv export --locked --no-dev --no-emit-project --no-hashes --no-annotate -o requirements.txt`.
 
 Para usar configuración local:
 
@@ -64,7 +78,7 @@ en `.env`:
 | **Groq** | `chat.completions` | `qwen/qwen3.8-27b` | Gratis (con límites de rate) |
 | **NVIDIA** | `chat.completions` | `nvidia/nemotron-3.5-super-vl-120b-a12b` | Gratis (con límites de rate) |
 | **Hugging Face** | `chat_completion` (Inference API) | `Qwen/Qwen2.5-72B-Instruct` | No gratuito (requiere `HF_TOKEN` y consumo de la API de HF) |
-| **mock** | Sin llamada externa | Respuesta determinista | Gratis, solo para tests/CI |
+| **mock** | Sin llamada externa | Respuesta determinista | Proveedor por defecto, gratis y sin claves |
 
 **Nota:** Groq y NVIDIA ofrecen tiers gratuitos. Hugging Face Inference API requiere token y puede tener coste según el plan y el modelo. En CI y tests se usa obligatoriamente `LLM_PROVIDER=mock`.
 
@@ -100,18 +114,18 @@ uv run python -m football_project.ml_goals.train      # guarda en models/goals/
 uv run python -m football_project.ml_goals.predict    # próximos partidos
 ```
 
-Limpiar, entrenar e inferir:
+Generar el calendario y predecir los próximos partidos:
 
 ```bash
-uv run python -m football_project.cli --input data/processed/laliga_features.csv --output data/processed/laliga_limpio.csv --train
+uv run python -m football_project.next_matches.main --limite 10
+uv run python -m football_project.ml_1x2.predict --limit 10
 ```
 
-Para usar el analista GenAI, configura primero `LLM_PROVIDER` y su clave en
-`.env`. `mock` funciona sin credenciales:
+El CLI de validación también predice con el calendario por defecto (`data/next/next_matches.csv`) cuando se usa `--train` o `--model-dir`. Para actualizar ese calendario, ejecuta `next_matches.main` sin `--limite`.
 
-```bash
-uv run python -m football_project.genai.main
-```
+El analista se usa desde la página de partido o desde `POST /next-matches/analyze`. Envía `local`, `visitante` y `fecha` de un partido devuelto por `GET /next-matches`. La respuesta incluye la predicción 1X2 y su análisis. `mock` funciona sin credenciales. Para usar un proveedor real, configura `LLM_PROVIDER` y su clave en `.env`.
+
+El cliente usa por defecto un timeout de 10 segundos por intento y hasta dos reintentos ante errores de conexión, timeout, HTTP 408, HTTP 429 o HTTP 5xx. Se pueden ajustar con `LLM_TIMEOUT` y `LLM_MAX_RETRIES`. Si el análisis falla, la API devuelve la predicción y un mensaje de análisis no disponible.
 
 ## API y Frontend
 
@@ -238,18 +252,20 @@ falló (`failing`). No es un test adicional ni sustituye a ejecutar pytest.
 
 ## Actualización automática (GitHub Actions)
 
-El workflow `.github/workflows/pipeline.yml` se ejecuta **todos los días a las
-12:00 (hora de Madrid)** y también a mano desde la pestaña Actions. En cada
+El workflow `.github/workflows/pipeline.yml` está programado a las **11:00 UTC**
+(12:00 en invierno y 13:00 en verano en Madrid). También se puede ejecutar
+a mano desde la pestaña Actions. En cada
 ejecución:
 
 1. Descarga los partidos nuevos y reentrena el modelo solo si hay partidos nuevos.
 2. Regenera los próximos partidos con sus cuotas.
-3. **Commitea y publica si cambia cualquiera de estas tres cosas**: los
-   próximos partidos (`data/next/`), el histórico descargado y procesado
-   (`data/raw/`, `data/processed/`) o los modelos (`models/`). Si no cambia
-   ninguna, no hay commit.
+3. Publica los cambios en los próximos partidos, los datos históricos, el
+   historial de predicciones o los modelos. Si no hay cambios, no hace commit.
 
-El push a `main` dispara el auto-despliegue de Render.
+Con Render conectado a `main` en modo **On Commit**, el push del pipeline
+dispara el despliegue nativo. GitHub no vuelve a lanzar el workflow de CD
+por un push hecho con `GITHUB_TOKEN`. [Render](https://render.com/docs/deploys)
+[GitHub Actions](https://docs.github.com/en/actions/concepts/security/github_token)
 
 Variables del repositorio que usa el pipeline (Settings > Secrets and
 variables > Actions):
@@ -342,7 +358,7 @@ textual generado por un modelo de lenguaje a través de una API externa.
   apoyo.
 - **En CI/tests:** se usa obligatoriamente `LLM_PROVIDER=mock` (sin llamadas
   externas).
-- **Configuración:** `HF_API_KEY`, `HF_MODEL`, `HF_PROVIDER` en `.env` (ver`.env.example`). Nunca se suben tokens al repositorio.
+- Configura `HF_TOKEN`, `HF_MODEL` y `HF_PROVIDER` en `.env` (ver `.env.example`). Nunca se suben tokens al repositorio.
 
 ## Despliegue con Docker
 
@@ -423,7 +439,7 @@ Render es una plataforma cloud que despliega directamente desde GitHub. El proye
 En **Render Dashboard > cada servicio > Environment**, añade:
 
 **API (`football-api`)** — variables obligatorias (no las subas a Git):
-- `NVIDIA_API_KEY` (o `GROQ_API_KEY` / `HF_API_KEY` según el proveedor)
+- `NVIDIA_API_KEY` (o `GROQ_API_KEY` / `HF_TOKEN` según el proveedor)
 - `NVIDIA_MODEL`, `GROQ_MODEL`, `HF_MODEL`
 - `LLM_PROVIDER` (por defecto `mock` si no quieres claves)
 - `DATABASE_PROVIDER=csv`, `DATABASE_PATH=data/processed/laliga_features.csv`
@@ -442,34 +458,26 @@ En **Render Dashboard > cada servicio > Environment**, añade:
 ### 4. Archivos de Render
 
 ```
-render.yaml          # Blueprint de Render (dos servicios web + discos persistentes)
+render.yaml          # Blueprint de Render (dos servicios web)
 .github/workflows/cd.yml  # Workflow de CD (despliegue opcional vía hook)
 docker/entrypoint.sh # Pobla los volúmenes si están vacíos y arranca uvicorn
 ```
 
-### 5. Persistencia de datos y modelos en Render
+### 5. Limitaciones del plan gratuito
 
-Los servicios web de Render tienen un sistema de archivos efímero por defecto: al reiniciar o redplegar, se pierden los cambios. Para que los **CSV** (`data/`) y el **modelo ML** (`models/`) persistan, `render.yaml` define dos discos persistentes montados en la API:
+- **Arranque en frío.** Render detiene cada servicio web gratuito tras 15 minutos sin tráfico entrante. La primera petición lo vuelve a arrancar y ese proceso puede tardar alrededor de un minuto. Como Streamlit y FastAPI son servicios separados, ambos pueden estar dormidos. La interfaz comprueba `/health` y muestra un estado de carga mientras espera a la API. [Servicios gratuitos en Render](https://render.com/docs/free#spinning-down-on-idle)
+- **Cuota compartida.** La API y el frontend consumen las mismas 750 horas de instancia al mes del workspace. Si ambos estuvieran activos todo el día, consumirían 48 horas de instancia al día y agotarían la cuota en unos 16 días. Al agotarla, Render suspende los servicios gratuitos hasta el mes siguiente. Para esta entrega acepto el arranque en frío y dejo que los servicios se activen cuando alguien accede. [Cuota mensual de Render](https://render.com/docs/free#monthly-usage-limits)
+- **Almacenamiento efímero.** Render pierde los cambios en el sistema de archivos local cuando un servicio gratuito se duerme, se reinicia o se vuelve a desplegar. El plan gratuito tampoco permite adjuntar un disco persistente. Al arrancar, la API recupera los CSV y modelos que trae la imagen, por lo que la jornada y el historial que muestra corresponden al último despliegue completado. [Sistema de archivos en Render](https://render.com/docs/free#local-files-lost-on-redeploy)
 
-| Disco | Ruta montada | Tamaño | Contenido |
-|-------|-------------|--------|-----------|
-| `football-data` | `/app/data` | 1 GB | CSV de entrada, procesados y próximos partidos |
-| `football-models` | `/app/models` | 1 GB | `model.joblib` y `manifest.json` |
+### 6. Por qué el pipeline se ejecuta en GitHub Actions
 
-El `docker/entrypoint.sh` se encarga de:
+He separado la actualización de datos del servicio web para que el calendario y las predicciones se preparen aunque nadie visite la aplicación. Eso permite guardar los pronósticos antes de que se jueguen los partidos. El workflow descarga resultados de forma incremental, regenera los próximos partidos y reentrena cuando hay resultados nuevos o falta un modelo. El trabajo de descarga, validación y entrenamiento queda fuera del arranque de FastAPI.
 
-1. Si el disco está vacío (primer despliegue), copia los datos y el modelo desde la semilla incluida en la imagen (`/app/data_seed`, `/app/models_seed`).
-2. Si el disco ya tiene datos, los respeta y no los sobrescribe.
-3. Arranca uvicorn.
+El pipeline trabaja sobre una copia temporal y publica los cambios al terminar. El workflow hace un commit si cambian los datos, el historial o los modelos. Ese commit reúne el calendario, el histórico y los modelos que corresponde usar juntos. Render construye la imagen a partir de ese commit y el contenedor copia los archivos a las rutas que usa la API. Si el pipeline falla antes de publicar, la aplicación puede seguir sirviendo la última versión desplegada y el workflow abre o actualiza un aviso en GitHub. [Despliegues de Render](https://render.com/docs/deploys)
 
-Esto significa que:
-- El primer despliegue usa los CSV y modelo incluidos en el repositorio.
-- En despliegues posteriores, los datos y el modelo generados o actualizados en el servidor se conservan.
-- Los datos y modelos viajan en la imagen como semilla de respaldo, pero el volumen persistente tiene prioridad en runtime.
+El coste de esta decisión es que se acumulan commits de datos y modelos en el repositorio y cada publicación requiere que termine un nuevo despliegue. Para el tamaño actual del proyecto, el mismo repositorio sirve para conservar las versiones y preparar la imagen. Si se configura un disco desde el dashboard sobre `/app/data` o `/app/models`, ese disco puede conservar una versión anterior de los archivos. El Blueprint de la entrega usa los artefactos incluidos en la imagen. Las condiciones de redistribución y frecuencia de descarga se explican en [Licencia y uso de los datos](#licencia-y-uso-de-los-datos).
 
-> Si prefieres crear los discos desde la UI de Render en lugar de `render.yaml`, ve a **Dashboard > Servicio football-api > Disks** y añade dos discos de 1 GB montados en `/app/data` y `/app/models`.
-
-### 6. Despliegue local con Docker Compose (volumes)
+### 7. Despliegue local con Docker Compose (volumes)
 
 Para probar localmente con persistencia, `docker-compose.yml` ya monta volumes nombrados:
 
@@ -478,7 +486,21 @@ cp .env.docker.example .env
 docker compose up -d --build
 ```
 
-Los volumes `football_data` y `football_models` se montan en `/app/data` y `/app/models`, igual que en Render.
+Los volúmenes `football_data` y `football_models` se montan en `/app/data` y `/app/models` para conservar datos y modelos en local.
+
+## Qué haré en el Proyecto III
+
+Para el Proyecto III quiero que el proyecto se pueda usar semana a semana, desde que salen los próximos partidos hasta que se conocen los resultados. En `main` ya he incorporado estos cambios desde `proyecto-2`:
+
+- **Datos y próxima jornada.** He añadido la descarga incremental y la generación del calendario con Elo, forma reciente y otras métricas calculadas antes de cada partido. El calendario y las cuotas tienen proveedores separados. Así puedo cambiar la fuente de cuotas o trabajar sin ellas. Con el de-vig calculo probabilidades de mercado quitando el margen de la casa para poder compararlas con las del modelo.
+- **Predicciones 1X2 y de goles.** He separado los dos modelos. El primero estima victoria local, empate o victoria visitante. El segundo permite estimar goles, marcadores y líneas de goles. Ambos tienen una variante sin cuotas para poder predecir partidos para los que todavía no hay precios de mercado.
+- **Historial de predicciones.** Guardo las predicciones 1X2 y de goles antes de conocer el resultado. Cuando llegan los marcadores, la API cruza los datos y muestra qué se acertó. Esto permite revisar las predicciones publicadas en su momento y seguir la evolución del modelo.
+- **API y aplicación.** He añadido FastAPI para exponer datos, métricas y predicciones, y Streamlit para consultar la jornada, cada partido, los goles, la clasificación, los equipos, la liga, el modelo y el historial. La API y la interfaz se ejecutan en servicios separados y he añadido caché para evitar lecturas y cálculos repetidos.
+- **Analista y chat.** He integrado las explicaciones y el análisis de apuestas en la página de partido mediante la API. El chat usa herramientas del proyecto para consultar datos y combinar las predicciones 1X2 y de goles. Uso `mock` por defecto para poder probar todo sin credenciales y mantengo la predicción disponible aunque falle el proveedor de lenguaje.
+- **Actualización y despliegue.** He añadido un workflow programado para tener predicciones antes de cada jornada y poder servirlas desde Render aunque la aplicación haya estado dormida. Los commits de actualización permiten desplegar el calendario, el historial y los modelos juntos. Docker Compose permite probar los dos servicios en local. [Por qué el pipeline se ejecuta en GitHub Actions](#6-por-qué-el-pipeline-se-ejecuta-en-github-actions)
+- **Pruebas e instalación.** He ampliado las pruebas de CI para cubrir datos, modelos, calendario, API, analista, historial y pipeline. He añadido `requirements.txt` para poder instalar las dependencias con `pip` y he documentado las fuentes y sus condiciones de uso.
+
+Para cerrar el Proyecto III, quiero comprobar en Render que un commit del pipeline actualiza juntos el calendario, el historial y los modelos, y comparar con más jornadas las predicciones con cuotas, sin cuotas y las probabilidades del mercado. Antes de activar la publicación automática con datos de terceros, queda confirmar los permisos y ajustar la frecuencia de descarga a las condiciones de la fuente.
 
 
 

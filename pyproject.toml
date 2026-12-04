@@ -8,27 +8,23 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "beautifulsoup4>=4.15.0",
     "groq>=1.7.0",
     "huggingface-hub>=2.4.0",
+    "httpx>=0.28.1",
+    "httpx2>=2.16.0",
     "joblib>=1.6.0",
-    "matplotlib>=3.11.2",
     "numpy>=2.5.4",
     "openai>=3.55.1",
-    "optuna>=5.0.0",
     "pandas>=3.0.6",
     "pydantic>=2.14.1",
-    "pytest-cov>=7.1.0",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
     "scikit-learn>=1.9.1",
-    "soccerdata>=2026.43.0",
-    "transfermarkt-api>=5.0.0",
+    "scipy>=1.18.1",
     "xgboost>=3.4.1",
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.30.0",
     "streamlit>=1.40.0",
-    "requests>=2.34.2",
 ]
 
 [project.scripts]
@@ -41,9 +37,9 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "matplotlib>=3.11.2",
     "pytest>=9.1.1",
-    "pytest-cov>=7.0.0",
-    "ruff>=0.17.0",
+    "pytest-cov>=7.1.0",
 ]
 
 [tool.pytest.ini_options]
