@@ -11,6 +11,7 @@ def test_predict_run(monkeypatch, tmp_path):
             self.manifest = {"feature_columns": ["a"], "class_labels": ["A", "H"]}
 
         def predict(self, row, guardar=False):
+            assert row["fecha_partido"] == "2035-01-01"
             called["guardar"] = guardar
             from football_project.ml_1x2.contracts.contracts import MatchPrediction
             from datetime import date
@@ -31,10 +32,10 @@ def test_predict_run(monkeypatch, tmp_path):
 
             return pd.DataFrame(
                 {
-                    "a": [1.0],
-                    "equipo_local": ["A"],
-                    "equipo_visitante": ["B"],
-                    "fecha_partido": ["2025-01-01"],
+                    "a": [1.0, 2.0],
+                    "equipo_local": ["A", "A"],
+                    "equipo_visitante": ["B", "B"],
+                    "fecha_partido": ["2035-01-01", "2020-01-01"],
                 }
             )
 

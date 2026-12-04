@@ -203,6 +203,41 @@ def test_next_matches_bets_endpoint(monkeypatch):
     assert resp.status_code in (200, 404, 400)
 
 
+def test_next_match_keeps_prediction_when_llm_times_out(monkeypatch):
+    from football_project.genai.client import LLMClient, LLM_UNAVAILABLE
+    from football_project.genai.football_analyst import FootballAnalyst
+
+    class UnavailableProvider:
+        calls = 0
+
+        def generate(self, messages):
+            self.calls += 1
+            raise TimeoutError
+
+    class NextRepoWithFeatures(FakeNextRepo):
+        def get(self, limite=None):
+            return super().get(limite).assign(elo_local_pre=1600.0)
+
+    provider = UnavailableProvider()
+    monkeypatch.setattr("football_project.genai.client.sleep", lambda _: None)
+    monkeypatch.setattr("football_project.genai.config.LLMConfig.MAX_RETRIES", 2)
+    client = _make_app()
+    client.app.dependency_overrides[deps.get_next_matches_repository] = NextRepoWithFeatures
+    client.app.dependency_overrides[deps.get_analyst] = lambda: FootballAnalyst(
+        LLMClient(provider=provider)
+    )
+
+    response = client.post(
+        "/next-matches/analyze",
+        json={"local": "A", "visitante": "B", "fecha": "2025-01-01"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["prediction"]["probabilidad_local"] == 0.6
+    assert response.json()["analisis"] == LLM_UNAVAILABLE
+    assert provider.calls == 3
+
+
 def test_analyze_endpoint(monkeypatch):
     client = _make_app(monkeypatch)
     resp = client.post(

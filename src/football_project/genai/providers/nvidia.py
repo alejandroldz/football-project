@@ -7,8 +7,10 @@ class NvidiaProvider:
         self.nvidia_url = LLMConfig.NVIDIA_URL
         
         self.client = OpenAI(
-            base_url = "https://integrate.api.nvidia.com/v1",
-            api_key = LLMConfig.NVIDIA_API_KEY
+            base_url=self.nvidia_url,
+            api_key=LLMConfig.NVIDIA_API_KEY,
+            timeout=LLMConfig.TIMEOUT,
+            max_retries=0,
         )
         self.max_tokens = LLMConfig.MAX_TOKENS
         self.temperature = LLMConfig.TEMPERATURE

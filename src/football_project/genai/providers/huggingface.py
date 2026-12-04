@@ -5,7 +5,11 @@ from football_project.genai.config import LLMConfig
 class HuggingFaceProvider:
 
     def __init__(self):
-        self.client = InferenceClient(provider=LLMConfig.HF_PROVIDER, api_key=LLMConfig.HF_API_KEY)
+        self.client = InferenceClient(
+            provider=LLMConfig.HF_PROVIDER,
+            api_key=LLMConfig.HF_API_KEY,
+            timeout=LLMConfig.TIMEOUT,
+        )
         self.max_tokens = LLMConfig.MAX_TOKENS
         self.temperature = LLMConfig.TEMPERATURE
         self.model = LLMConfig.HF_MODEL

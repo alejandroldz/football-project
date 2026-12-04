@@ -1,13 +1,30 @@
+import logging
+import math
 import os
 
 from dotenv import load_dotenv
 
-load_dotenv(override=True)
+load_dotenv()
+
+logger = logging.getLogger(__name__)
+
+
+def _number(name, default, minimum):
+    try:
+        value = type(default)(os.getenv(name, str(default)))
+        if math.isfinite(value) and value >= minimum:
+            return value
+    except (ValueError, OverflowError):
+        pass
+    logger.warning("Valor inválido en %s. Se usará %s.", name, default)
+    return default
 
 
 class LLMConfig:
 
-    PROVIDER = os.getenv("LLM_PROVIDER", "groq")
+    PROVIDER = os.getenv("LLM_PROVIDER") or "mock"
+    TIMEOUT = _number("LLM_TIMEOUT", 10.0, 0.001)
+    MAX_RETRIES = _number("LLM_MAX_RETRIES", 2, 0)
 
     GROQ_API_KEY = os.getenv("GROQ_API_KEY")
     GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
@@ -20,5 +37,5 @@ class LLMConfig:
     HF_MODEL = os.getenv("HF_MODEL")
     HF_PROVIDER = os.getenv("HF_PROVIDER", "auto")
     
-    TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", 0.3))
-    MAX_TOKENS = int(os.getenv("MAX_TOKENS", 1000))
+    TEMPERATURE = _number("LLM_TEMPERATURE", 0.3, 0)
+    MAX_TOKENS = _number("MAX_TOKENS", 1000, 1)

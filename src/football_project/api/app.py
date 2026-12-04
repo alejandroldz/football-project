@@ -26,6 +26,7 @@ from football_project.api.schemas import (
     PredictIn,
 )
 from football_project.genai.agent import FootballAgent
+from football_project.genai.client import LLMError, LLM_UNAVAILABLE
 from football_project.ml_1x2.contracts.contracts import MatchPrediction, MatchRequest
 from football_project.ml_goals.contracts.contracts import GoalsPrediction, GoalsRequest
 
@@ -44,6 +45,21 @@ def _row_to_match_request(row: pd.Series, feature_columns: list[str], schema=Mat
         if c in row.index
     }
     return schema(**features)
+
+
+def _with_analysis(prediction, analyze, *args):
+    try:
+        analysis = analyze(*args)
+    except LLMError:
+        analysis = LLM_UNAVAILABLE
+    return {"prediction": prediction, "analisis": analysis}
+
+
+def _require_analysis(analyze, *args):
+    try:
+        return analyze(*args)
+    except LLMError as exc:
+        raise HTTPException(status_code=503, detail=LLM_UNAVAILABLE) from exc
 
 
 def _goals_predictor_or_none():
@@ -335,8 +351,7 @@ def create_app() -> FastAPI:
     ):
         """Predicción del modelo + análisis LLM de un próximo partido por identidad."""
         _, request, prediction = _next_match_prediction(payload, predictor, repo)
-        analisis = analyst.analyze_match(request, prediction)
-        return {"prediction": prediction, "analisis": analisis}
+        return _with_analysis(prediction, analyst.analyze_match, request, prediction)
 
     @app.post("/next-matches/bets", tags=["genai"])
     def bets_next_match(
@@ -347,8 +362,7 @@ def create_app() -> FastAPI:
     ):
         """Apuestas LLM (1X2 / doble oportunidad) de un próximo partido por identidad."""
         _, request, prediction = _next_match_prediction(payload, predictor, repo)
-        analisis = analyst.analyze_match_bets(prediction)
-        return {"prediction": prediction, "analisis": analisis}
+        return _with_analysis(prediction, analyst.analyze_match_bets, prediction)
 
     @app.post("/analyze", tags=["genai"])
     def analyze(
@@ -363,14 +377,13 @@ def create_app() -> FastAPI:
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
-        analisis = analyst.analyze_match(payload.features, prediction)
-        return {"prediction": prediction, "analisis": analisis}
+        return _with_analysis(prediction, analyst.analyze_match, payload.features, prediction)
 
     @app.post("/analyze/bets", tags=["genai"])
     def analyze_bets(payload: AnalyzeBetsIn, analyst=Depends(get_analyst)):
         """Estrategias de apuestas 1X2 / doble oportunidad (analyze_match_bets)."""
         prediction = MatchPrediction(**payload.prediction)
-        return {"analisis": analyst.analyze_match_bets(prediction)}
+        return {"analisis": _require_analysis(analyst.analyze_match_bets, prediction)}
 
     @app.post("/analyze/question", tags=["genai"])
     def answer_question(payload: AnalyzeQuestionIn, analyst=Depends(get_analyst)):
@@ -378,8 +391,8 @@ def create_app() -> FastAPI:
         match_data = MatchRequest(**payload.match_data)
         prediction = MatchPrediction(**payload.prediction)
         return {
-            "respuesta": analyst.answer_question_match(
-                match_data, prediction, payload.question
+            "respuesta": _require_analysis(
+                analyst.answer_question_match, match_data, prediction, payload.question
             )
         }
 
@@ -405,7 +418,7 @@ def create_app() -> FastAPI:
         # El historial previo va al agente; el último es el mensaje de usuario actual.
         agent.history = messages[:-1]
         current = messages[-1]["content"]
-        response = agent.chat(current)
+        response = _require_analysis(agent.chat, current)
         return {"response": response}
 
     return app
