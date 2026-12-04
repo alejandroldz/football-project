@@ -298,6 +298,11 @@ def load_goles():
     return _call("/next-matches/goals", method="POST")
 
 
+@cache_success(ttl=1800)
+def load_simulacion():
+    return _call("/simulation/season", timeout=240)
+
+
 def load_health(timeout: float = 15):
     # Always probe live health. A previous successful probe is not readiness now.
     return _call("/health", timeout=timeout)

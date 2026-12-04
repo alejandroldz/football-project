@@ -27,6 +27,17 @@ class FixtureDownloadNextMatchesProvider:
 
         Si `limite` es None, devuelve todos los disponibles en la fuente.
         """
+        df = self._descargar()
+        df = df[df["inicio"] > pd.Timestamp.now(tz="UTC")]
+        if limite is not None:
+            df = df.head(int(limite))
+        return self._formatear(df)
+
+    def calendario(self) -> pd.DataFrame:
+        """Calendario completo de la temporada (jugados y por jugar), mismas columnas."""
+        return self._formatear(self._descargar())
+
+    def _descargar(self) -> pd.DataFrame:
         ahora = pd.Timestamp.now(tz="UTC")
         # La temporada empieza en agosto: antes de julio sigue la del año anterior.
         anio = ahora.year if ahora.month >= 7 else ahora.year - 1
@@ -35,10 +46,10 @@ class FixtureDownloadNextMatchesProvider:
         respuesta.raise_for_status()
         df = pd.DataFrame(respuesta.json())
         if df.empty:
-            return pd.DataFrame(columns=COLUMNAS)
+            return pd.DataFrame(columns=["inicio", "HomeTeam", "AwayTeam"])
 
         df["inicio"] = pd.to_datetime(df["DateUtc"], utc=True)
-        df = df[df["inicio"] > ahora].sort_values("inicio")
+        df = df.sort_values("inicio")
 
         desconocidos = equipos_desconocidos(list(df["HomeTeam"]) + list(df["AwayTeam"]))
         if desconocidos:
@@ -50,10 +61,12 @@ class FixtureDownloadNextMatchesProvider:
                 df["HomeTeam"].map(es_equipo_conocido)
                 & df["AwayTeam"].map(es_equipo_conocido)
             ]
+        return df
 
-        if limite is not None:
-            df = df.head(int(limite))
-
+    @staticmethod
+    def _formatear(df: pd.DataFrame) -> pd.DataFrame:
+        if df.empty:
+            return pd.DataFrame(columns=COLUMNAS)
         return pd.DataFrame(
             {
                 "fecha_partido": df["inicio"]
