@@ -278,6 +278,11 @@ def load_model_info():
     return _call("/model/info")
 
 
+@cache_success(ttl=3600)
+def load_goals_model_info():
+    return _call("/model/goals/info")
+
+
 @cache_success(ttl=120)
 def load_jornada():
     return _call("/next-matches/summary", method="POST")
@@ -363,6 +368,7 @@ def clear_cache() -> None:
         load_team,
         load_h2h,
         load_model_info,
+        load_goals_model_info,
         load_jornada,
         load_history,
         load_goles,

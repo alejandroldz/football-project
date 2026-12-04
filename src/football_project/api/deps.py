@@ -58,6 +58,13 @@ def get_goals_predictor():
     return _load_goals_predictor(GOALS_DIR, (repository.stamp(), cache_flag()))
 
 
+def get_goals_manifest():
+    try:
+        return create_model_repository(GOALS_DIR).load_manifest()
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail="Modelo de goles no disponible") from error
+
+
 @lru_cache(maxsize=2)
 def _load_goals_predictor(model_dir, stamp):
     return GoalsPredictor(model_dir)

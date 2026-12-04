@@ -10,6 +10,7 @@ from fastapi import FastAPI, Depends, HTTPException
 from football_project.api import analytics, history as history_stats
 from football_project.api.deps import (
     get_analyst,
+    get_goals_manifest,
     get_goals_predictor,
     get_llm_client,
     get_next_matches_repository,
@@ -167,6 +168,10 @@ def create_app() -> FastAPI:
     def model_info(predictor=Depends(get_predictor)):
         """Metadatos del modelo: métricas, parámetros e importancias."""
         return analytics.model_info(predictor)
+
+    @app.get("/model/goals/info", tags=["goals"])
+    def goals_model_info(manifest=Depends(get_goals_manifest)):
+        return manifest
 
     @app.get("/matches/{local}/{visitante}", tags=["data"])
     def get_match(
