@@ -230,10 +230,71 @@ def mostrar_modelo_goles():
         st.code("\n".join(info.get("feature_columns", [])), language=None)
 
 
+BACKTEST = [
+    ("Campeón: favorito acertado", "8 de 9", "8 de 9"),
+    ("Descendidos acertados (de 3 por temporada)", "19 de 27", "21 de 27"),
+    ("Error medio de puntos finales", "5,1", "3,7"),
+    ("Brier Champions (menor es mejor)", "0,030", "0,019"),
+    ("Brier Europa", "0,071", "0,042"),
+    ("Brier descenso", "0,067", "0,053"),
+]
+
+
+def mostrar_simulador():
+    hero(
+        "Inteligencia",
+        "Simulador de",
+        "temporada",
+        "Montecarlo sobre el calendario real que queda: cada simulación juega todos los partidos pendientes y cuenta quién acaba dónde.",
+        chips=[("Simulaciones", "100.000"), ("Método", "Montecarlo + Poisson")],
+    )
+    st.write("")
+    section("Cómo funciona", "De los goles esperados a la clasificación final")
+    st.markdown(
+        """
+        1. **Calendario:** se toman los partidos que aún no se han jugado de la temporada actual.
+        2. **Goles esperados:** el modelo de goles estima cuántos marcará cada equipo en cada partido pendiente.
+        3. **Una temporada simulada:** los goles de cada partido se sortean con una distribución de Poisson
+           y se suman puntos y goles a la clasificación actual.
+        4. **Repetir:** se repite 100.000 veces. El porcentaje de cada equipo es la fracción de
+           temporadas en que acabó en ese puesto o zona.
+        """
+    )
+    section("Supuestos", "Lo que el simulador no hace")
+    st.markdown(
+        """
+        - La fuerza de cada equipo se mantiene fija durante lo que queda de liga (no sube ni baja con los resultados simulados).
+        - No conoce lesiones, sanciones, fichajes ni cambios de entrenador.
+        - Desempate por puntos, diferencia de goles y goles a favor; no usa el enfrentamiento directo.
+        - Zonas: Champions 1-4, Europa League 5-6, descenso 18-20.
+        """
+    )
+    section("Backtest", "Temporadas 2017/18 a 2025/26, simulando desde la jornada 14 y la jornada 25")
+    st.caption(
+        "Cada prueba usa solo lo que se sabía en ese momento: modelo entrenado con partidos anteriores y el "
+        "calendario real de esa temporada, comparado con la clasificación final real."
+    )
+    st.table(
+        [{"Medida": nombre, "Desde jornada 14": a, "Desde jornada 25": b} for nombre, a, b in BACKTEST],
+        alt="Resultados del backtest del simulador de temporada",
+    )
+    st.markdown(
+        """
+        - Supera con claridad a "quedarse como está" en Champions, Europa y descenso. En el título, mirar quién
+          lidera la tabla va igual de bien: el líder casi siempre gana.
+        - Está bien calibrado en los extremos (un 98% pasa el 98% de las veces), pero es algo plano en el medio:
+          infravalora a los favoritos (un 60% pasa cerca del 72%) y sobrevalora un poco a los equipos con opciones medias.
+        - Son 9 temporadas y los dos cortes comparten temporada, así que conviene leerlo como una orientación, no como una garantía.
+        """
+    )
+
+
 selected = st.segmented_control(
-    "Modelo", ["1X2", "Goles"], default="1X2", required=True, key="model_view"
+    "Modelo", ["1X2", "Goles", "Simulador"], default="1X2", required=True, key="model_view"
 )
 if selected == "Goles":
     mostrar_modelo_goles()
+elif selected == "Simulador":
+    mostrar_simulador()
 else:
     mostrar_modelo_1x2()
