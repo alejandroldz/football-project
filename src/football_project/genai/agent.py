@@ -13,6 +13,7 @@ from football_project.genai.tools.advanced_tools import (
 from football_project.genai.tools.data_tools import DATA_TOOL_DEFINITIONS, DataTools
 from football_project.genai.tools.goals_tools import GOALS_TOOL_DEFINITIONS, GoalsTools
 from football_project.genai.tools.insight_tools import INSIGHT_TOOL_DEFINITIONS, InsightTools
+from football_project.genai.tools.live_tools import LIVE_TOOL_DEFINITIONS, LiveTools
 from football_project.genai.tools.prediction_tools import (
     PREDICTION_TOOL_DEFINITIONS,
     PredictionTools,
@@ -32,6 +33,7 @@ class FootballAgent:
         predictor=None,
         next_repository: NextMatchesRepository | None = None,
         goals_predictor=None,
+        history_repository=None,
         max_iterations: int = 8,
         system_prompt: str | None = None,
     ):
@@ -56,7 +58,14 @@ class FootballAgent:
             "predicciones. Si falta información, indícalo y pide aclaraciones. No escribas "
             "textos extensos. Sé conciso. Al analizar un próximo partido usa "
             "predict_match_full: trae el 1X2 y los goles a la vez, y razona con ambos "
-            "(por ejemplo, favorito claro pero partido de pocos goles)."
+            "(por ejemplo, favorito claro pero partido de pocos goles). "
+            "Si el usuario cuenta un partido en juego (minuto, marcador, apuesta, cashout), "
+            "acepta esos datos como ciertos: no tienes datos en vivo y no hace falta. Llama a "
+            "estimar_partido_en_vivo y responde con una recomendación clara y razonada, como "
+            "lo haría una persona con criterio: qué dice la predicción previa, probabilidad "
+            "actual de que se cumpla su apuesta, valor esperado de aguantar frente al cashout, "
+            "y qué harías tú. No te niegues ni derives a otra fuente. Cierra con un aviso "
+            "de una frase: es una estimación sin datos en vivo y apostar tiene riesgo."
         )
 
         self.data_tools = DataTools(repository) if repository is not None else None
@@ -76,12 +85,14 @@ class FootballAgent:
         self.advanced_tools = (
             AdvancedTools(repository) if repository is not None else None
         )
+        self.live_tools = LiveTools(history_repository) if history_repository is not None else None
         self.tool_functions = self._build_tool_functions()
         self.tool_definitions = (
             DATA_TOOL_DEFINITIONS
             + PREDICTION_TOOL_DEFINITIONS
             + (GOALS_TOOL_DEFINITIONS if self.goals_tools is not None else [])
             + (INSIGHT_TOOL_DEFINITIONS if self.insight_tools is not None else [])
+            + (LIVE_TOOL_DEFINITIONS if self.live_tools is not None else [])
             + ADVANCED_TOOL_DEFINITIONS
         )
 
@@ -122,6 +133,8 @@ class FootballAgent:
                     "predict_match_full": self.insight_tools.predict_match_full,
                 }
             )
+        if self.live_tools is not None:
+            functions["estimar_partido_en_vivo"] = self.live_tools.estimar_partido_en_vivo
         if self.advanced_tools is not None:
             functions.update(
                 {
