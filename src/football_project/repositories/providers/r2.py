@@ -64,12 +64,6 @@ class R2Repository:
         with path.open("rb") as file:
             return self.put(key, file, info)
 
-    def keys(self, prefix):
-        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix):
-            for entry in page.get("Contents", []):
-                yield entry["Key"]
-
-
 @contextmanager
 def local_file(storage, key, *, download=True):
     """Materializa un objeto temporalmente para reutilizar las reglas del CSV."""
