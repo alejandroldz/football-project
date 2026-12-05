@@ -8,17 +8,25 @@ import streamlit as st
 from common import (
     PRIMARY,
     VIOLET,
+    anim_cls,
     chart_gauge,
     chart_ranking,
     error_banner,
-    hero,
     load_goals_model_info,
     load_model_info,
+    mark_seen,
     num,
+    page_header,
     pct,
     section,
     thousands,
+    topbar,
 )
+
+PAGE = "modelo"
+ANIM = anim_cls(PAGE)
+
+topbar()
 
 def mostrar_modelo_1x2():
     info, error = load_model_info()
@@ -35,7 +43,7 @@ def mostrar_modelo_1x2():
     cv_accuracy = metrics.get("cv_accuracy")
     log_loss = metrics.get("test_log_loss")
 
-    hero(
+    page_header(
         "Inteligencia",
         "Dentro del",
         "modelo",
@@ -188,7 +196,7 @@ def mostrar_modelo_goles():
         error_banner(error)
         return
 
-    hero(
+    page_header(
         "Inteligencia",
         "Modelo de",
         "goles",
@@ -241,7 +249,7 @@ BACKTEST = [
 
 
 def mostrar_simulador():
-    hero(
+    page_header(
         "Inteligencia",
         "Simulador de",
         "temporada",
@@ -298,3 +306,5 @@ elif selected == "Simulador":
     mostrar_simulador()
 else:
     mostrar_modelo_1x2()
+
+mark_seen(PAGE)

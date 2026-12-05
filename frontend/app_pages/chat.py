@@ -4,24 +4,23 @@ from __future__ import annotations
 
 import streamlit as st
 
-from common import chat_agent, hero
+from common import anim_cls, chat_agent, mark_seen, page_header, topbar
+
+PAGE = "chat"
+ANIM = anim_cls(PAGE)
+
+topbar()
 
 st.session_state.setdefault("messages", [])
 
-hero(
+page_header(
     "Analista IA",
     "Habla con el",
     "analista",
-    (
-        "Pregunta por el estado de forma de un equipo, el pronóstico de un "
-        "partido, una comparación histórica o la mejor apuesta de la jornada. "
-        "El agente consulta los datos y el modelo en tiempo real."
-    ),
-    chips=[
-        ("Motor", "IA"),
-        ("Datos", "Histórico completo"),
-        ("Modelo", "XGBoost 1X2"),
-    ],
+    "Pregunta por el estado de forma de un equipo, el pronóstico de un "
+    "partido, una comparación histórica o la mejor apuesta de la jornada. "
+    "El agente consulta los datos y el modelo en tiempo real.",
+    anim=ANIM,
 )
 
 st.write("")
@@ -76,3 +75,5 @@ if st.session_state.messages:
         st.session_state.messages = []
         st.rerun()
 
+
+mark_seen(PAGE)
