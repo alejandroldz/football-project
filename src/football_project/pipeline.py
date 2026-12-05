@@ -29,9 +29,46 @@ def liberar_memoria():
         pass
 
 
-def update():
+class _CuotasGuardadas:
+    """Cuotas 1X2 del último archivo de próximos partidos publicado.
+
+    La actualización ligera no llama a football-data: reutiliza las cuotas ya
+    guardadas; los partidos sin cuota predicen con el modelo sin_cuotas.
+    """
+
+    def __init__(self, cuotas):
+        self._cuotas = cuotas
+
+    def obtener_cuotas(self):
+        return self._cuotas
+
+
+def _cuotas_guardadas(upcoming):
+    import pandas as pd
+    from football_project.next_matches.interfaces.odds_provider import COLUMNAS_CUOTAS
+    try:
+        guardados = upcoming.get()
+    except FileNotFoundError:
+        guardados = pd.DataFrame()
+    basicas = ["cuota_local", "cuota_empate", "cuota_visitante"]
+    if not set(basicas) <= set(guardados.columns):
+        return _CuotasGuardadas(guardados)
+    columnas = [c for c in COLUMNAS_CUOTAS if c in guardados.columns]
+    cuotas = guardados[columnas].dropna(subset=basicas)
+    return _CuotasGuardadas(cuotas)
+
+
+def update(completo: bool = True):
+    """Actualización diaria.
+
+    completo=True (semanal): descarga la temporada actual de football-data,
+    completa estadísticas y xG, reentrena los modelos y renueva las cuotas.
+    completo=False (ligero): solo resultados con marcador del proveedor de
+    resultados (fixturedownload), Elo y métricas al día y predicciones con los
+    modelos ya entrenados. No llama a football-data ni reentrena.
+    """
     from football_project.dataset.config import DatasetConfig
-    from football_project.dataset.descargar_laliga import descargar_dataset
+    from football_project.dataset.descargar_laliga import actualizar_resultados, descargar_dataset
     from football_project.dataset.scripts.elo import calcular_elo
     from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
     from football_project.ml_1x2.trainer import Trainer
@@ -55,7 +92,10 @@ def update():
     except FileNotFoundError as error:
         raise FileNotFoundError("Se requiere el histórico existente: no se permite descarga completa") from error
     log.info('1/4 Dataset incremental: %s partidos existentes', len(old))
-    data, changed = descargar_dataset(incremental=True)
+    if completo:
+        data, changed = descargar_dataset(incremental=True)
+    else:
+        data, changed = actualizar_resultados()
     keys = ['fecha_partido', 'equipo_local', 'equipo_visitante']
     import pandas as pd
     def match_keys(frame):
@@ -77,7 +117,8 @@ def update():
     # Modelo con cuotas (models/) y modelo sin cuotas (models/sin_cuotas/), que se
     # usa en los partidos sin cuotas. Se entrena también si aún no existe.
     modelos = [(True, model_dir), (False, model_dir / 'sin_cuotas')]
-    pendientes = [(c, d) for c, d in modelos if changed or not create_model_repository(d).model_exists()]
+    pendientes = [(c, d) for c, d in modelos
+                  if (completo and changed) or not create_model_repository(d).model_exists()]
     if pendientes:
         log.info('2/4 Reentrenamiento con %s partidos', len(data))
         manifest = create_model_repository(model_dir).load_manifest()
@@ -85,9 +126,11 @@ def update():
         for con_cuotas, carpeta in pendientes:
             trainer = Trainer(name=manifest['name'], version=version, con_cuotas=con_cuotas)
             trainer.save_bundle(trainer.train_from_repository(repository), carpeta)
+    elif not completo:
+        log.info('2/4 Actualización ligera: no se reentrena')
     else:
         log.info('2/4 Sin partidos nuevos: no se reentrena')
-    _entrenar_goles(repository, changed, len(data), model_dir)
+    _entrenar_goles(repository, changed and completo, len(data), model_dir)
     log.info('3/4 Próximos partidos con histórico actualizado')
 
     despues_de = None
@@ -96,13 +139,14 @@ def update():
         despues_de = pd.to_datetime(features_data["fecha_partido"], errors="coerce").max()
 
     upcoming = create_next_matches_repository()
+    proveedor_cuotas = create_odds_provider() if completo else _cuotas_guardadas(upcoming)
     generar_next_matches(
         repositorio=upcoming,
         historico=raw,
         despues_de=despues_de,
         limite=PROXIMOS_PARTIDOS,
         guardar_como_defecto=True,
-        proveedor_cuotas=create_odds_provider(),
+        proveedor_cuotas=proveedor_cuotas,
     )
     fixtures = upcoming.get()
     model_dir = Path('models')
