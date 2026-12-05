@@ -203,3 +203,14 @@ def test_fdo_los_20_equipos_tienen_correspondencia():
     ]
     normalizados = {normalizar_equipo(nombre) for nombre in nombres_fdo}
     assert normalizados == NOMBRES_FOOTBALL_DATA
+
+
+def test_cadena_salta_si_devuelve_vacio():
+    df = pd.DataFrame({"x": [3]})
+    cadena = ResultadosLaLigaProvider([_Exito(pd.DataFrame()), _Exito(df)])
+    assert cadena.resultados() is df
+
+
+def test_cadena_vacio_en_todos_devuelve_vacio():
+    cadena = ResultadosLaLigaProvider([_Exito(pd.DataFrame()), _Exito(pd.DataFrame())])
+    assert cadena.resultados().empty

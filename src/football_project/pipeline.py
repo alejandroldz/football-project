@@ -63,8 +63,9 @@ def update(completo: bool = True):
 
     completo=True (semanal): descarga la temporada actual de football-data,
     completa estadísticas y xG, reentrena los modelos y renueva las cuotas.
-    completo=False (ligero): solo resultados con marcador del proveedor de
-    resultados (fixturedownload), Elo y métricas al día y predicciones con los
+    completo=False (ligero): solo resultados con marcador de la cadena de
+    resultados (football-data.org y, si falla, fixturedownload), Elo y métricas
+    al día y predicciones con los
     modelos ya entrenados. No llama a football-data ni reentrena.
     """
     from football_project.dataset.config import DatasetConfig

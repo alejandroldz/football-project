@@ -177,8 +177,9 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
 
 
 def actualizar_resultados(proveedor=None) -> tuple[pd.DataFrame, bool]:
-    """Actualización ligera: solo resultados con marcador del proveedor de
-    resultados (fixturedownload por defecto), sin tocar football-data.
+    """Actualización ligera: solo resultados con marcador de la cadena de
+    resultados (football-data.org y, si falla, fixturedownload), sin tocar
+    football-data.
 
     Los partidos nuevos quedan sin estadísticas ni xG hasta la descarga
     completa semanal; un marcador distinto nunca pisa al ya guardado.

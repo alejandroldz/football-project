@@ -79,7 +79,7 @@ LOADING_HTML = """
   <div class="lali-skel w60"></div>
   <div class="lali-skel w40"></div>
   <div class="lali-msgs">
-    <p class="lali-msg">Estamos conectando con el servidor.<br>El primer arranque puede tardar un poco.</p>
+    <p class="lali-msg">Los datos se están cargando.<br>El primer arranque puede tardar un poco.</p>
     <p class="lali-msg">El servicio gratuito se duerme cuando nadie lo usa.<br>Ya está despertando, gracias por la paciencia.</p>
     <p class="lali-msg">Casi listo. Estamos preparando los datos<br>y calentando los modelos.</p>
   </div>
