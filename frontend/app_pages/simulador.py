@@ -21,6 +21,7 @@ from common import (
     error_banner,
     load_simulacion,
     mark_seen,
+    mobile_nav,
     page_header,
     pct,
     section,
@@ -33,6 +34,7 @@ PAGE = "simulador"
 ANIM = anim_cls(PAGE)
 
 topbar()
+mobile_nav(PAGE)
 
 NEUTRO = "rgba(255,255,255,0.14)"
 ZONAS = [("Título", YELLOW), ("Champions", PRIMARY), ("Europa", BLUE), ("Zona media", NEUTRO), ("Descenso", RED)]

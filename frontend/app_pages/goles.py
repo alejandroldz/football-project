@@ -19,6 +19,9 @@ from common import (
     load_goles,
     load_jornada,
     mark_seen,
+    match_key_of,
+    match_pill,
+    mobile_nav,
     page_header,
     pct,
     section,
@@ -141,6 +144,10 @@ def chart_over_under(datos: dict | None, titulo: str) -> None:
 
 
 topbar()
+mobile_nav(PAGE)
+st.page_link(
+    "app_pages/jornada.py", label="Volver a Jornada", icon=":material/arrow_back:"
+)
 
 partidos, error = load_goles()
 if error:
@@ -169,16 +176,23 @@ x12 = {
     for p in (jornada.get("partidos", []) if isinstance(jornada, dict) else [])
 }
 
-etiquetas = [
-    f"{team(p['local'])} - {team(p['visitante'])} · {short_date(p['fecha'])}"
-    for p in partidos
-]
+etiquetas = [match_pill(p) for p in partidos]
+by_key = {match_key_of(p): etiquetas[i] for i, p in enumerate(partidos)}
+preseleccion = st.session_state.pop("goles_preselect", None)
+if preseleccion in by_key:
+    st.session_state["goles_pills"] = by_key[preseleccion]
+elif "goles_pills" not in st.session_state:
+    qp = st.query_params.get("partido")
+    if qp in by_key:
+        st.session_state["goles_pills"] = by_key[qp]
 elegida = st.pills("Partido", etiquetas, key="goles_pills", label_visibility="collapsed")
 if not elegida:
     elegida = etiquetas[0]
 indice = etiquetas.index(elegida)
 
 elegido = partidos[indice]
+if st.query_params.get("partido") != match_key_of(elegido):
+    st.query_params["partido"] = match_key_of(elegido)
 local, visitante, fecha = elegido["local"], elegido["visitante"], str(elegido["fecha"])[:10]
 extra = x12.get((local, visitante, fecha), {})
 hora = f" · {html.escape(str(extra['hora']))}" if extra.get("hora") else ""

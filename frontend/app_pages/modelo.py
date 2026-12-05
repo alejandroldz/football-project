@@ -12,9 +12,11 @@ from common import (
     chart_gauge,
     chart_ranking,
     error_banner,
+    kpi_row,
     load_goals_model_info,
     load_model_info,
     mark_seen,
+    mobile_nav,
     num,
     page_header,
     pct,
@@ -27,6 +29,7 @@ PAGE = "modelo"
 ANIM = anim_cls(PAGE)
 
 topbar()
+mobile_nav(PAGE)
 
 def mostrar_modelo_1x2():
     info, error = load_model_info()
@@ -61,39 +64,20 @@ def mostrar_modelo_1x2():
 
     st.write("")
 
-    m1, m2, m3, m4 = st.columns(4, gap="small")
-    with m1:
-        st.metric(
-            "Accuracy test",
-            pct((test_accuracy or 0) * 100, 1),
-            "split temporal 80/20",
-            border=True,
-            delta_color="off",
+    st.html(
+        kpi_row(
+            [
+                ("Accuracy test", pct((test_accuracy or 0) * 100, 1), "split temporal 80/20"),
+                ("Accuracy CV", pct((cv_accuracy or 0) * 100, 1), "TimeSeriesSplit · 5 folds"),
+                ("Log loss", num(log_loss, 3), "cuanto más bajo, mejor"),
+                (
+                    "Features",
+                    thousands(info.get("features")),
+                    f"clases {' / '.join(info.get('clases', []))}",
+                ),
+            ]
         )
-    with m2:
-        st.metric(
-            "Accuracy CV",
-            pct((cv_accuracy or 0) * 100, 1),
-            "TimeSeriesSplit · 5 folds",
-            border=True,
-            delta_color="off",
-        )
-    with m3:
-        st.metric(
-            "Log loss",
-            num(log_loss, 3),
-            "cuanto más bajo, mejor",
-            border=True,
-            delta_color="off",
-        )
-    with m4:
-        st.metric(
-            "Features",
-            thousands(info.get("features")),
-            f"clases {' / '.join(info.get('clases', []))}",
-            border=True,
-            delta_color="off",
-        )
+    )
 
     st.write("")
 
@@ -297,14 +281,19 @@ def mostrar_simulador():
     )
 
 
-selected = st.segmented_control(
-    "Modelo", ["1X2", "Goles", "Simulador"], default="1X2", required=True, key="model_view"
-)
-if selected == "Goles":
-    mostrar_modelo_goles()
-elif selected == "Simulador":
-    mostrar_simulador()
-else:
-    mostrar_modelo_1x2()
+@st.fragment
+def vista_modelo() -> None:
+    selected = st.segmented_control(
+        "Modelo", ["1X2", "Goles", "Simulador"], default="1X2", required=True, key="model_view"
+    )
+    if selected == "Goles":
+        mostrar_modelo_goles()
+    elif selected == "Simulador":
+        mostrar_simulador()
+    else:
+        mostrar_modelo_1x2()
+
+
+vista_modelo()
 
 mark_seen(PAGE)

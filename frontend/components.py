@@ -153,6 +153,49 @@ def team(name: str | None) -> str:
     return TEAM_NAMES.get(key, " ".join(part.capitalize() for part in key.split()))
 
 
+TEAM_CODES = {
+    "alaves": "ALA",
+    "almeria": "ALM",
+    "athletic bilbao": "ATH",
+    "atletico madrid": "ATM",
+    "barcelona": "BAR",
+    "cadiz": "CAD",
+    "celta": "CEL",
+    "cordoba": "COR",
+    "deportivo la coruna": "DEP",
+    "eibar": "EIB",
+    "elche": "ELC",
+    "espanyol": "ESP",
+    "getafe": "GET",
+    "girona": "GIR",
+    "granada": "GRA",
+    "huesca": "HUE",
+    "las palmas": "LPA",
+    "leganes": "LEG",
+    "levante": "LEV",
+    "malaga": "MLG",
+    "mallorca": "MLL",
+    "osasuna": "OSA",
+    "oviedo": "OVI",
+    "racing santander": "RAC",
+    "rayo vallecano": "RAY",
+    "real betis": "BET",
+    "real madrid": "RMA",
+    "real sociedad": "RSO",
+    "sevilla": "SEV",
+    "sporting gijon": "SPO",
+    "valencia": "VAL",
+    "valladolid": "VLL",
+    "villarreal": "VIL",
+}
+
+
+def team_code(name: str | None) -> str:
+    """Código de 3 letras para etiquetas compactas."""
+    key = str(name or "").strip().lower()
+    return TEAM_CODES.get(key, key[:3].upper() or "—")
+
+
 def initials(name: str | None) -> str:
     words = str(name or "").split()
     if len(words) >= 2:
@@ -182,6 +225,34 @@ def weekday(value: str | None) -> str:
     except ValueError:
         return ""
     return ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"][date.weekday()]
+
+
+def short_day(value: str | None) -> str:
+    """'4 dic' sin año, para etiquetas compactas."""
+    if not value:
+        return "—"
+    try:
+        date = datetime.strptime(str(value)[:10], "%Y-%m-%d")
+    except ValueError:
+        return str(value)
+    months = [
+        "ene", "feb", "mar", "abr", "may", "jun",
+        "jul", "ago", "sep", "oct", "nov", "dic",
+    ]
+    return f"{date.day} {months[date.month - 1]}"
+
+
+def match_key_of(item: dict) -> str:
+    """Identificador estable de partido (deep-linking y preselección)."""
+    return f"{item['local']}|{item['visitante']}|{str(item['fecha'])[:10]}"
+
+
+def match_pill(item: dict) -> str:
+    """Etiqueta compacta del selector de partido: 'ALA · ESP · 4 dic'."""
+    return (
+        f"{team_code(item['local'])} · {team_code(item['visitante'])}"
+        f" · {short_day(item['fecha'])}"
+    )
 
 
 def pct(value: float | None, digits: int = 0) -> str:
@@ -235,18 +306,45 @@ def _chips(items: Sequence[tuple[str, str]]) -> str:
 
 
 def topbar(connected: bool | None = None) -> None:
-    """Barra fina superior: marca a la izquierda, sin acciones a la derecha."""
-    st.html(
-        """
-        <div class="lali-topbar" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
-          <div class="lali-brand">
-            <img class="mark-img" src="/app/static/logo.png" alt="LaLiga Intelligence" />
-            <div class="name">LaLiga <span>Intelligence</span></div>
-          </div>
-        </div>
-        """
-    )
-    st.html('<div style="border-bottom:1px solid var(--border-1);margin:.2rem 0 .8rem;"></div>')
+    """Barra fina superior fija: marca a la izquierda, fondo con blur."""
+    with st.container(key="lali-topbar"):
+        st.html(
+            """
+            <div class="lali-topbar" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
+              <div class="lali-brand">
+                <img class="mark-img" src="/app/static/logo.png" alt="LaLiga Intelligence" />
+                <div class="name">LaLiga <span>Intelligence</span></div>
+              </div>
+            </div>
+            """
+        )
+        st.html('<div style="border-bottom:1px solid var(--border-1);margin:.2rem 0 .1rem;"></div>')
+
+
+_MOBILE_NAV = [
+    ("liga", "app_pages/liga.py", "Panel", ":material/insights:"),
+    ("clasificacion", "app_pages/clasificacion.py", "Clasi", ":material/leaderboard:"),
+    ("jornada", "app_pages/jornada.py", "Jornada", ":material/calendar_month:"),
+    ("partido", "app_pages/partido.py", "Partido", ":material/stadium:"),
+    ("chat", "app_pages/chat.py", "Analista", ":material/forum:"),
+]
+_MOBILE_NAV_HREFS = [(slug, "" if slug == "liga" else slug) for slug, *_ in _MOBILE_NAV]
+
+
+def mobile_nav(active: str) -> None:
+    """Barra inferior fija (solo visible en móvil, vía CSS) con páginas clave."""
+    with st.container(key="lali-mnav"):
+        for col, (_slug, path, label, icon) in zip(
+            st.columns(len(_MOBILE_NAV), gap="small"), _MOBILE_NAV
+        ):
+            with col:
+                st.page_link(path, label=label, icon=icon)
+    href = next((h for slug, h in _MOBILE_NAV_HREFS if slug == active), None)
+    if href is not None:
+        st.html(
+            f"<style>.st-key-lali-mnav a[href='{href}']{{color:var(--accent)!important;}}"
+            f".st-key-lali-mnav a[href='{href}'] svg{{fill:var(--accent)!important;}}</style>"
+        )
 
 
 def page_header(

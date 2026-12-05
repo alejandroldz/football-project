@@ -26,6 +26,7 @@ from common import (
     load_overview,
     load_standings,
     mark_seen,
+    mobile_nav,
     page_header,
     pct,
     section,
@@ -42,6 +43,7 @@ PAGE = "liga"
 ANIM = anim_cls(PAGE)
 
 topbar()
+mobile_nav(PAGE)
 
 overview, error = load_overview()
 if not overview:
