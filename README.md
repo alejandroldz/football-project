@@ -28,8 +28,8 @@ El despliegue se actualiza solo en dos modos:
   modelos ya entrenados y las cuotas guardadas. No descarga de
   Football-Data ni reentrena. Los resultados salen de football-data.org
   (requiere `FOOTBALL_DATA_API_KEY`; sin clave se omite) y, si falla o
-  responde vacío, de fixturedownload. Corre con la web en marcha: si nada
-  cambió, no publica nada.
+  responde vacío, de fixturedownload. Corre con la web en marcha (solo se
+  para la API, que se recupera sola): si nada cambió, no publica nada.
 - **Completa** (semanal): cada `DIAS_REENTRENO` días desde la última,
   descarga la temporada actual de Football-Data (estadísticas y xG incluidos), reentrena
   los modelos y renueva las cuotas. Es la única que muestra el aviso de

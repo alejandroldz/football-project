@@ -55,7 +55,13 @@ def toca_completo(root: Path = Path("."), ahora: datetime | None = None) -> bool
 
 def main():
     logging.basicConfig(level=logging.INFO)
-    completo = os.getenv("FORCE_FULL", "").lower() == "true" or toca_completo()
+    # El servicio decide el modo una vez y lo pasa por UPDATE_COMPLETO;
+    # a mano (sin la variable) se decide aquí como siempre.
+    modo = os.getenv("UPDATE_COMPLETO")
+    if modo is not None:
+        completo = modo.lower() == "true"
+    else:
+        completo = os.getenv("FORCE_FULL", "").lower() == "true" or toca_completo()
     logging.getLogger(__name__).info(
         "Actualización %s", "completa" if completo else "ligera"
     )

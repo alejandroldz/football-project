@@ -178,3 +178,28 @@ def test_cambios_ignora_cache_version(tmp_path):
     (nuevo / 'data' / 'cache-version.json').write_text('{"version": "a"}')
     (viejo / 'data' / 'cache-version.json').write_text('{"version": "b"}')
     assert _cambios(nuevo, viejo) == []
+
+
+def test_cambios_detecta_borrados(tmp_path):
+    from football_project.deployment.service import _cambios
+
+    nuevo, viejo = tmp_path / 'nuevo', tmp_path / 'viejo'
+    for root in (nuevo, viejo):
+        (root / 'data').mkdir(parents=True)
+        (root / 'models').mkdir()
+    (viejo / 'data' / 'viejo.csv').write_text('x')
+    assert _cambios(nuevo, viejo) == [Path('data/viejo.csv')]
+
+
+def test_update_obedece_update_completo(tmp_path, monkeypatch):
+    """UPDATE_COMPLETO del servicio manda sobre el estado local."""
+    import football_project.deployment.update as update_mod
+
+    monkeypatch.chdir(tmp_path)
+    Path('data').mkdir()
+    llamadas = []
+    monkeypatch.setattr(update_mod, 'update', lambda completo: llamadas.append(completo))
+    monkeypatch.setattr(update_mod, 'toca_completo', lambda *a, **k: True)  # diría completo
+    monkeypatch.setenv('UPDATE_COMPLETO', 'false')
+    update_mod.main()
+    assert llamadas == [False]  # y sin embargo corre ligero
