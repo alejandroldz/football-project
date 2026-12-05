@@ -1,9 +1,11 @@
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from football_project.deployment import update as update_mod
 from football_project.deployment.update import toca_completo
 
 
@@ -34,3 +36,110 @@ def test_toca_completo_manifest_roto(tmp_path):
     tmp_path.mkdir(exist_ok=True)
     (tmp_path / "manifest.json").write_text("no es json")
     assert toca_completo(tmp_path) is True
+
+
+def test_toca_completo_justo_siete_dias(tmp_path):
+    hace_siete = datetime.now(timezone.utc) - timedelta(days=7)
+    _manifest(tmp_path, hace_siete)
+    assert toca_completo(tmp_path) is True
+
+
+def test_toca_completo_usa_fecha_de_ultima_completa(tmp_path, monkeypatch):
+    """Con una completa reciente registrada no toca aunque el modelo sea viejo."""
+    monkeypatch.chdir(tmp_path)
+    Path('data').mkdir()
+    Path('data/ultima_completa.txt').write_text(datetime.now(timezone.utc).isoformat())
+    _manifest(tmp_path / 'models', datetime.now(timezone.utc) - timedelta(days=30))
+    assert toca_completo(tmp_path / 'models') is False
+
+
+def test_main_force_full_y_registra_fecha(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path('data').mkdir()
+    llamadas = []
+    monkeypatch.setattr(update_mod, 'update', lambda completo: llamadas.append(completo))
+    monkeypatch.setenv('FORCE_FULL', 'true')
+    update_mod.main()
+    assert llamadas == [True]
+    assert Path('data/ultima_completa.txt').exists()
+    assert toca_completo(tmp_path) is False
+
+
+def test_main_ligero_no_registra_fecha(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path('data').mkdir()
+    Path('models').mkdir()
+    _manifest(Path('models'), datetime.now(timezone.utc) - timedelta(days=1))
+    llamadas = []
+    monkeypatch.setattr(update_mod, 'update', lambda completo: llamadas.append(completo))
+    monkeypatch.delenv('FORCE_FULL', raising=False)
+    update_mod.main()
+    assert llamadas == [False]
+    assert not Path('data/ultima_completa.txt').exists()
+
+
+def test_cuotas_guardadas():
+    from football_project.pipeline import _cuotas_guardadas
+
+    class Repo:
+        def __init__(self, df):
+            self._df = df
+
+        def get(self):
+            if self._df is None:
+                raise FileNotFoundError
+            return self._df
+
+    # Sin archivo: proveedor vacío, sin cuotas.
+    vacio = _cuotas_guardadas(Repo(None)).obtener_cuotas()
+    assert len(vacio) == 0
+
+    # Filas sin cuota completa se descartan.
+    df = pd.DataFrame({
+        'cuota_local': [2.0, None], 'cuota_empate': [3.0, 3.5], 'cuota_visitante': [4.0, 4.5],
+    })
+    cuotas = _cuotas_guardadas(Repo(df)).obtener_cuotas()
+    assert len(cuotas) == 1
+
+
+def test_ligero_reentrena_si_falta_el_modelo(tmp_path, monkeypatch):
+    """El modo ligero no reentrena por cambios, pero sí si falta un modelo."""
+    from unittest.mock import Mock
+
+    from football_project.dataset import descargar_laliga
+    from football_project.dataset.config import DatasetConfig
+    from football_project.ml_1x2 import predictor, trainer
+    from football_project.ml_goals import predictor as goals_predictor, trainer as goals_trainer
+    from football_project.next_matches import next_matches_generator
+    from football_project.repositories.factory import create_model_repository
+
+    monkeypatch.chdir(tmp_path)
+    for path in ('data/raw', 'data/processed', 'data/next', 'models'):
+        Path(path).mkdir(parents=True)
+    Path('models/manifest.json').write_text('{"name":"existing", "version":"2"}')
+    for carpeta in ('models/goals', 'models/goals/sin_cuotas'):
+        create_model_repository(carpeta).save({}, {})
+    # Falta models/model.joblib: el 1X2 debe entrenarse aunque sea ligero.
+    old = pd.DataFrame({'fecha_partido': ['2025-01-01'], 'equipo_local': ['barcelona'],
+                        'equipo_visitante': ['real madrid'], 'resultado_final': ['H'],
+                        'goles_local': [1], 'goles_visitante': [0], 'temporada': ['2024/2025']})
+    old.to_csv(DatasetConfig.OUTPUT_RAW, index=False)
+    old.to_csv(DatasetConfig.OUTPUT_FEATURES, index=False)
+    monkeypatch.setattr(descargar_laliga, 'actualizar_resultados', lambda: (old, False))
+    fake_trainer = Mock()
+    fake_trainer.train_from_repository.return_value = {}
+    entrenados = []
+    fake_trainer.save_bundle.side_effect = lambda result, path: entrenados.append(str(path))
+    monkeypatch.setattr(trainer, 'Trainer', Mock(return_value=fake_trainer))
+    monkeypatch.setattr(goals_trainer, 'Trainer', Mock())
+    model = Mock()
+    model.manifest = {'feature_columns': ['x']}
+    monkeypatch.setattr(predictor, 'Predictor', lambda *a: model)
+    monkeypatch.setattr(goals_predictor, 'Predictor', Mock(side_effect=FileNotFoundError))
+    monkeypatch.setattr(next_matches_generator.NextMatchesGenerator, 'generar',
+                        lambda self, **kw: Path('data/next/next_matches.csv').write_text('x\n') or Path('data/next/next_matches.csv'))
+
+    from football_project import pipeline
+    pipeline.update(completo=False)
+
+    assert any('sin_cuotas' in p or p == 'models' for p in entrenados)

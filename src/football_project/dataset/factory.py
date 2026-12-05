@@ -1,3 +1,5 @@
+import logging
+
 import requests
 
 from football_project.dataset.config import DatasetConfig
@@ -46,4 +48,8 @@ def create_results_provider():
     proveedores = [FixtureDownloadNextMatchesProvider()]
     if os.getenv("FOOTBALL_DATA_ORG_API_KEY"):
         proveedores.append(FootballDataOrgResultsProvider())
+    else:
+        logging.getLogger(__name__).info(
+            "Sin FOOTBALL_DATA_ORG_API_KEY: reserva football-data.org omitida"
+        )
     return ResultadosLaLigaProvider(proveedores)

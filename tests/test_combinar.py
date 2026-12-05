@@ -55,9 +55,38 @@ def test_marcador_distinto_se_corrige_con_sobrescribir(caplog):
     nuevos = pd.DataFrame([_base(goles_local=3, goles_visitante=0)])
     with caplog.at_level(logging.INFO):
         df, cambios = combinar(existente, nuevos, sobrescribir_marcador=True)
-    assert (df.iloc[0]["goles_local"], df.iloc[0]["goles_visitante"]) == (3, 0)
+    fila = df.iloc[0]
+    assert (fila["goles_local"], fila["goles_visitante"]) == (3, 0)
+    assert fila["resultado_final"] == "H"  # recalculado del nuevo marcador
     assert cambios is True
     assert "Marcador corregido" in caplog.text
+
+
+def test_sobrescribir_actualiza_descanso_si_la_fuente_lo_trae():
+    existente = pd.DataFrame([_base(
+        goles_local=0, goles_visitante=0, resultado_final="D",
+        goles_local_descanso=0, goles_visitante_descanso=0, resultado_descanso="D",
+    )])
+    nuevos = pd.DataFrame([_base(
+        goles_local=2, goles_visitante=1,
+        goles_local_descanso=1, goles_visitante_descanso=0,
+    )])
+    df, cambios = combinar(existente, nuevos, sobrescribir_marcador=True)
+    fila = df.iloc[0]
+    assert fila["resultado_final"] == "H"
+    assert (fila["goles_local_descanso"], fila["goles_visitante_descanso"]) == (1, 0)
+    assert fila["resultado_descanso"] == "H"
+
+
+def test_sobrescribir_sin_descanso_en_la_fuente_lo_conserva():
+    existente = pd.DataFrame([_base(
+        goles_local_descanso=1, goles_visitante_descanso=1, resultado_descanso="D",
+    )])
+    nuevos = pd.DataFrame([_base(goles_local=3, goles_visitante=0)])
+    df, cambios = combinar(existente, nuevos, sobrescribir_marcador=True)
+    fila = df.iloc[0]
+    assert fila["resultado_final"] == "H"
+    assert (fila["goles_local_descanso"], fila["goles_visitante_descanso"]) == (1, 1)
 
 
 def test_marcador_vacio_se_rellena():

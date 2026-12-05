@@ -3,6 +3,9 @@ from __future__ import annotations
 import pandas as pd
 import requests
 
+from football_project.dataset.interfaces.results_data_provider import (
+    COLUMNAS_RESULTADOS,
+)
 from football_project.dataset.scripts.equipos import (
     equipos_desconocidos,
     es_equipo_conocido,
@@ -10,12 +13,8 @@ from football_project.dataset.scripts.equipos import (
 )
 
 URL = "https://fixturedownload.com/feed/json/la-liga-{anio}"
+
 COLUMNAS = ["fecha_partido", "equipo_local", "equipo_visitante"]
-COLUMNAS_RESULTADOS = [
-    "temporada", "fecha_partido", "hora_inicio",
-    "equipo_local", "equipo_visitante",
-    "goles_local", "goles_visitante", "resultado_final",
-]
 
 
 class FixtureDownloadNextMatchesProvider:
