@@ -191,3 +191,66 @@ def test_reglas_del_historial_en_todos_los_almacenes(store):
     df = historial.get().set_index("local")
     assert pd.isna(df.loc["A", "prediction_goles"])
     assert df.loc["B", "prediction_goles"] == "MENOS_2_5"
+
+
+def test_escritura_local_cambia_el_sello_y_no_deja_restos(tmp_path):
+    import os
+
+    almacen = LocalStore(tmp_path)
+    almacen.write("data/a.csv", b"uno")
+    antes = almacen.stamp("data/a.csv")
+    os.utime(tmp_path / "data/a.csv", ns=(1, 1))
+    almacen.write("data/a.csv", b"dos")  # mismo tamaño
+    os.utime(tmp_path / "data/a.csv", ns=(1, 1))  # mismo mtime
+    assert almacen.stamp("data/a.csv") != antes
+    assert [p.name for p in (tmp_path / "data").iterdir()] == ["a.csv"]
+
+
+def test_sello_por_etag_en_r2_y_memoria():
+    for almacen in (R2Store(FakeR2()), MemoryStore()):
+        assert almacen.stamp("k") is None
+        almacen.write("k", b"uno")
+        primero = almacen.stamp("k")
+        almacen.write("k", b"dos")
+        assert almacen.stamp("k") != primero
+        assert almacen.read("k") == b"dos"
+
+
+def test_r2_repository_real_con_cliente_s3_simulado(monkeypatch):
+    import hashlib
+
+    import boto3
+    from botocore.exceptions import ClientError
+
+    from football_project.repositories.providers.r2 import R2Repository
+
+    class S3:
+        def __init__(self):
+            self.objetos = {}
+
+        def head_object(self, Bucket, Key):
+            if Key not in self.objetos:
+                raise ClientError({"ResponseMetadata": {"HTTPStatusCode": 404}}, "HeadObject")
+            return {"ETag": hashlib.md5(self.objetos[Key]).hexdigest()}
+
+        def put_object(self, Bucket, Key, Body, IfMatch=None, IfNoneMatch=None, **kw):
+            actual = self.head_object(Bucket, Key)["ETag"] if Key in self.objetos else None
+            if (IfNoneMatch and actual) or (IfMatch and IfMatch != actual):
+                raise RuntimeError("PreconditionFailed")
+            self.objetos[Key] = Body if isinstance(Body, bytes) else Body.read()
+
+        def get_object(self, Bucket, Key, IfMatch):
+            assert IfMatch == self.head_object(Bucket, Key)["ETag"]
+            return {"Body": io.BytesIO(self.objetos[Key])}
+
+    s3 = S3()
+    for nombre in ("R2_ENDPOINT_URL", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"):
+        monkeypatch.setenv(nombre, "x")
+    monkeypatch.setenv("R2_BUCKET", "b")
+    monkeypatch.setattr(boto3, "client", lambda *a, **k: s3)
+    almacen = R2Store(R2Repository(prefix="v1/"))
+    almacen.write("data/a.csv", b"uno")
+    almacen.write("data/a.csv", b"dos")
+    assert almacen.read("data/a.csv") == b"dos"
+    assert list(s3.objetos) == ["v1/data/a.csv"]
+    assert almacen.read("data/otro.csv") is None
