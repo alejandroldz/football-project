@@ -476,7 +476,9 @@ def crest(name: str | None, size: int = 46) -> str:
     )
 
 
-def crest_bg(name: str | None, size: int = 340, side: str = "right", hover: bool = False) -> str:
+def crest_bg(
+    name: str | None, size: int = 340, side: str = "right", hover: bool = False, half: bool = False
+) -> str:
     """Escudo gigante de fondo, animado y apenas visible (marca de agua).
 
     Sin archivo no devuelve nada: el diseño no cambia. El contenedor padre
@@ -489,6 +491,10 @@ def crest_bg(name: str | None, size: int = 340, side: str = "right", hover: bool
         return ""
     pos = "right:-4%;" if side == "right" else "left:-4%;"
     cls = "lali-crest-bg lali-crest-bg-hover" if hover else "lali-crest-bg"
+    if half:
+        # Un escudo por mitad de la tarjeta (nunca se solapan): ancho relativo.
+        cls += f" lali-crest-half lali-crest-half-{'r' if side == 'right' else 'l'}"
+        return f'<img src="{url}" alt="" aria-hidden="true" class="{cls}" style="max-width:{size}px;"/>'
     return (
         f'<img src="{url}" alt="" aria-hidden="true" '
         f'class="{cls}" style="width:{size}px;height:{size}px;{pos}"/>'

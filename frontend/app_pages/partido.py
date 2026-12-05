@@ -119,8 +119,8 @@ hora = f" · {html.escape(str(item['hora']))}" if item.get("hora") else ""
 st.html(
     f"""
     <div class="lali-hero {ANIM}" style="padding:1.8rem 2rem;">
-      {crest_bg(local, 380)}
-      {crest_bg(visitante, 380, side="left")}
+      {crest_bg(local, 380, side="left", half=True)}
+      {crest_bg(visitante, 380, side="right", half=True)}
       <div class="lali-eyebrow">Centro de partido</div>
       <div class="lali-versus">
         <div style="display:flex;align-items:center;gap:.8rem;min-width:0;">

@@ -721,3 +721,9 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   /* Chips de sugerencias y de partidos: se reparten en varias líneas */
   [data-testid="stButtonGroup"] [role="radiogroup"] { flex-wrap: wrap !important; overflow-x: visible; }
 }
+
+/* Centro de partido: un escudo de fondo en cada mitad, sin mezclarse */
+.lali-crest-half { width: 52%; height: auto; aspect-ratio: 1; opacity: 0.09; top: 50%; }
+.lali-crest-half-l { left: -10%; right: auto; }
+.lali-crest-half-r { right: -10%; left: auto; }
+.lali-crest-half { -webkit-mask-image: radial-gradient(circle at center, black 30%, transparent 66%); mask-image: radial-gradient(circle at center, black 30%, transparent 66%); }
