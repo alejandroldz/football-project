@@ -88,13 +88,6 @@ def test_predictor_saves_only_when_asked(tmp_path):
     assert len(r.get()) == 2
 
 
-def test_predictor_default_repository_is_created_lazily(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    p = Predictor(predictor=FakeInner())
-    p.predict(pd.Series({"equipo_local": "a", "equipo_visitante": "b"}), guardar=True)
-    assert (tmp_path / "data/history/predictions.csv").is_file()
-
-
 PARTIDOS = pd.DataFrame({
     "fecha_partido": ["2026-11-20", "2026-11-21", "2026-11-22"],
     "equipo_local": ["a", "c", "e"],

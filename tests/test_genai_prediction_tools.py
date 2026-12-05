@@ -1,3 +1,4 @@
+from tests.fakes import model_repo
 import json
 from datetime import date
 from pathlib import Path
@@ -39,7 +40,7 @@ def _make_predictor(tmp_path):
         ),
         encoding="utf-8",
     )
-    return MatchPredictor(tmp_path / "model.joblib", tmp_path / "manifest.json")
+    return MatchPredictor(model_repo(tmp_path, "."))
 
 
 def test_get_model_metrics(tmp_path):

@@ -1,22 +1,15 @@
 from datetime import date
-from pathlib import Path
 
 import pandas as pd
 
 from football_project.ml_1x2.contracts.contracts import MatchPrediction, MatchRequest
-from football_project.repositories.factory import create_model_repository, create_repository
+from football_project.repositories.interfaces.model_repository import ModelRepository
 
 
 class MatchPredictor:
-    def __init__(self, model_path: str | Path, manifest_path: str | Path):
-        self.model, self.manifest = self.load_bundle(model_path, manifest_path)
-
-    def load_bundle(self, model_path: str | Path, manifest_path: str | Path) -> tuple:
-        repository = create_model_repository(
-            Path(model_path).parent, model_path=model_path, manifest_path=manifest_path
-        )
+    def __init__(self, repository: ModelRepository):
         try:
-            return repository.load()
+            self.model, self.manifest = repository.load()
         except FileNotFoundError:
             raise
         except Exception as error:
@@ -71,21 +64,3 @@ class MatchPredictor:
             prediction=label,
         )
         
- 
-
-if __name__ == "__main__":
-    raiz = Path.cwd()
-    model_path = raiz / "models" / "model.joblib"
-    manifest_path = raiz / "models" / "manifest.json"
-    predictor = MatchPredictor(model_path=model_path, manifest_path=manifest_path)
-    
-    csv = create_repository(path=raiz / "data" / "processed" / "laliga_features.csv").get_all()
-    data = csv.tail(10)
-    for index, row in data.iterrows():
-        prediction = predictor.predict(row)
-        print(f"Predicción para el partido {prediction.local} vs {prediction.visitante} el {prediction.fecha}:")
-        print(f"Probabilidad Local: {prediction.probabilidad_local:.2f}")
-        print(f"Probabilidad Empate: {prediction.probabilidad_empate:.2f}")
-        print(f"Probabilidad Visitante: {prediction.probabilidad_visitante:.2f}")
-        print(f"Predicción: {prediction.prediction}")
-        print("-" * 50)

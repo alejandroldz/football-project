@@ -1,3 +1,4 @@
+from tests.fakes import model_repo
 import json
 from datetime import date
 from pathlib import Path
@@ -36,25 +37,25 @@ def _make_bundle(tmp_path, feature_cols=None, fit_labels=None, class_labels=None
         ),
         encoding="utf-8",
     )
-    return MatchPredictor(tmp_path / "model.joblib", tmp_path / "manifest.json")
+    return MatchPredictor(model_repo(tmp_path, "."))
 
 
 def test_model_file_not_found(tmp_path):
     with pytest.raises(FileNotFoundError, match="Model file not found"):
-        MatchPredictor(tmp_path / "nope.joblib", tmp_path / "manifest.json")
+        MatchPredictor(model_repo(tmp_path, "."))
 
 
 def test_manifest_file_not_found(tmp_path):
     joblib.dump(LogisticRegression(), tmp_path / "model.joblib")
     with pytest.raises(FileNotFoundError, match="Manifest file not found"):
-        MatchPredictor(tmp_path / "model.joblib", tmp_path / "manifest.json")
+        MatchPredictor(model_repo(tmp_path, "."))
 
 
 def test_load_bundle_runtime_error(tmp_path):
     (tmp_path / "model.joblib").write_text("not a joblib file")
     (tmp_path / "manifest.json").write_text("{}")
     with pytest.raises(RuntimeError, match="Error loading bundle"):
-        MatchPredictor(tmp_path / "model.joblib", tmp_path / "manifest.json")
+        MatchPredictor(model_repo(tmp_path, "."))
 
 
 def test_validate_features_missing(tmp_path):
@@ -119,7 +120,7 @@ def test_predict_request_class_labels_mismatch(tmp_path):
         ),
         encoding="utf-8",
     )
-    p = MatchPredictor(tmp_path / "model.joblib", tmp_path / "manifest.json")
+    p = MatchPredictor(model_repo(tmp_path, "."))
     from football_project.ml_1x2.contracts.contracts import MatchRequest
 
     with pytest.raises(ValueError, match="Mismatch between class labels"):

@@ -16,12 +16,11 @@ class ModelRepository(Protocol):
         """Lee únicamente el manifiesto."""
         ...
 
-    def model_exists(self) -> bool:
-        """Indica si existe el archivo del modelo."""
-        ...
+    artifact: str
+    """Ubicación del modelo, tal y como se anota en el manifiesto."""
 
     def exists(self) -> bool:
-        """Indica si hay un modelo guardado."""
+        """Indica si hay un modelo (con su manifiesto) guardado."""
         ...
 
     def stamp(self) -> tuple:

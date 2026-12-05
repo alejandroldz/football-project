@@ -85,9 +85,9 @@ def test_goals_predictor_is_cached_and_reloaded_on_retrain(tmp_path, monkeypatch
     from football_project.ml_goals.trainer import Trainer
     from football_project.repositories.factory import create_model_repository
 
-    monkeypatch.setattr(deps, "GOALS_DIR", tmp_path)
+    monkeypatch.chdir(tmp_path)
     deps.get_goals_predictor.cache_clear()
-    repo = create_model_repository(tmp_path)
+    repo = create_model_repository('goals')
     trainer = Trainer(name="goles", version="1")
     repo_data = partidos_goles
     trainer.save_bundle(trainer.train(repo_data), repo)

@@ -5,16 +5,15 @@ from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.model_selection import GridSearchCV
 from sklearn.preprocessing import LabelEncoder
-from pathlib import Path
 from xgboost import XGBClassifier
 from sklearn.metrics import accuracy_score, log_loss
 from sklearn.model_selection import TimeSeriesSplit
 
-from football_project.repositories.factory import create_model_repository
 from football_project.repositories.interfaces.match_repository import MatchRepository
+from football_project.repositories.interfaces.model_repository import ModelRepository
 
 
-MERCADO = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
+from football_project.columnas import MERCADO
 
 DEFAULT_PARAM_GRID = {
     "classifier__n_estimators": [120],
@@ -171,16 +170,10 @@ class MatchTrainer:
         }
         return results
 
-    def save_bundle(self, results, output_path: Path):
-        repository = create_model_repository(output_path)
-        repository.save(results["model"], self.create_manifest(results, output_path))
+    def save_bundle(self, results, repository: ModelRepository):
+        repository.save(results["model"], self.create_manifest(results, repository.artifact))
 
-    def create_manifest(self, results, output_path: Path):
-        model_path = (output_path / "model.joblib").resolve()
-        try:
-            artifact = str(model_path.relative_to(Path.cwd().resolve()))
-        except ValueError:
-            artifact = str(model_path)
+    def create_manifest(self, results, artifact: str):
 
         manifest = {
             "name": results["Name"],

@@ -226,7 +226,7 @@ def create_app() -> FastAPI:
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 
-        feature_columns = predictor.predictor.manifest["feature_columns"]
+        feature_columns = predictor.manifest["feature_columns"]
         results: list[MatchPrediction] = []
         for _, row in df.iterrows():
             request = _row_to_match_request(row, feature_columns)
@@ -319,7 +319,7 @@ def create_app() -> FastAPI:
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 
-        feature_columns = predictor.predictor.manifest["feature_columns"]
+        feature_columns = predictor.manifest["feature_columns"]
         predictions: list[MatchPrediction] = []
         for _, row in df.iterrows():
             request = _row_to_match_request(row, feature_columns)
@@ -355,7 +355,7 @@ def create_app() -> FastAPI:
     def _next_match_prediction(payload: dict, predictor, repo):
         """Devuelve (row, request, prediction) de un próximo partido."""
         row = _next_match_row(payload, repo)
-        feature_columns = predictor.predictor.manifest["feature_columns"]
+        feature_columns = predictor.manifest["feature_columns"]
         request = _row_to_match_request(row, feature_columns)
         try:
             prediction = predictor.predict_request(

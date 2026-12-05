@@ -1,20 +1,19 @@
 from functools import lru_cache
-from pathlib import Path
 
 from fastapi import HTTPException
 
 from football_project.genai.client import LLMClient
 from football_project.genai.football_analyst import FootballAnalyst
-from football_project.ml_1x2.predictor import Predictor
-from football_project.ml_goals.config import MODELS_DIR as GOALS_DIR
-from football_project.ml_goals.predictor import Predictor as GoalsPredictor
+from football_project.ml_1x2.predictor import cargar_predictor
+from football_project.ml_goals.predictor import cargar_predictor as cargar_predictor_goles
 from football_project.repositories.factory import (
     create_raw_repository,
-    create_model_repository,
+    create_datos,
     create_next_matches_repository,
     create_prediction_history_repository,
     create_repository,
 )
+from football_project.repositories.modelos import MODELO_1X2, MODELO_GOLES
 
 
 @lru_cache(maxsize=1)
@@ -41,42 +40,48 @@ def get_prediction_history_repository():
     return create_prediction_history_repository()
 
 
+@lru_cache(maxsize=1)
+def get_datos():
+    """Repositorios de datos y modelos."""
+    return create_datos()
+
+
 def get_predictor():
-    """Predictor del modelo ML cargado desde models/."""
-    model_dir = Path("models")
-    stamp = create_model_repository(model_dir).stamp()
-    return _load_predictor(model_dir, stamp)
+    """Predictor del modelo ML (recarga cuando el modelo cambia)."""
+    datos = get_datos()
+    return _load_predictor(datos.modelos(MODELO_1X2).stamp())
 
 
 @lru_cache(maxsize=2)
-def _load_predictor(model_dir, stamp):
-    return Predictor(model_dir / "model.joblib", model_dir / "manifest.json")
+def _load_predictor(stamp):
+    return cargar_predictor(get_datos())
 
 
 get_predictor.cache_clear = _load_predictor.cache_clear
 
 
 def get_goals_predictor():
-    """Predictor del modelo de goles cargado desde models/goals/ (503 si aún no existe)."""
-    repository = create_model_repository(GOALS_DIR)
+    """Predictor del modelo de goles (503 si aún no existe)."""
+    repository = get_datos().modelos(MODELO_GOLES)
     if not repository.exists():
         raise HTTPException(status_code=503, detail="Modelo de goles no disponible")
-    return _load_goals_predictor(GOALS_DIR, repository.stamp())
+    return _load_goals_predictor(repository.stamp())
 
 
 def get_goals_manifest():
     try:
-        return create_model_repository(GOALS_DIR).load_manifest()
+        return get_datos().modelos(MODELO_GOLES).load_manifest()
     except FileNotFoundError as error:
         raise HTTPException(status_code=503, detail="Modelo de goles no disponible") from error
 
 
 @lru_cache(maxsize=2)
-def _load_goals_predictor(model_dir, stamp):
-    return GoalsPredictor(model_dir)
+def _load_goals_predictor(stamp):
+    return cargar_predictor_goles(get_datos().modelos)
 
 
 get_goals_predictor.cache_clear = _load_goals_predictor.cache_clear
+
 
 
 @lru_cache(maxsize=1)

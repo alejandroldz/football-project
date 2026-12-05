@@ -11,6 +11,12 @@ import tempfile
 
 import pandas as pd
 
+from football_project.repositories.modelos import (
+    MODELO_1X2,
+    MODELO_1X2_SIN_CUOTAS,
+    MODELO_GOLES,
+    MODELO_GOLES_SIN_CUOTAS,
+)
 
 log = logging.getLogger(__name__)
 
@@ -109,7 +115,7 @@ def update(completo: bool = True, datos=None):
     modelos ya entrenados. No llama a football-data ni reentrena.
     """
     from football_project.ml_1x2.trainer import Trainer
-    from football_project.ml_1x2.predictor import Predictor
+    from football_project.ml_1x2.predictor import cargar_predictor
     from football_project.next_matches.factory import create_odds_provider
     from football_project.next_matches.next_matches_generator import generar_next_matches
     from football_project.repositories.factory import create_datos
@@ -118,24 +124,23 @@ def update(completo: bool = True, datos=None):
     repository = datos.features
     raw_repository = datos.raw
     data, features_data, changed = actualizar_datos(datos, completo)
-    model_dir = Path('models')
-    # Modelo con cuotas (models/) y modelo sin cuotas (models/sin_cuotas/), que se
-    # usa en los partidos sin cuotas. Se entrena también si aún no existe.
-    modelos = [(True, model_dir), (False, model_dir / 'sin_cuotas')]
-    pendientes = [(c, d) for c, d in modelos
-                  if (completo and changed) or not datos.modelos(d).model_exists()]
+    # Modelo con cuotas y modelo sin cuotas, que se usa en los partidos sin cuotas.
+    # Se entrena también si aún no existe.
+    modelos = [(True, MODELO_1X2), (False, MODELO_1X2_SIN_CUOTAS)]
+    pendientes = [(c, m) for c, m in modelos
+                  if (completo and changed) or not datos.modelos(m).exists()]
     if pendientes:
         log.info('2/4 Reentrenamiento con %s partidos', len(data))
-        manifest = datos.modelos(model_dir).load_manifest()
+        manifest = datos.modelos(MODELO_1X2).load_manifest()
         version = datetime.now(timezone.utc).strftime('%Y.%m.%d.%H%M%S%f')
-        for con_cuotas, carpeta in pendientes:
+        for con_cuotas, modelo in pendientes:
             trainer = Trainer(name=manifest['name'], version=version, con_cuotas=con_cuotas)
-            trainer.save_bundle(trainer.train_from_repository(repository), carpeta)
+            trainer.save_bundle(trainer.train_from_repository(repository), datos.modelos(modelo))
     elif not completo:
         log.info('2/4 Actualización ligera: no se reentrena')
     else:
         log.info('2/4 Sin partidos nuevos: no se reentrena')
-    _entrenar_goles(repository, changed and completo, len(data), model_dir, datos.modelos)
+    _entrenar_goles(repository, changed and completo, len(data), datos.modelos)
     log.info('3/4 Próximos partidos con histórico actualizado')
 
     despues_de = None
@@ -154,25 +159,23 @@ def update(completo: bool = True, datos=None):
         proveedor_cuotas=proveedor_cuotas,
     )
     fixtures = upcoming.get()
-    model_dir = Path('models')
-    predictor = Predictor(model_dir / 'model.joblib', model_dir / 'manifest.json', historial=datos.historial)
+    predictor = cargar_predictor(datos)
     predictions = [predictor.predict(row) for _, row in fixtures.iterrows()]
     for prediction in predictions:
         probs = [prediction.probabilidad_local, prediction.probabilidad_empate, prediction.probabilidad_visitante]
         if not all(0 <= p <= 1 for p in probs) or abs(sum(probs) - 1) > 1e-5:
             raise ValueError('Probabilidades inválidas')
     predictor.guardar(predictions)
-    _guardar_goles(fixtures, model_dir, datos.historial)
+    _guardar_goles(fixtures, datos.modelos, datos.historial)
     log.info('4/4 Validado: %s próximos partidos', len(fixtures))
 
 
-def _entrenar_goles(repository, changed, n_partidos, model_dir, modelos):
+def _entrenar_goles(repository, changed, n_partidos, modelos):
     """Entrena el modelo de goles (con y sin cuotas). Aislado: si falla se registra y
     el 1X2 sigue publicando; los ficheros de goles quedan como estaban."""
-    from football_project.ml_goals.config import MODEL_NAME, MODELS_DIR, SIN_CUOTAS_DIRNAME
+    from football_project.ml_goals.config import MODEL_NAME
     from football_project.ml_goals.trainer import Trainer
-    goals_dir = model_dir / MODELS_DIR.name
-    carpetas = [(True, goals_dir), (False, goals_dir / SIN_CUOTAS_DIRNAME)]
+    carpetas = [(True, MODELO_GOLES), (False, MODELO_GOLES_SIN_CUOTAS)]
     try:
         pendientes = [(c, modelos(d)) for c, d in carpetas
                       if changed or not modelos(d).exists()]
@@ -189,15 +192,14 @@ def _entrenar_goles(repository, changed, n_partidos, model_dir, modelos):
         log.exception('Modelo de goles: el entrenamiento falló; se conserva el anterior y el 1X2 sigue')
 
 
-def _guardar_goles(fixtures, model_dir, historial):
+def _guardar_goles(fixtures, modelos, historial):
     """Valida las predicciones de goles de los próximos partidos y las guarda en el
     historial (misma clave que el 1X2). Aislado como el entrenamiento: si falla se
     registra, se conserva el historial como estaba y el 1X2 sigue publicando."""
     from football_project.ml_goals import scoreline
-    from football_project.ml_goals.config import MODELS_DIR
-    from football_project.ml_goals.predictor import Predictor
+    from football_project.ml_goals.predictor import cargar_predictor
     try:
-        goles = Predictor(model_dir / MODELS_DIR.name)
+        goles = cargar_predictor(modelos)
         predictions = []
         for _, row in fixtures.iterrows():
             try:

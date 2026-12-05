@@ -21,10 +21,11 @@ from football_project.repositories.providers.csv_prediction_history_repository i
     CsvPredictionHistoryRepository,
 )
 from football_project.repositories.providers.csv_repository import CsvMatchRepository
-from football_project.repositories.providers.joblib_model_repository import (
-    JoblibModelRepository,
-)
+from football_project.repositories.modelos import CARPETAS
 from football_project.repositories.providers.r2 import R2Repository
+from football_project.repositories.providers.store_model_repository import (
+    StoreModelRepository,
+)
 from football_project.repositories.providers.store_state_repository import (
     StoreStateRepository,
 )
@@ -81,20 +82,9 @@ def create_state_repository(
     return StoreStateRepository(store or create_store(provider), Path(base_dir or "data").as_posix())
 
 
-def create_model_repository(
-    base_dir: str | Path,
-    provider: str | None = None,
-    *,
-    model_path: str | Path | None = None,
-    manifest_path: str | Path | None = None,
-) -> ModelRepository:
-    """Devuelve el repositorio de un modelo entrenado (por defecto joblib + manifest.json)."""
-    provider = provider or "joblib"
-
-    if provider == "joblib":
-        return JoblibModelRepository(base_dir, model_path=model_path, manifest_path=manifest_path)
-
-    raise ValueError(f"Unsupported provider: {provider}")
+def create_model_repository(modelo: str, provider: str | None = None, store: BlobStore | None = None) -> ModelRepository:
+    """Repositorio de un modelo entrenado, por identificador (ver `repositories.modelos`)."""
+    return StoreModelRepository(store or create_store(provider), CARPETAS[modelo])
 
 
 def create_raw_repository(provider: str | None = None, root: str | Path = ".") -> MatchRepository:
@@ -128,5 +118,5 @@ def create_datos(provider: str | None = None, root: str | Path = ".") -> Datos:
         proximos=create_next_matches_repository(store=store),
         estado=create_state_repository(store=store),
         historial=create_prediction_history_repository(store=store),
-        modelos=lambda carpeta: create_model_repository(Path(root) / carpeta),
+        modelos=lambda modelo: create_model_repository(modelo, store=store),
     )
