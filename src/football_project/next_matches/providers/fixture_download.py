@@ -11,6 +11,11 @@ from football_project.dataset.scripts.equipos import (
 
 URL = "https://fixturedownload.com/feed/json/la-liga-{anio}"
 COLUMNAS = ["fecha_partido", "equipo_local", "equipo_visitante"]
+COLUMNAS_RESULTADOS = [
+    "temporada", "fecha_partido", "hora_inicio",
+    "equipo_local", "equipo_visitante",
+    "goles_local", "goles_visitante", "resultado_final",
+]
 
 
 class FixtureDownloadNextMatchesProvider:
@@ -37,10 +42,42 @@ class FixtureDownloadNextMatchesProvider:
         """Calendario completo de la temporada (jugados y por jugar), mismas columnas."""
         return self._formatear(self._descargar())
 
+    def resultados(self) -> pd.DataFrame:
+        """Partidos ya jugados con marcador, en el esquema canónico.
+
+        Los partidos sin marcador (no jugados) no son resultados y se omiten.
+        """
+        df = self._descargar()
+        df = df[df["HomeTeamScore"].notna() & df["AwayTeamScore"].notna()]
+        if df.empty:
+            return pd.DataFrame(columns=COLUMNAS_RESULTADOS)
+
+        goles_local = df["HomeTeamScore"].astype(int)
+        goles_visitante = df["AwayTeamScore"].astype(int)
+        inicio_local = df["inicio"].dt.tz_convert("Europe/Madrid").dt.tz_localize(None)
+        anio = self._anio
+        return pd.DataFrame(
+            {
+                "temporada": f"{anio}/{anio + 1}",
+                "fecha_partido": inicio_local.dt.normalize(),
+                "hora_inicio": inicio_local.dt.strftime("%H:%M"),
+                "equipo_local": df["HomeTeam"].map(normalizar_equipo),
+                "equipo_visitante": df["AwayTeam"].map(normalizar_equipo),
+                "goles_local": goles_local.astype("Int64"),
+                "goles_visitante": goles_visitante.astype("Int64"),
+                "resultado_final": [
+                    "H" if g_local > g_visit else ("A" if g_local < g_visit else "D")
+                    for g_local, g_visit in zip(goles_local, goles_visitante)
+                ],
+            },
+            columns=COLUMNAS_RESULTADOS,
+        ).reset_index(drop=True)
+
     def _descargar(self) -> pd.DataFrame:
         ahora = pd.Timestamp.now(tz="UTC")
         # La temporada empieza en agosto: antes de julio sigue la del año anterior.
         anio = ahora.year if ahora.month >= 7 else ahora.year - 1
+        self._anio = anio
 
         respuesta = requests.get(URL.format(anio=anio), timeout=60)
         respuesta.raise_for_status()
