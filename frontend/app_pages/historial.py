@@ -10,6 +10,7 @@ from common import (
     footer,
     OUTCOME_LABELS,
     anim_cls,
+    crest,
     error_banner,
     goals_detail_html,
     kpi_row,
@@ -88,6 +89,17 @@ def lista_partidos() -> None:
             default="Todos",
             label_visibility="collapsed", key="historial_estado",
         )
+    with st.container(horizontal=True, vertical_alignment="bottom"):
+        meses = sorted({str(item["fecha"])[:7] for item in partidos if item.get("fecha")}, reverse=True)
+        mes = st.selectbox(
+            "Mes", ["Todos"] + meses,
+            label_visibility="collapsed", key="historial_mes",
+        )
+        vista_tipo = st.segmented_control(
+            "Vista", ["Tarjetas", "Compacta"],
+            default="Tarjetas",
+            label_visibility="collapsed", key="historial_vista",
+        )
     if search and st.query_params.get("q") != search:
         st.query_params["q"] = search
     elif not search and "q" in st.query_params:
@@ -96,6 +108,8 @@ def lista_partidos() -> None:
     def visible(item: dict) -> bool:
         texto = f"{item['local']} {item['visitante']} {team(item['local'])} {team(item['visitante'])}".lower()
         if search and search.lower() not in texto:
+            return False
+        if mes and mes != "Todos" and str(item.get("fecha", ""))[:7] != mes:
             return False
         return {
             "Todos": True,
@@ -130,6 +144,47 @@ def lista_partidos() -> None:
             f'<div style="color:{color};">{html.escape(texto)}</div>' for texto, color in lineas
         )
         return f'<div style="margin-top:.6rem;text-align:right;font-weight:700;">{filas}</div>'
+
+    if vista_tipo == "Compacta":
+        meses_es = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+        def marca(ok) -> str:
+            return "✔" if ok is True else ("✘" if ok is False else "·")
+
+        filas_html = []
+        for item in filtrados:
+            fecha = str(item.get("fecha", ""))
+            fecha_txt = fecha
+            try:
+                a, m, d = fecha[:4], int(fecha[5:7]), int(fecha[8:10])
+                fecha_txt = f"{d} {meses_es[m - 1]} {a}"
+            except (ValueError, IndexError):
+                pass
+            resultado = (
+                f"{int(item['goles_local'])}-{int(item['goles_visitante'])}"
+                if item.get("goles_local") is not None
+                else "—"
+            )
+            color = "#4ADE80" if item["acierto"] is True else ("#F87171" if item["acierto"] is False else "#9AA4B2")
+            filas_html.append(
+                "<tr>"
+                f'<td style="text-align:left;">{html.escape(fecha_txt)}</td>'
+                f'<td style="text-align:left;"><span class="eq">{crest(item["local"], 18)}'
+                f'{html.escape(team(item["local"]))} – {html.escape(team(item["visitante"]))}'
+                f'{crest(item["visitante"], 18)}</span></td>'
+                f"<td>{html.escape(OUTCOME_LABELS[item['prediction']])}</td>"
+                f"<td>{resultado}</td>"
+                f'<td style="color:{color};font-weight:800;">{marca(item["acierto"])}</td>'
+                f'<td style="color:{color};">{marca(item.get("acierto_goles"))}</td>'
+                "</tr>"
+            )
+        st.html(
+            '<div class="lali-scroll"><table><thead><tr>'
+            '<th style="text-align:left;">Fecha</th><th style="text-align:left;">Partido</th>'
+            "<th>Predicción</th><th>Resultado</th><th>1X2</th><th>Goles</th>"
+            "</tr></thead><tbody>" + "".join(filas_html) + "</tbody></table></div>"
+        )
+        return
 
     columnas = st.columns(2, gap="small")
     for indice, item in enumerate(vista):
