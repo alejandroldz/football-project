@@ -281,6 +281,36 @@ if h2h and h2h.get("partidos"):
             f"{h2h['partidos']} partidos · {h2h['media_goles']} goles por partido · "
             f"ambos marcan {pct(h2h['ambos_marcan'], 0)}"
         )
+        # Datos extra calculados de los últimos cruces: racha y mayor goleada.
+        cruces = sorted(h2h.get("ultimos") or [], key=lambda c: str(c.get("fecha")))
+        notas = []
+        if cruces:
+            imbatido = 0
+            for cruce in reversed(cruces):
+                ganador = cruce.get("ganador")
+                if ganador == "Empate" or (ganador == "Local") == (cruce.get("local") == local):
+                    imbatido += 1
+                else:
+                    break
+            if imbatido >= 2:
+                notas.append(f"{team(local)} no pierde este cruce desde hace {imbatido} partidos")
+            goleada = max(
+                cruces,
+                key=lambda c: abs((c.get("goles_local") or 0) - (c.get("goles_visitante") or 0)),
+            )
+            dif_gol = abs((goleada.get("goles_local") or 0) - (goleada.get("goles_visitante") or 0))
+            if dif_gol >= 3:
+                notas.append(
+                    f"Mayor goleada reciente: {team(goleada['local'])} {goleada['goles_local']}-"
+                    f"{goleada['goles_visitante']} {team(goleada['visitante'])} "
+                    f"({short_date(goleada.get('fecha'))})"
+                )
+        if notas:
+            st.html(
+                '<div class="lali-claves" style="margin-top:.5rem;">'
+                + "".join(f'<span class="lali-clave">{html.escape(nota)}</span>' for nota in notas)
+                + "</div>"
+            )
     with right:
         recent = pd.DataFrame(h2h["ultimos"])
         if not recent.empty:
