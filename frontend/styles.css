@@ -97,22 +97,8 @@ header[data-testid="stHeader"] { background: transparent !important; }
   animation-delay: calc(var(--i, 0) * var(--stagger));
 }
 
-/* --- Contadores CSS puros --------------------------------------------------- */
-@property --n {
-  syntax: "<integer>";
-  initial-value: 0;
-  inherits: false;
-}
-.lali-count {
-  --n: var(--to, 0);
-  counter-reset: n var(--n);
-  animation: lali-count var(--d-slow) var(--ease-out) both;
-}
-.lali-count::after { content: counter(n); }
-@keyframes lali-count {
-  from { --n: 0; }
-  to { --n: var(--to, 0); }
-}
+/* --- Cifras de marcador ----------------------------------------------------- */
+.lali-count { font-variant-numeric: tabular-nums; }
 
 /* --- Glass genérico ---------------------------------------------------------- */
 .lali-glass {

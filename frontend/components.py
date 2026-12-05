@@ -29,11 +29,42 @@ from theme import (
 # ---------------------------------------------------------------------------
 
 _CSS_PATH = Path(__file__).with_name("styles.css")
+_CSS_CHUNK = 3000
+
+
+def _css_blocks(css: str) -> list[str]:
+    """Trocea el CSS en bloques de nivel superior equilibrados."""
+    blocks = []
+    depth = 0
+    start = 0
+    for i, ch in enumerate(css):
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                blocks.append(css[start : i + 1])
+                start = i + 1
+    tail = css[start:]
+    if tail.strip():
+        blocks.append(tail)
+    return [b for b in blocks if b.strip()]
 
 
 def inject_css() -> None:
-    """Inyecta una única vez el CSS global leído de styles.css."""
-    st.html(f"<style>{_CSS_PATH.read_text(encoding='utf-8')}</style>")
+    """Inyecta el CSS global leído de styles.css, en bloques pequeños.
+
+    st.html sanea el contenido con DOMPurify; un único <style> muy grande
+    llega vacío, así que el CSS se inserta en varios bloques equilibrados.
+    """
+    chunk = ""
+    for block in _css_blocks(_CSS_PATH.read_text(encoding="utf-8")):
+        if len(chunk) + len(block) > _CSS_CHUNK and chunk:
+            st.html(f"<style>{chunk}</style>")
+            chunk = ""
+        chunk += block + "\n"
+    if chunk:
+        st.html(f"<style>{chunk}</style>")
 
 
 LOADING_HTML = """
@@ -377,12 +408,13 @@ def kv_list(items: Sequence[tuple[str, str]]) -> str:
 
 
 def counter(value: int | float | None, suffix: str = "") -> str:
-    """Número con contador CSS (accesible: aria-label con el valor real)."""
+    """Cifra grande con separador de miles (estática: robusta ante saneado de CSS)."""
     if value is None:
         return "—"
     target = int(round(float(value)))
+    text = f"{target:,}".replace(",", " ")
     return (
-        f'<b class="lali-count" style="--to:{target}" aria-label="{target}{html.escape(suffix)}"></b>'
+        f'<b class="lali-count" aria-label="{target}{html.escape(suffix)}">{text}</b>'
         f"{html.escape(suffix)}"
     )
 
