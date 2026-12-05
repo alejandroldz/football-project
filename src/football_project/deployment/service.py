@@ -19,7 +19,7 @@ from football_project.deployment.maintenance import Maintenance, read_duration, 
 from football_project.deployment.update import toca_completo
 from football_project.repositories.factory import create_datos
 from football_project.repositories.modelos import MODELO_1X2
-from football_project.repositories.providers.r2 import R2Repository
+from football_project.repositories.stores.r2_client import R2Client
 from football_project.repositories.snapshot import SnapshotStore
 
 logger = logging.getLogger(__name__)
@@ -87,7 +87,7 @@ def main():
     logging.basicConfig(level=logging.INFO)
     intervalo_ligero = int(os.getenv("MINUTOS_ENTRE_LIGERAS", "30")) * 60
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    store = SnapshotStore(R2Repository(prefix="")) if os.getenv("R2_BUCKET") or os.getenv("RENDER") else None
+    store = SnapshotStore(R2Client(prefix="")) if os.getenv("R2_BUCKET") or os.getenv("RENDER") else None
     data_env = {key: value for key, value in os.environ.items() if not key.startswith("R2_")}
     data_env.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
 

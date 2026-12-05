@@ -5,10 +5,11 @@ from typing import Any
 import joblib
 
 from football_project.repositories.interfaces.blob_store import BlobStore
+from football_project.repositories.interfaces.model_repository import ModelRepository
 
 
-class StoreModelRepository:
-    """Un modelo (model.joblib) y su manifiesto (manifest.json) en cualquier almacén."""
+class BaseModelRepository(ModelRepository):
+    """Toda la lógica de un modelo (model.joblib y manifest.json) sobre un almacén."""
 
     def __init__(self, store: BlobStore, prefix: str):
         self.store = store

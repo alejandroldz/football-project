@@ -3,10 +3,13 @@ from io import BytesIO
 import pandas as pd
 
 from football_project.repositories.interfaces.blob_store import BlobStore
+from football_project.repositories.interfaces.next_matches_repository import (
+    NextMatchesRepository,
+)
 
 
-class CsvNextMatchesRepository:
-    """Próximos partidos en un CSV guardado en cualquier almacén."""
+class BaseNextMatchesRepository(NextMatchesRepository):
+    """Toda la lógica de los próximos partidos (CSV sobre un almacén)."""
 
     def __init__(self, store: BlobStore, key: str = "data/next/next_matches.csv") -> None:
         self.store = store
