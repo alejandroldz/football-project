@@ -3,6 +3,7 @@ from pathlib import Path
 import pandas as pd
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'frontend'))
 import common
+from charts import _render_chart
 
 def capture(monkeypatch, call):
  charts=[]
@@ -65,6 +66,13 @@ def test_stacked_rounds_labels_not_data(monkeypatch):
 
 
 def test_multi_axis_and_line_charts_render(monkeypatch):
-    assert not common._is_ranking({'yAxis':[{},{}]})
-    chart=capture(monkeypatch,lambda:common.chart_line(pd.DataFrame({'date':['2026'],'elo':[1500]}),'date',['elo']))
-    assert chart['baseOption']['series'][0]['type']=='line'
+    axes = [{"type": "value"}, {"type": "value"}]
+    option = {"yAxis": axes, "series": [{"type": "bar", "yAxisIndex": 1}]}
+    chart = capture(monkeypatch, lambda: _render_chart(option, height=300, alt="Dos ejes"))
+    assert chart["baseOption"]["yAxis"] == axes
+    assert chart["media"][0]["option"]["series"][0]["label"]["show"] is False
+
+    data = pd.DataFrame({"date": ["2026"], "elo": [1500]})
+    chart = capture(monkeypatch, lambda: common.chart_line(data, "date", ["elo"]))
+    assert chart["baseOption"]["series"][0]["type"] == "line"
+    assert "series" not in chart["media"][0]["option"]
