@@ -320,7 +320,7 @@ if _hay_partido_hoy:
 
     @st.fragment(run_every=120)
     def _tick():
-        st.caption("Hay fútbol hoy: la página se actualiza sola cada 2 minutos.")
+        st.caption("Hay fútbol hoy: los marcadores se actualizan solos durante los partidos.")
 
     _tick()
 
