@@ -46,7 +46,7 @@ temporadas = [item["temporada"] for item in catalog["temporadas"]]
 temporadas.reverse()
 
 if not temporadas:
-    st.warning("No hay temporadas disponibles en el dataset.")
+    st.warning("No hay temporadas disponibles.")
     mark_seen(PAGE)
     st.stop()
 

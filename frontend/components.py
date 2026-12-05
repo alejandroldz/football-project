@@ -1,4 +1,4 @@
-"""Componentes visuales del frontend de LaLiga Intelligence.
+"""Componentes visuales del frontend de LaLiga Analytics.
 
 Componentes HTML (hero, tarjetas, barras, KPIs, skeleton de carga), ayudas de
 formato y la regla anti-rerun de animaciones. Las páginas los importan a
@@ -72,8 +72,8 @@ def inject_css() -> None:
 LOADING_HTML = """
 <div class="lali-loading" role="status" aria-live="polite">
   <div class="lali-loading-card">
-    <img class="mark-img" src="/app/static/logo.png" alt="LaLiga Intelligence" />
-    <div class="name">LaLiga <span>Intelligence</span></div>
+    <img class="mark-img" src="/app/static/logo.png" alt="LaLiga Analytics" />
+    <div class="name">LaLiga <span>Analytics</span></div>
   </div>
   <div class="lali-skel"></div>
   <div class="lali-skel w60"></div>
@@ -340,8 +340,8 @@ def topbar(connected: bool | None = None) -> None:
             """
             <div class="lali-topbar" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
               <div class="lali-brand">
-                <img class="mark-img" src="/app/static/logo.png" alt="LaLiga Intelligence" />
-                <div class="name">LaLiga <span>Intelligence</span></div>
+                <img class="mark-img" src="/app/static/logo.png" alt="LaLiga Analytics" />
+                <div class="name">LaLiga <span>Analytics</span></div>
               </div>
             </div>
             """

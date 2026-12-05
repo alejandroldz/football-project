@@ -1,4 +1,4 @@
-"""LaLiga Intelligence — frontend multipágina de Streamlit.
+"""LaLiga Analytics — frontend multipágina de Streamlit.
 
 Punto de entrada: configura la página, inyecta los estilos, muestra el
 skeleton mientras despierta el backend y delega en la navegación superior de
@@ -20,7 +20,7 @@ from common import LOADING_HTML, inject_css, wait_for_backend, wake_backend_in_b
 from nav import navigation  # noqa: E402
 
 st.set_page_config(
-    page_title="LaLiga Intelligence",
+    page_title="LaLiga Analytics",
     page_icon=str(ROOT / "static" / "logo.png"),
     layout="wide",
     initial_sidebar_state="collapsed",
