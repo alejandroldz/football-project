@@ -53,47 +53,22 @@ class NextMatchesGenerator:
         self._historico = historico
         self._proveedor_cuotas = proveedor_cuotas
 
-    def generar(
-        self,
-        limite: int | None = None,
-        despues_de: pd.Timestamp | None = None,
-    ) -> None:
+    def generar(self, limite: int | None = None) -> None:
         """Calcula los próximos partidos y los guarda por el repositorio."""
-        self._repositorio.save(self.calcular(limite, despues_de))
+        self._repositorio.save(self.calcular(limite))
 
-    def calcular(
-        self,
-        limite: int | None = None,
-        despues_de: pd.Timestamp | None = None,
-    ) -> pd.DataFrame:
+    def calcular(self, limite: int | None = None) -> pd.DataFrame:
         """Obtiene los próximos partidos ordenados por fecha y les computa ELO y
         métricas acumuladas.
 
         `limite` es el número máximo de partidos a devolver (None = todos los
-        disponibles en la fuente).
-
-        `despues_de`, si se indica, descarta los partidos con fecha menor o
-        igual a esa marca y solo devuelve los partidos jugados a partir de ese
-        momento (útil para saltarse el histórico ya procesado).
+        disponibles en la fuente). Los proveedores ya excluyen los partidos que
+        han empezado, así que aquí no se filtra por fecha.
         """
-        # Si filtramos por fecha, no limitamos en el proveedor: así no perdemos
-        # partidos futuros que queden por detrás de partidos pasados en el CSV
-        # de football-data.co.uk.
-        proveedor_limite = None if despues_de is not None else limite
-        proximos = self._proveedor.obtener_proximos(limite=proveedor_limite)
+        proximos = self._proveedor.obtener_proximos(limite=limite)
         if proximos.empty:
             raise ValueError("No hay próximos partidos disponibles.")
-
-        if despues_de is not None:
-            proximos = proximos[
-                pd.to_datetime(proximos["fecha_partido"]) > despues_de
-            ].copy()
-            if proximos.empty:
-                raise ValueError(
-                    f"No hay próximos partidos después de {despues_de.date()}"
-                )
-            proximos = proximos.sort_values("fecha_partido").reset_index(drop=True)
-
+        proximos = proximos.sort_values("fecha_partido", kind="stable").reset_index(drop=True)
         if limite is not None:
             proximos = proximos.head(int(limite))
 
@@ -260,7 +235,6 @@ def generar_next_matches(
     limite: int | None,
     repositorio: NextMatchesRepository,
     historico: MatchRepository,
-    despues_de: pd.Timestamp | None = None,
     proveedor_cuotas: OddsProvider | None = None,
 ) -> None:
     """Función de conveniencia: construye el generador y ejecuta la jornada."""
@@ -269,4 +243,4 @@ def generar_next_matches(
         repositorio,
         historico=historico,
         proveedor_cuotas=proveedor_cuotas,
-    ).generar(limite=limite, despues_de=despues_de)
+    ).generar(limite=limite)
