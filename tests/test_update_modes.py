@@ -166,3 +166,15 @@ def test_cambios_detecta_diferencias(tmp_path):
     (nuevo / 'data' / 'nuevo.csv').write_text('nuevo')
     cambios = _cambios(nuevo, viejo)
     assert len(cambios) == 2
+
+
+def test_cambios_ignora_cache_version(tmp_path):
+    from football_project.deployment.service import _cambios
+
+    nuevo, viejo = tmp_path / 'nuevo', tmp_path / 'viejo'
+    for root in (nuevo, viejo):
+        (root / 'data').mkdir(parents=True)
+        (root / 'models').mkdir()
+    (nuevo / 'data' / 'cache-version.json').write_text('{"version": "a"}')
+    (viejo / 'data' / 'cache-version.json').write_text('{"version": "b"}')
+    assert _cambios(nuevo, viejo) == []
