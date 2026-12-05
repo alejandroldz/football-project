@@ -99,22 +99,20 @@ st.html(
     f"""
     <div class="lali-hero {ANIM}" style="padding:1.8rem 2rem;">
       <div class="lali-eyebrow">Centro de partido</div>
-      <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;position:relative;">
+      <div class="lali-versus">
         <div style="display:flex;align-items:center;gap:.8rem;min-width:0;">
           {crest(local, 72)}
-          <div style="font-family:var(--font-display);font-weight:700;text-transform:uppercase;
-               font-size:clamp(1.3rem,3vw,2rem);color:var(--text-1);line-height:1.05;overflow-wrap:anywhere;">
+          <div class="lali-versus-name">
             {html.escape(team(local))}
           </div>
         </div>
-        <div style="text-align:center;color:var(--text-2);font-size:.82rem;">
+        <div class="lali-versus-date">
           {html.escape(weekday(fecha))}<br>
           <b style="color:var(--text-1);font-size:1rem;">{html.escape(short_date(fecha))}</b>{hora}
         </div>
         <div style="display:flex;align-items:center;gap:.8rem;flex-direction:row-reverse;min-width:0;">
           {crest(visitante, 72)}
-          <div style="font-family:var(--font-display);font-weight:700;text-transform:uppercase;text-align:right;
-               font-size:clamp(1.3rem,3vw,2rem);color:var(--text-1);line-height:1.05;overflow-wrap:anywhere;">
+          <div class="lali-versus-name" style="text-align:right;">
             {html.escape(team(visitante))}
           </div>
         </div>
