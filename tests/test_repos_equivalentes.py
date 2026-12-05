@@ -154,3 +154,40 @@ def test_contrato_de_proximos_historial_y_estado(store):
     assert estado.read("a.txt") == "uno"
     estado.write("a.txt", "dos distinto")
     assert estado.read("a.txt") == "dos distinto" and estado.stamp("a.txt") != primero
+
+
+def _goles(fecha, local, visitante, mas):
+    from football_project.ml_goals.contracts.contracts import GoalsPrediction
+
+    return GoalsPrediction(
+        local=local, visitante=visitante, fecha=fecha, goles_esperados_local=1.5,
+        goles_esperados_visitante=1.0, total_mas={"2.5": mas}, local_mas={"1.5": .4},
+        visitante_mas={"1.5": .3}, marcadores_probables={"1-1": .1},
+    )
+
+
+def test_reglas_del_historial_en_todos_los_almacenes(store):
+    from football_project.ml_1x2.contracts.contracts import MatchPrediction
+
+    def pred(fecha, local, p):
+        return MatchPrediction(
+            local=local, visitante="Z", fecha=fecha, probabilidad_local=p,
+            probabilidad_empate=(1 - p) / 2, probabilidad_visitante=(1 - p) / 2, prediction="H",
+        )
+
+    hoy = date(2026, 12, 5)
+    historial = CsvPredictionHistoryRepository(store, "data/history/predictions.csv", hoy=lambda: hoy)
+    pasado, futuro = date(2026, 12, 1), date(2026, 12, 9)
+    historial.save([pred(pasado, "A", .5), pred(futuro, "B", .5)])
+    historial.save_goals([_goles(pasado, "A", "Z", .9), _goles(futuro, "B", "Z", .9)])
+    # Reescritura: el partido pasado no cambia, el futuro se actualiza y conserva sus goles.
+    historial.save([pred(pasado, "A", .8), pred(futuro, "B", .6)])
+    df = historial.get().set_index("local")
+    assert df.loc["A", "probabilidad_local"] == .5
+    assert df.loc["B", "probabilidad_local"] == .6
+    assert df.loc["B", "prediction_goles"] == "MAS_2_5"
+    # Goles: solo se escriben y actualizan los partidos futuros.
+    historial.save_goals([_goles(pasado, "A", "Z", .1), _goles(futuro, "B", "Z", .1)])
+    df = historial.get().set_index("local")
+    assert pd.isna(df.loc["A", "prediction_goles"])
+    assert df.loc["B", "prediction_goles"] == "MENOS_2_5"

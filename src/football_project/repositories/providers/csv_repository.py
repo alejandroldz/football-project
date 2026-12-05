@@ -20,9 +20,12 @@ class CsvMatchRepository:
         data = self.store.read(self.key)
         if data is None:
             raise FileNotFoundError(f"CSV file not found at {self.key}")
-        df = pd.read_csv(BytesIO(data), encoding="utf-8-sig")
-        if df.empty:
-            raise ValueError(f"CSV file at {self.key} is empty")
+        try:
+            df = pd.read_csv(BytesIO(data), encoding="utf-8-sig")
+        except pd.errors.EmptyDataError:
+            df = pd.DataFrame()
+        if df.empty:  # vacío = sin datos, igual que ausente, en cualquier almacén
+            raise FileNotFoundError(f"CSV file at {self.key} has no data")
         return df
 
     def save(self, df: pd.DataFrame) -> None:
