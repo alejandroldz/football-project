@@ -261,13 +261,18 @@ def load_teams():
     return _call("/teams")
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def load_elo_history(equipo: str) -> pd.DataFrame:
-    """Serie histórica de Elo pre-partido del equipo (vía API; vacía si no disponible)."""
+@cache_success(ttl=3600)
+def _elo_history(equipo: str):
     data, error = _call(f"/teams/{equipo}/elo-history")
     if error or not data:
-        return pd.DataFrame(columns=["fecha", "elo"])
-    return pd.DataFrame(data.get("historial", []), columns=["fecha", "elo"])
+        return None, error or "sin datos"
+    return data.get("historial") or [], None
+
+
+def load_elo_history(equipo: str) -> pd.DataFrame:
+    """Serie histórica de Elo pre-partido del equipo (vía API; vacía si no disponible)."""
+    historial, _ = _elo_history(equipo)
+    return pd.DataFrame(historial or [], columns=["fecha", "elo"])
 
 
 @cache_success(ttl=180)
