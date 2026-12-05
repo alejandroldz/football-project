@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+from urllib.parse import quote
 
 import pandas as pd
 import streamlit as st
@@ -153,10 +154,14 @@ st.html(
 
 claves = claves_partido(item, local_profile, visitante_profile)
 if claves:
+    pregunta = quote(
+        f"¿Cómo llega el {team(local)} frente al {team(visitante)} del {short_date(fecha)}?"
+    )
     st.html(
         f'<div class="lali-claves {ANIM}">'
         + "".join(f'<span class="lali-clave">{html.escape(clave)}</span>' for clave in claves)
-        + "</div>"
+        + f'<a class="lali-clave lali-clave-link" href="/chat?pregunta={pregunta}">'
+        "Preguntar sobre este partido →</a></div>"
     )
 
 st.write("")
