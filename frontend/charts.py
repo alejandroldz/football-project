@@ -837,3 +837,39 @@ def chart_score_heatmap(
         height=height,
         alt=alt or f"Probabilidad de cada marcador exacto entre {team(local)} y {team(visitante)}",
     )
+
+
+def chart_elo_history(df: pd.DataFrame, *, height: int = 340, alt: str = "") -> None:
+    """Línea de Elo histórico con área y marcadores de máximo y mínimo."""
+    option = _base(legend=False)
+    option["dataset"] = {"source": df}
+    option["xAxis"] = {"type": "category", "boundaryGap": False, **_axis()}
+    option["yAxis"] = {
+        "type": "value",
+        "scale": True,
+        "name": "Elo",
+        "nameTextStyle": {"color": MUTED, "fontSize": 11},
+        **_axis(),
+    }
+    option["series"] = [
+        {
+            "type": "line",
+            "name": "Elo",
+            "encode": {"x": "fecha", "y": "elo"},
+            "smooth": True,
+            "showSymbol": False,
+            "lineStyle": {"width": 3, "color": PRIMARY},
+            "itemStyle": {"color": PRIMARY},
+            "areaStyle": {"color": gradient(f"{PRIMARY}40", f"{PRIMARY}00", horizontal=False)},
+            "markPoint": {
+                "symbolSize": 46,
+                "label": {"fontSize": 10, "color": "#0A0F0C", "fontWeight": 700},
+                "itemStyle": {"color": ACCENT},
+                "data": [
+                    {"type": "max", "name": "Máx"},
+                    {"type": "min", "name": "Mín"},
+                ],
+            },
+        }
+    ]
+    _render_chart(option, height=height, alt=alt or "Elo histórico del equipo")

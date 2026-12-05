@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from pathlib import Path
 from queue import Queue
 from threading import Thread
 from urllib.parse import urlsplit
@@ -17,6 +18,7 @@ from functools import wraps
 from datetime import datetime, timezone
 from typing import Any
 
+import pandas as pd
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
@@ -90,6 +92,7 @@ from charts import (  # noqa: F401,E402
     _base,
     _render_chart,
     chart_donut,
+    chart_elo_history,
     chart_evolution,
     chart_gauge,
     chart_grouped_bars,
@@ -251,6 +254,30 @@ def load_seasons():
 @cache_success(ttl=600)
 def load_teams():
     return _call("/teams")
+
+
+_ELO_CSV = Path(__file__).resolve().parent.parent / "data" / "raw" / "laliga_elo.csv"
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_elo_history(equipo: str) -> pd.DataFrame:
+    """Serie histórica de Elo pre-partido del equipo (laliga_elo.csv del repo)."""
+    columnas = [
+        "fecha_partido", "equipo_local", "equipo_visitante",
+        "elo_local_pre", "elo_visitante_pre",
+    ]
+    df = pd.read_csv(_ELO_CSV, usecols=columnas, encoding="utf-8-sig")
+    mio = (df["equipo_local"] == equipo) | (df["equipo_visitante"] == equipo)
+    df = df.loc[mio].copy()
+    df["elo"] = df["elo_local_pre"].where(
+        df["equipo_local"] == equipo, df["elo_visitante_pre"]
+    )
+    return (
+        df[["fecha_partido", "elo"]]
+        .rename(columns={"fecha_partido": "fecha"})
+        .sort_values("fecha")
+        .reset_index(drop=True)
+    )
 
 
 @cache_success(ttl=180)

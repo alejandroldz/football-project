@@ -13,6 +13,7 @@ from common import (
     RED,
     anim_cls,
     chart_grouped_bars,
+    chart_elo_history,
     chart_line,
     chart_radar,
     crest,
@@ -20,6 +21,7 @@ from common import (
     error_banner,
     form_pills,
     kpi_row,
+    load_elo_history,
     load_team,
     load_teams,
     mark_seen,
@@ -214,7 +216,7 @@ def ficha(equipos: list, nombres: list) -> None:
 
     st.write("")
 
-    section("Partido a partido", "Goles y Elo en los encuentros de la temporada")
+    section("Partido a partido", "Goles de la temporada y Elo histórico del equipo")
     left, right = st.columns([1.5, 1], gap="large")
     with left:
         history = pd.DataFrame(profile["historial"])
@@ -232,18 +234,18 @@ def ficha(equipos: list, nombres: list) -> None:
         else:
             st.caption("Sin partidos para esta temporada.")
     with right:
-        elo = pd.DataFrame(profile.get("elo_serie", []))
+        elo = load_elo_history(selected)
+        actual = resumen.get("elo")
         if not elo.empty:
-            elo["fecha_corta"] = elo["fecha"].apply(short_date)
-            chart_line(
+            if actual:
+                elo = pd.concat(
+                    [elo, pd.DataFrame([{"fecha": "ahora", "elo": float(actual)}])],
+                    ignore_index=True,
+                )
+            chart_elo_history(
                 elo,
-                "fecha_corta",
-                ["elo"],
-                colors=(PRIMARY,),
                 height=340,
-                area=True,
-                y_name="Elo",
-                alt="Evolución del Elo del equipo durante la temporada",
+                alt=f"Elo histórico de {team(selected)} en todas las temporadas del dataset",
             )
         else:
             st.caption("Sin serie Elo disponible.")
