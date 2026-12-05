@@ -10,7 +10,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from dotenv import load_dotenv
+
+from football_project.cache_config import CACHE_VERSION_PATH
+from football_project.dataset.config import DatasetConfig
+from football_project.dataset.descargar_laliga import hay_resultados_nuevos
 from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
+from football_project.deployment.update import toca_completo
 from football_project.repositories.providers.r2 import R2Repository
 from football_project.repositories.snapshot import SnapshotStore
 
@@ -26,6 +32,43 @@ def start(*args, cwd=APP, env=None):
     return subprocess.Popen([sys.executable, "-m", *args], cwd=cwd, env=env)
 
 
+def _cambios(nuevo: Path, viejo: Path) -> list:
+    """Archivos de data/ y models/ que difieren entre dos copias de trabajo.
+
+    cache-version.json se regenera en cada ejecución: no cuenta como cambio
+    por sí solo, aunque se publica con el resto cuando algo cambia.
+    """
+    cambios = []
+    for folder in ("data", "models"):
+        for path in (nuevo / folder).rglob("*"):
+            if path.is_file():
+                rel = path.relative_to(nuevo)
+                if rel == CACHE_VERSION_PATH:
+                    continue
+                destino = viejo / rel
+                if not destino.exists() or destino.read_bytes() != path.read_bytes():
+                    cambios.append(rel)
+    for folder in ("data", "models"):
+        for path in (viejo / folder).rglob("*"):
+            if path.is_file() and not (nuevo / path.relative_to(viejo)).exists():
+                cambios.append(path.relative_to(viejo))
+    return cambios
+
+
+def _hay_que_actualizar(root: Path, completa: bool) -> bool:
+    """Pre-chequeo barato de la ligera (1 llamada): sin marcadores nuevos no
+    se copia nada, no se para la API ni se lanza el worker. Si el chequeo
+    falla se considera que no hay novedades y se reintenta en el próximo
+    ciclo: la API nunca se para por un error del chequeo."""
+    if completa:
+        return True
+    try:
+        return hay_resultados_nuevos(root / DatasetConfig.OUTPUT_RAW)
+    except Exception:
+        logger.exception("No se pudo comprobar si hay resultados nuevos")
+        return False
+
+
 def stop(process):
     if process and process.poll() is None:
         process.terminate()
@@ -37,7 +80,9 @@ def stop(process):
 
 
 def main():
+    load_dotenv()
     logging.basicConfig(level=logging.INFO)
+    intervalo_ligero = int(os.getenv("MINUTOS_ENTRE_LIGERAS", "30")) * 60
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     store = SnapshotStore(R2Repository(prefix="")) if os.getenv("R2_BUCKET") or os.getenv("RENDER") else None
     data_env = {key: value for key, value in os.environ.items() if not key.startswith("R2_")}
@@ -66,8 +111,11 @@ def main():
         else:
             shutil.copytree(APP / "seed", current)
 
+        base = info
         current_etag = info["ETag"] if info else None
         api = frontend = worker = maintenance = None
+        proxima_actualizacion = 0  # actualiza nada más arrancar
+        completa_en_curso = False
         port = os.getenv("PORT", "8501")
 
         def start_web(prefix):
@@ -105,21 +153,33 @@ def main():
                         result = worker.returncode
                     if result is not None:
                         worker = None
-                        next_check = now + RETRY_SECONDS
                         prefix = store.prefix(base)
+                        cambios = []
                         try:
                             if result != 0:
                                 raise RuntimeError(f"El pipeline terminó con código {result}")
-                            write_duration(staging, now - started)
-                            etag, prefix = store.publish(staging, base)
-                            current, staging = staging, current
-                            current_etag = etag
-                            next_check = now + POLL_SECONDS
-                            logger.info("Actualización publicada en R2")
+                            if completa_en_curso:
+                                write_duration(staging, now - started)
+                            cambios = _cambios(staging, current)
+                            if cambios:
+                                etag, prefix = store.publish(staging, base)
+                                current, staging = staging, current
+                                current_etag = etag
+                                logger.info("Actualización publicada en R2 (%s archivos)", len(cambios))
+                            else:
+                                logger.info("Actualización sin cambios: no se publica nada")
+                            proxima_actualizacion = now + intervalo_ligero
                         except Exception:
                             logger.exception("No se pudo completar la actualización")
-                        close_maintenance()
-                        start_web(prefix)
+                            proxima_actualizacion = now + RETRY_SECONDS
+                            cambios = []
+                        if completa_en_curso:
+                            close_maintenance()
+                            start_web(prefix)
+                        else:
+                            # La API se paró al empezar la ligera: se arranca
+                            # siempre, haya cambios o no.
+                            api = start_api(current, prefix)
                 elif store and now >= next_check:
                     next_check = now + POLL_SECONDS
                     try:
@@ -133,23 +193,44 @@ def main():
                             current, staging = staging, current
                             api = start_api(current, store.prefix(base))
                             current_etag = etag
-                        if store.update_due(base, datetime.now(timezone.utc)):
+                        if now >= proxima_actualizacion:
+                            completa_en_curso = (
+                                os.getenv("FORCE_FULL", "").lower() == "true"
+                                or toca_completo(current)
+                            )
+                            if not _hay_que_actualizar(current, completa_en_curso):
+                                proxima_actualizacion = now + intervalo_ligero
+                                continue
                             shutil.rmtree(staging, ignore_errors=True)
                             shutil.copytree(current, staging)
-                            # Libera la API y Streamlit antes de entrenar y sirve solo el aviso.
-                            stop_web()
-                            maintenance = Maintenance(port, read_duration(current))
+                            if completa_en_curso:
+                                # Solo la completa (reentrena) libera la web y sirve el aviso.
+                                stop_web()
+                                maintenance = Maintenance(port, read_duration(current))
+                            else:
+                                # Ligera: Streamlit sigue vivo; se para solo la
+                                # API para que el worker quepa en los 512 MB.
+                                stop(api)
+                                api = None
                             worker = start(
                                 "football_project.deployment.update", cwd=staging,
-                                env={**data_env, "DATABASE_PROVIDER": "csv"},
+                                env={
+                                    **data_env,
+                                    "DATABASE_PROVIDER": "csv",
+                                    "UPDATE_COMPLETO": "true" if completa_en_curso else "false",
+                                },
                             )
                             started = time.monotonic()
                     except Exception:
                         logger.exception("No se pudo preparar la actualización")
                         next_check = now + RETRY_SECONDS
+                        proxima_actualizacion = now + RETRY_SECONDS
                         if worker is None and api is None:
                             close_maintenance()
-                            start_web(store.prefix(base))
+                            if frontend is None:
+                                start_web(store.prefix(base))
+                            else:
+                                api = start_api(current, store.prefix(base))
                 time.sleep(2)
             raise RuntimeError("Se detuvo la API o el frontend")
         finally:

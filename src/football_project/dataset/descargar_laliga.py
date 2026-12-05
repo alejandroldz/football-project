@@ -118,9 +118,9 @@ def _fijar_tipos(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def _leer_existente() -> pd.DataFrame | None:
+def _leer_existente(path: Path | None = None) -> pd.DataFrame | None:
     try:
-        df = create_repository(path=OUTPUT_FILE).get_all()
+        df = create_repository(path=path or OUTPUT_FILE).get_all()
     except FileNotFoundError:
         return None
     df["fecha_partido"] = pd.to_datetime(df["fecha_partido"])
@@ -174,6 +174,18 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     print(f"Con ambos xG: {df[['goles_esperados_local', 'goles_esperados_visitante']].notna().all(axis=1).sum()} de {len(df)}")
 
     return df, hubo_cambios
+
+
+def hay_resultados_nuevos(raw: Path | None = None, proveedor=None) -> bool:
+    """True si la actualización ligera cambiaría algo (partido nuevo con
+    marcador o huecos por rellenar). Chequeo barato previo a parar la API."""
+    df_existente = _leer_existente(raw)
+    if df_existente is None:
+        return True
+    if proveedor is None:
+        proveedor = create_results_provider()
+    _, cambios = combinar(df_existente, proveedor.resultados())
+    return cambios
 
 
 def actualizar_resultados(proveedor=None) -> tuple[pd.DataFrame, bool]:
