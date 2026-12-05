@@ -15,6 +15,7 @@ from common import (
     _base,
     _render_chart,
     anim_cls,
+    chart_score_heatmap,
     crest,
     load_goles,
     load_jornada,
@@ -238,6 +239,15 @@ with derecha:
         for i, (m, p) in enumerate((elegido.get("marcadores_probables") or {}).items())
     )
     st.html(card("Marcadores más probables", f'<div class="gc-chips">{chips}</div>'))
+
+st.write("")
+section("Mapa de marcadores", "Probabilidad (%) de cada resultado exacto")
+chart_score_heatmap(
+    local,
+    visitante,
+    float(elegido.get("goles_esperados_local") or 0),
+    float(elegido.get("goles_esperados_visitante") or 0),
+)
 
 st.write("")
 a, b = st.columns(2, gap="medium")

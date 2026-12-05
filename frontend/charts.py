@@ -768,3 +768,72 @@ def chart_probabilities(
     _render_chart(
         option, height=height, alt=alt or "Probabilidades 1X2 por partido"
     )
+
+
+def chart_score_heatmap(
+    local: str,
+    visitante: str,
+    lam_local: float,
+    lam_visitante: float,
+    *,
+    height: int = 340,
+    alt: str = "",
+) -> None:
+    """Mapa de calor 6x6 de marcadores exactos (Poisson independiente)."""
+    import math
+
+    def pmf(k: int, lam: float) -> float:
+        return math.exp(-lam) * lam**k / math.factorial(k)
+
+    data = [
+        [j, i, round(pmf(i, lam_local) * pmf(j, lam_visitante) * 100, 1)]
+        for i in range(6)
+        for j in range(6)
+    ]
+    tope = max(p[2] for p in data) or 1.0
+    option = _base(legend=False, tooltip="item")
+    option["grid"] = {"left": 8, "right": 18, "top": 34, "bottom": 8, "containLabel": True}
+    option["xAxis"] = {
+        "type": "category",
+        "data": [str(i) for i in range(6)],
+        "name": f"Goles {team(visitante)}",
+        "nameLocation": "middle",
+        "nameGap": 26,
+        "nameTextStyle": {"color": MUTED, "fontSize": 11},
+        "axisLine": {"show": False},
+        "axisTick": {"show": False},
+        "axisLabel": {"color": MUTED},
+        "splitArea": {"show": False},
+    }
+    option["yAxis"] = {
+        "type": "category",
+        "data": [str(i) for i in range(6)],
+        "name": f"Goles {team(local)}",
+        "nameLocation": "middle",
+        "nameGap": 34,
+        "nameTextStyle": {"color": MUTED, "fontSize": 11},
+        "axisLine": {"show": False},
+        "axisTick": {"show": False},
+        "axisLabel": {"color": MUTED},
+        "splitArea": {"show": False},
+    }
+    option["visualMap"] = {
+        "min": 0,
+        "max": tope,
+        "show": False,
+        "inRange": {"color": ["#0D1510", "#1E4D2B", ACCENT]},
+    }
+    option["series"] = [
+        {
+            "type": "heatmap",
+            "data": data,
+            "label": {"show": True, "color": TEXT, "fontSize": 10},
+            "itemStyle": {"borderColor": "#070B08", "borderWidth": 3, "borderRadius": 6},
+            "emphasis": {"itemStyle": {"borderColor": ACCENT, "borderWidth": 1}},
+        }
+    ]
+    _render_chart(
+        option,
+        height=height,
+        alt=alt or f"Probabilidad de cada marcador exacto entre {team(local)} y {team(visitante)}",
+    )
