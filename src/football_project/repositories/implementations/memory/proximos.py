@@ -1,5 +1,4 @@
-"""MemoryNextMatchesRepository: nextmatches en memoria."""
-import pandas as pd
+"""Repositorio de los próximos partidos en memoria (un dict de bytes)."""
 
 import pandas as pd
 

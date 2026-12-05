@@ -1,5 +1,4 @@
-"""R2NextMatchesRepository: nextmatches en Cloudflare R2."""
-import pandas as pd
+"""Repositorio de los próximos partidos en Cloudflare R2."""
 
 import pandas as pd
 

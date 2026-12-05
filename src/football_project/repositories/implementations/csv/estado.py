@@ -1,4 +1,4 @@
-"""CsvStateRepository: state en carpeta del disco."""
+"""Repositorio de el estado en una carpeta del disco."""
 from pathlib import Path
 
 from football_project.repositories import formato

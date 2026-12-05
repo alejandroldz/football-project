@@ -1,6 +1,5 @@
-"""CsvNextMatchesRepository: nextmatches en carpeta del disco."""
+"""Repositorio de los próximos partidos en una carpeta del disco."""
 from pathlib import Path
-import pandas as pd
 
 import pandas as pd
 

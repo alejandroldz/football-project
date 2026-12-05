@@ -1,6 +1,5 @@
-"""R2MatchRepository: match en Cloudflare R2."""
+"""Repositorio de los partidos en Cloudflare R2."""
 from datetime import date
-import pandas as pd
 
 import pandas as pd
 

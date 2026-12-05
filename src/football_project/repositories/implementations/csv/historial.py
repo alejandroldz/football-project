@@ -1,8 +1,7 @@
-"""CsvPredictionHistoryRepository: predictionhistory en carpeta del disco."""
+"""Repositorio de el historial de predicciones en una carpeta del disco."""
 from datetime import date
 from pathlib import Path
 from typing import Callable, Sequence
-import pandas as pd
 
 import pandas as pd
 

@@ -1,4 +1,4 @@
-"""R2StateRepository: state en Cloudflare R2."""
+"""Repositorio de el estado en Cloudflare R2."""
 from football_project.repositories import formato
 from football_project.repositories.implementations.r2 import objetos as objetos_r2
 from football_project.repositories.interfaces.state_repository import StateRepository

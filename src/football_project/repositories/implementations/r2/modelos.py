@@ -1,4 +1,4 @@
-"""R2ModelRepository: model en Cloudflare R2."""
+"""Repositorio de un modelo y su manifiesto en Cloudflare R2."""
 from football_project.repositories import formato
 from football_project.repositories.implementations.r2 import objetos as objetos_r2
 from football_project.repositories.interfaces.model_repository import ModelRepository
