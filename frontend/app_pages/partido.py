@@ -146,11 +146,14 @@ with left:
         and local_profile.get("radar")
         and visitante_profile.get("radar")
     ):
+        radar = local_profile["radar"]
+        # Sin xG: se filtran las dimensiones de goles esperados del radar.
+        keep = [i for i, lab in enumerate(radar["etiquetas"]) if "xg" not in lab.lower()]
         chart_radar(
-            local_profile["radar"]["etiquetas"],
+            [radar["etiquetas"][i] for i in keep],
             {
-                team(local): local_profile["radar"]["equipo"],
-                team(visitante): visitante_profile["radar"]["equipo"],
+                team(local): [local_profile["radar"]["equipo"][i] for i in keep],
+                team(visitante): [visitante_profile["radar"]["equipo"][i] for i in keep],
             },
             colors=(PRIMARY, "#C9D4CC"),
             height=400,
