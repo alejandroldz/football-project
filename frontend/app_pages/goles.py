@@ -156,7 +156,7 @@ _skel = page_skeleton()
 partidos, error = load_goles()
 _skel.empty()
 if error:
-    st.warning("El modelo de goles aún no está disponible. Se activa tras el próximo entrenamiento diario.", icon=":material/hourglass_top:")
+    st.warning("El modelo de goles aún no está disponible. Vuelve a intentarlo más tarde.", icon=":material/hourglass_top:")
     mark_seen(PAGE)
     st.stop()
 if not partidos:

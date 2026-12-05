@@ -96,7 +96,7 @@ def mostrar_modelo_1x2():
                 alt="Importancia de las features del modelo",
             )
         else:
-            st.caption("El modelo no expone importancias de features.")
+            st.caption("No hay importancias disponibles.")
     with right:
         chart_gauge(
             (test_accuracy or 0) * 100,
@@ -212,7 +212,7 @@ def mostrar_modelo_goles():
     if rows:
         st.table(rows, alt="Métricas del modelo de goles y su referencia en el conjunto de test")
     else:
-        st.caption("El manifiesto no incluye métricas de test.")
+        st.caption("No hay métricas de test disponibles.")
 
     with st.expander("Ficha técnica"):
         split = info.get("split", {})
