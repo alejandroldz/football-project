@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from common import anim_cls, chat_agent, mark_seen, mobile_nav, page_header, stream_out, topbar
+from common import anim_cls, chat_agent, footer, mark_seen, mobile_nav, page_header, stream_out, topbar
 import streamlit.components.v1 as components
 
 PAGE = "chat"
@@ -95,5 +95,7 @@ if st.session_state.messages:
         st.session_state.messages = []
         st.rerun()
 
+
+footer()
 
 mark_seen(PAGE)

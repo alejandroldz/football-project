@@ -7,6 +7,7 @@ import html
 import streamlit as st
 
 from common import (
+    footer,
     OUTCOME_LABELS,
     anim_cls,
     error_banner,
@@ -178,5 +179,7 @@ def lista_partidos() -> None:
 
 
 lista_partidos()
+
+footer()
 
 mark_seen(PAGE)

@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from common import (
+    footer,
     BLUE,
     OUTCOME_LABELS,
     PRIMARY,
@@ -305,5 +306,7 @@ with st.expander("Vista de la jornada", icon=":material/bar_chart:"):
             alt="xG de local y visitante en cada partido de la jornada",
         )
         st.caption("Códigos del eje X: iniciales del equipo local y del visitante.")
+
+footer()
 
 mark_seen(PAGE)

@@ -60,7 +60,11 @@
 [data-testid="stAppDeployButton"],
 [data-testid="stMainMenu"],
 [data-testid="stToolbarActions"] { display: none !important; }
-header[data-testid="stHeader"] { background: transparent !important; }
+header[data-testid="stHeader"] {
+  background: rgba(9, 14, 11, 0.88) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
 
 /* --- Selección, foco y scrollbar ------------------------------------------- */
 ::selection { background: rgba(163, 217, 158, 0.3); color: var(--text-1); }
@@ -518,6 +522,12 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 
 /* --- Barra inferior móvil ---------------------------------------------------- */
 .st-key-lali-mnav { display: none; }
+
+/* --- Pie de marca ---------------------------------------------------------- */
+.lali-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  margin-top: 2.6rem; padding: .9rem .2rem 1.2rem; border-top: 1px solid var(--border-1);
+  font-size: .72rem; color: var(--text-3); letter-spacing: .04em; }
+.lali-footer b { color: var(--text-2); font-weight: 700; }
 
 /* --- Cinta V/E/D de la temporada ---------------------------------------------- */
 .lali-ribbon { display: flex; gap: 2px; align-items: stretch; margin: 0.5rem 0 0.1rem; }

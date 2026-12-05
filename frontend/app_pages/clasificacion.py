@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from common import (
+    footer,
     anim_cls,
     chart_evolution,
     chart_race,
@@ -254,5 +255,7 @@ def tabla_y_carrera(tabla: pd.DataFrame, season: str) -> None:
 
 
 tabla_y_carrera(tabla, season)
+
+footer()
 
 mark_seen(PAGE)
