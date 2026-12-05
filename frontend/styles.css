@@ -59,6 +59,7 @@
 #MainMenu, footer, .stDeployButton { visibility: hidden !important; }
 [data-testid="stAppDeployButton"],
 [data-testid="stMainMenu"],
+[data-testid="stStatusWidget"],
 [data-testid="stToolbarActions"] { display: none !important; }
 header[data-testid="stHeader"] {
   background: rgba(9, 14, 11, 0.88) !important;
