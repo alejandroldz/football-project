@@ -163,3 +163,13 @@ def test_predictor_wrapper_requires_odds_model_when_odds_are_missing(goles_entre
     solo_con_cuotas = Predictor(predictor=GoalsPredictor(repo))
     with pytest.raises(ValueError, match="cuotas"):
         solo_con_cuotas.modelo({c: np.nan for c in MERCADO})
+
+
+def test_formato_del_bundle_de_goles(goles_entrenado):
+    """Contrato: el modelo guardado es {'local': [...], 'visitante': [...]} y el manifiesto
+    declara las columnas y los objetivos que el predictor necesita."""
+    _, repo = goles_entrenado
+    modelo, manifest = repo.load()
+    assert set(modelo) == {"local", "visitante"}
+    assert all(isinstance(lado, list) and lado for lado in modelo.values())
+    assert {"name", "version", "feature_columns", "targets", "metrics"} <= set(manifest)

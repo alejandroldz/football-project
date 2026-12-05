@@ -28,8 +28,21 @@ DEFAULT_PARAM_GRID = {
 }
 
 
+def crear_pipeline(numerical, categorical, random_state):
+    """Estimador por defecto: preprocesado + XGBoost. Se puede sustituir al construir el trainer."""
+    preprocessor = ColumnTransformer([
+        ("numerical", StandardScaler(), numerical),
+        ("categorical", Pipeline([("onehot", OneHotEncoder(handle_unknown="ignore"))]), categorical),
+    ])
+    return Pipeline([
+        ("preprocessor", preprocessor),
+        ("classifier", XGBClassifier(random_state=random_state)),
+    ])
+
+
 class MatchTrainer:
-    def __init__(self, name, version, con_cuotas=True):
+    def __init__(self, name, version, con_cuotas=True, fabrica=crear_pipeline):
+        self.fabrica = fabrica
         self.name = name
         self.version = version
         self.DROP_COLUMS = [
@@ -128,18 +141,8 @@ class MatchTrainer:
         categorical = [c for c in X_train.columns if c not in X_train.select_dtypes(include=["number"]).columns]
         numerical = [c for c in X_train.columns if c not in categorical]
         
-        if modelo == "xgb":
-            preprocessor_xgb = ColumnTransformer([
-                ("numerical", StandardScaler(), numerical),
-                ("categorical", Pipeline([
-                    ("onehot", OneHotEncoder(handle_unknown="ignore"))
-                ]), categorical),
-            ])
-            pipeline = Pipeline([
-                ("preprocessor", preprocessor_xgb),
-                ("classifier", XGBClassifier(random_state=random_state))
-            ])
-            grid_search = GridSearchCV(pipeline, param_grid, cv=TimeSeriesSplit(n_splits=5), scoring="accuracy", n_jobs=1)
+        pipeline = self.fabrica(numerical, categorical, random_state)
+        grid_search = GridSearchCV(pipeline, param_grid, cv=TimeSeriesSplit(n_splits=5), scoring="accuracy", n_jobs=1)
         grid_search.fit(X_train, y_train)
         
         preds = grid_search.predict(X_test)
