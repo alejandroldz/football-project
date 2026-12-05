@@ -1,5 +1,5 @@
-"""Cadena fija de proveedores de resultados: fixturedownload y, si falla,
-football-data.org. Sin configuración: el orden es el de la lista."""
+"""Cadena fija de proveedores de resultados: football-data.org y, si
+falla, fixturedownload. Sin configuración: el orden es el de la lista."""
 import logging
 
 import pandas as pd

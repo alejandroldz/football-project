@@ -19,7 +19,7 @@ COLUMNAS = ["fecha_partido", "equipo_local", "equipo_visitante"]
 
 class FixtureDownloadNextMatchesProvider:
     """Calendario y resultados de LaLiga vía fixturedownload.com (JSON, sin
-    clave). Es la primera fuente de resultados de la actualización ligera.
+    clave). Es la reserva de resultados de la actualización ligera.
 
     El feed trae el calendario completo de la temporada, por lo que permite
     devolver los `limite` siguientes partidos y no solo la próxima jornada.
