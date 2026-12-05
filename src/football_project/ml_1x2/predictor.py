@@ -4,7 +4,7 @@ import pandas as pd
 
 from football_project.columnas import MERCADO
 from football_project.ml_1x2.predictors.match_predictor import MatchPredictor
-from football_project.repositories.modelos import MODELO_1X2, MODELO_1X2_SIN_CUOTAS
+from football_project.repositories.ids_modelos import MODELO_1X2, MODELO_1X2_SIN_CUOTAS
 
 logger = logging.getLogger(__name__)
 

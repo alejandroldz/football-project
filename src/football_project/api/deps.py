@@ -10,7 +10,7 @@ from football_project.genai.football_analyst import FootballAnalyst
 from football_project.ml_1x2.predictor import cargar_predictor
 from football_project.ml_goals.predictor import cargar_predictor as cargar_predictor_goles
 from football_project.repositories.factory import create_datos
-from football_project.repositories.modelos import MODELO_1X2, MODELO_GOLES
+from football_project.repositories.ids_modelos import MODELO_1X2, MODELO_GOLES
 
 
 @lru_cache(maxsize=1)
