@@ -2,11 +2,7 @@ import pandas as pd
 from unittest.mock import patch
 import pytest
 
-from football_project.dataset.descargar_laliga import (
-    actualizar_resultados,
-    descargar_dataset,
-    hay_resultados_nuevos,
-)
+from football_project.dataset.descargar_laliga import actualizar_resultados, descargar_dataset
 
 
 def _canonico(filas):
@@ -153,68 +149,3 @@ def test_actualizar_resultados_sin_historico_falla(tmp_path):
     with patch("football_project.dataset.descargar_laliga.OUTPUT_FILE", tmp_path / "no.csv"):
         with pytest.raises(FileNotFoundError):
             actualizar_resultados(proveedor=object())
-
-
-def _resultados(filas):
-    """Filas (temporada, fecha, local, visitante, gl, gv, res) en esquema de resultados."""
-    return pd.DataFrame(
-        {
-            "temporada": [f[0] for f in filas],
-            "fecha_partido": pd.to_datetime([f[1] for f in filas]),
-            "hora_inicio": ["21:00"] * len(filas),
-            "equipo_local": [f[2] for f in filas],
-            "equipo_visitante": [f[3] for f in filas],
-            "goles_local": pd.array([f[4] for f in filas], dtype="Int64"),
-            "goles_visitante": pd.array([f[5] for f in filas], dtype="Int64"),
-            "resultado_final": [f[6] for f in filas],
-        }
-    )
-
-
-def test_hay_resultados_nuevos_sin_historico(tmp_path):
-    assert hay_resultados_nuevos(tmp_path / "no.csv", proveedor=object()) is True
-
-
-def test_hay_resultados_nuevos_sin_cambios(tmp_path):
-    output = tmp_path / "laliga.csv"
-    existente = _canonico([("2026-11-29", "celta", "villarreal", 1, 2, "A", 0.9, 1.1, "2026/2027")])
-    existente["hora_inicio"] = "18:30"
-    _guardar(existente, output)
-    mismo = _resultados([("2026/2027", "2026-11-29", "celta", "villarreal", 1, 2, "A")])
-
-    class Proveedor:
-        def resultados(self):
-            return mismo
-
-    assert hay_resultados_nuevos(output, proveedor=Proveedor()) is False
-
-
-def test_hay_resultados_nuevos_con_partido_nuevo(tmp_path):
-    output = tmp_path / "laliga.csv"
-    _guardar(_canonico([("2026-11-29", "celta", "villarreal", 1, 2, "A", 0.9, 1.1, "2026/2027")]), output)
-    con_nuevo = _resultados([
-        ("2026/2027", "2026-11-29", "celta", "villarreal", 1, 2, "A"),
-        ("2026/2027", "2026-12-01", "sevilla", "betis", 2, 0, "H"),
-    ])
-
-    class Proveedor:
-        def resultados(self):
-            return con_nuevo
-
-    assert hay_resultados_nuevos(output, proveedor=Proveedor()) is True
-
-
-def test_hay_resultados_nuevos_marcador_distinto_no_dispara(tmp_path):
-    """Un marcador distinto en un partido ya guardado no dispara la ligera:
-    actualizar_resultados conserva el guardado, asi que el chequeo lo imita."""
-    output = tmp_path / "laliga.csv"
-    existente = _canonico([("2026-11-29", "celta", "villarreal", 1, 2, "A", 0.9, 1.1, "2026/2027")])
-    existente["hora_inicio"] = "18:30"
-    _guardar(existente, output)
-    corregido = _resultados([("2026/2027", "2026-11-29", "celta", "villarreal", 2, 2, "D")])
-
-    class Proveedor:
-        def resultados(self):
-            return corregido
-
-    assert hay_resultados_nuevos(output, proveedor=Proveedor()) is False

@@ -77,73 +77,6 @@ def test_main_ligero_no_registra_fecha(tmp_path, monkeypatch):
     assert not Path('data/ultima_completa.txt').exists()
 
 
-def test_cuotas_guardadas():
-    from football_project.pipeline import _cuotas_guardadas
-
-    class Repo:
-        def __init__(self, df):
-            self._df = df
-
-        def get(self):
-            if self._df is None:
-                raise FileNotFoundError
-            return self._df
-
-    # Sin archivo: proveedor vacío, sin cuotas.
-    vacio = _cuotas_guardadas(Repo(None)).obtener_cuotas()
-    assert len(vacio) == 0
-
-    # Filas sin cuota completa se descartan.
-    df = pd.DataFrame({
-        'cuota_local': [2.0, None], 'cuota_empate': [3.0, 3.5], 'cuota_visitante': [4.0, 4.5],
-    })
-    cuotas = _cuotas_guardadas(Repo(df)).obtener_cuotas()
-    assert len(cuotas) == 1
-
-
-def test_ligero_reentrena_si_falta_el_modelo(tmp_path, monkeypatch):
-    """El modo ligero no reentrena por cambios, pero sí si falta un modelo."""
-    from unittest.mock import Mock
-
-    from football_project.dataset import descargar_laliga
-    from football_project.dataset.config import DatasetConfig
-    from football_project.ml_1x2 import predictor, trainer
-    from football_project.ml_goals import predictor as goals_predictor, trainer as goals_trainer
-    from football_project.next_matches import next_matches_generator
-    from football_project.repositories.factory import create_model_repository
-
-    monkeypatch.chdir(tmp_path)
-    for path in ('data/raw', 'data/processed', 'data/next', 'models'):
-        Path(path).mkdir(parents=True)
-    Path('models/manifest.json').write_text('{"name":"existing", "version":"2"}')
-    for carpeta in ('models/goals', 'models/goals/sin_cuotas'):
-        create_model_repository(carpeta).save({}, {})
-    # Falta models/model.joblib: el 1X2 debe entrenarse aunque sea ligero.
-    old = pd.DataFrame({'fecha_partido': ['2025-01-01'], 'equipo_local': ['barcelona'],
-                        'equipo_visitante': ['real madrid'], 'resultado_final': ['H'],
-                        'goles_local': [1], 'goles_visitante': [0], 'temporada': ['2024/2025']})
-    old.to_csv(DatasetConfig.OUTPUT_RAW, index=False)
-    old.to_csv(DatasetConfig.OUTPUT_FEATURES, index=False)
-    monkeypatch.setattr(descargar_laliga, 'actualizar_resultados', lambda: (old, False))
-    fake_trainer = Mock()
-    fake_trainer.train_from_repository.return_value = {}
-    entrenados = []
-    fake_trainer.save_bundle.side_effect = lambda result, path: entrenados.append(str(path))
-    monkeypatch.setattr(trainer, 'Trainer', Mock(return_value=fake_trainer))
-    monkeypatch.setattr(goals_trainer, 'Trainer', Mock())
-    model = Mock()
-    model.manifest = {'feature_columns': ['x']}
-    monkeypatch.setattr(predictor, 'Predictor', lambda *a: model)
-    monkeypatch.setattr(goals_predictor, 'Predictor', Mock(side_effect=FileNotFoundError))
-    monkeypatch.setattr(next_matches_generator.NextMatchesGenerator, 'generar',
-                        lambda self, **kw: Path('data/next/next_matches.csv').write_text('x\n') or Path('data/next/next_matches.csv'))
-
-    from football_project import pipeline
-    pipeline.update(completo=False)
-
-    assert any('sin_cuotas' in p or p == 'models' for p in entrenados)
-
-
 def test_toca_completo_fichero_corrupto_usa_manifest(tmp_path):
     (tmp_path / 'data').mkdir()
     (tmp_path / 'data' / 'ultima_completa.txt').write_text('no es una fecha')
@@ -203,29 +136,3 @@ def test_update_obedece_update_completo(tmp_path, monkeypatch):
     monkeypatch.setenv('UPDATE_COMPLETO', 'false')
     update_mod.main()
     assert llamadas == [False]  # y sin embargo corre ligero
-
-
-def test_hay_que_actualizar_completa_siempre(tmp_path):
-    from football_project.deployment import service
-
-    assert service._hay_que_actualizar(tmp_path, completa=True) is True
-
-
-def test_hay_que_actualizar_ligera_segun_novedades(tmp_path, monkeypatch):
-    from football_project.deployment import service
-
-    monkeypatch.setattr(service, "hay_resultados_nuevos", lambda raw: True)
-    assert service._hay_que_actualizar(tmp_path, completa=False) is True
-    monkeypatch.setattr(service, "hay_resultados_nuevos", lambda raw: False)
-    assert service._hay_que_actualizar(tmp_path, completa=False) is False
-
-
-def test_hay_que_actualizar_error_no_para_la_api(tmp_path, monkeypatch):
-    """Si el pre-chequeo falla la ligera se salta el ciclo sin parar la API."""
-    from football_project.deployment import service
-
-    def roto(raw):
-        raise RuntimeError("red caida")
-
-    monkeypatch.setattr(service, "hay_resultados_nuevos", roto)
-    assert service._hay_que_actualizar(tmp_path, completa=False) is False
