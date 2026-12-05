@@ -77,7 +77,7 @@ def test_los_20_equipos_coinciden_con_football_data():
     assert normalizados == NOMBRES_FOOTBALL_DATA
 
 
-# --- Cadena fija: fixturedownload y, si falla, football-data.org ---
+# --- Cadena fija: football-data.org y, si falla, fixturedownload ---
 
 from football_project.dataset.providers.resultados import ResultadosLaLigaProvider
 from football_project.dataset.providers.football_data_org import (
