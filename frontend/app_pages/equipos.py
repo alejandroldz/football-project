@@ -58,7 +58,7 @@ if not catalog:
 
 equipos = sorted(catalog["equipos"], key=lambda item: item["equipo"])
 if not equipos:
-    st.warning("No hay equipos en el dataset.")
+    st.warning("No hay equipos disponibles.")
     mark_seen(PAGE)
     st.stop()
 

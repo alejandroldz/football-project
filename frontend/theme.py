@@ -1,4 +1,4 @@
-"""Tokens de diseño de LaLiga Intelligence.
+"""Tokens de diseño de LaLiga Analytics.
 
 Fuente única de color y tipografía para el frontend. Para volver al verde
 anterior basta cambiar ACCENT de "#A3D99E" a "#a3d99e" (y su gemelo en

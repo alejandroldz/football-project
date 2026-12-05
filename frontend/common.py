@@ -1,4 +1,4 @@
-"""Utilidades compartidas del frontend de LaLiga Intelligence.
+"""Utilidades compartidas del frontend de LaLiga Analytics.
 
 Hub de importaciones: el cliente de la API vive aquí; los tokens están en
 `theme.py`, los componentes y ayudas de formato en `components.py` y los
@@ -429,7 +429,7 @@ def footer() -> None:
     overview, _ = load_overview()
     fecha = short_date((overview or {}).get("kpis", {}).get("fecha_fin"))
     st.html(
-        '<div class="lali-footer"><span><b>LaLiga Intelligence</b></span>'
+        '<div class="lali-footer"><span><b>LaLiga Analytics</b></span>'
         f"<span>Datos hasta el {fecha}</span></div>"
     )
 

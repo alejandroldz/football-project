@@ -65,7 +65,7 @@ El proyecto está separado en capas sencillas:
 - **Pipeline de calidad** (`loader.py`, `validate.py`, `metrics.py` y
   `cli.py`): carga, valida, calcula métricas y expone el CLI.
 - **API** (`api/`): expone los servicios de datos, ML y GenAI mediante FastAPI.
-- **Frontend** (`frontend/`): aplicación Streamlit (`LaLiga Insights`) que
+- **Frontend** (`frontend/`): aplicación Streamlit (`LaLiga Analytics`) que
   consume la API.
 
 ### Modelos de lenguaje disponibles 
@@ -156,7 +156,7 @@ La API queda en `http://localhost:8000` con documentación automática en
 streamlit run frontend/streamlit_app.py
 ```
 
-Abre `LaLiga Insights` en `http://localhost:8501`. Muestra los próximos partidos,
+Abre `LaLiga Analytics` en `http://localhost:8501`. Muestra los próximos partidos,
 las predicciones 1X2 del modelo, y tiene un botón por partido para pedir el
 análisis LLM y otro para las apuestas recomendadas. Incluye una pestaña de chat
 para hacer preguntas al agente. Todo consume exclusivamente la API FastAPI.
