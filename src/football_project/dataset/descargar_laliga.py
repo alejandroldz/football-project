@@ -171,8 +171,8 @@ def descargar_dataset(
 
 
 def hay_resultados_nuevos(raw, proveedor) -> bool:
-    """True si la actualización ligera cambiaría algo (partido nuevo con
-    marcador o huecos por rellenar). Chequeo barato previo a parar la API."""
+    """True si la actualización ligera cambiaría algo (partido nuevo con marcador,
+    huecos por rellenar o fecha u hora aplazadas). Chequeo barato previo a parar la API."""
     df_existente = _leer_existente(raw)
     if df_existente is None:
         return True
@@ -185,7 +185,8 @@ def actualizar_resultados(raw, proveedor) -> tuple[pd.DataFrame, bool]:
     resultados, sin tocar football-data.
 
     Los partidos nuevos quedan sin estadísticas ni xG hasta la descarga
-    completa semanal; un marcador distinto nunca pisa al ya guardado.
+    completa semanal. Un marcador distinto nunca pisa al ya guardado, pero la fecha y la
+    hora de inicio sí se corrigen si el calendario las cambia (partido aplazado).
     Devuelve (df, hubo_cambios).
     """
     df_existente = _leer_existente(raw)
