@@ -84,9 +84,10 @@ def main() -> None:
         train_model(validos)
 
     if args.predict or args.train:
+        from football_project.composicion import hoy_madrid
         from football_project.ml_1x2.predict import predict_upcoming_matches
 
-        predict_upcoming_matches(create_datos())
+        predict_upcoming_matches(create_datos(), hoy_madrid())
 
 
 if __name__ == "__main__":

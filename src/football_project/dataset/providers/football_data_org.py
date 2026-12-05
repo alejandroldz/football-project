@@ -6,7 +6,8 @@ import logging
 import pandas as pd
 import requests
 
-from football_project.dataset.scripts.equipos import Equipos
+from football_project.dataset.esquema import a_madrid, resultado
+from football_project.dataset.scripts.equipos import mascara_conocidos, normalizar_equipo
 from football_project.dataset.interfaces.results_data_provider import (
     COLUMNAS_RESULTADOS,
 )
@@ -28,54 +29,43 @@ def _descargar(sesion: requests.Session, clave: str, **filtros) -> list[dict]:
     return respuesta.json().get("matches", [])
 
 
-def _conocidos(partidos: list[dict], equipos: Equipos) -> list[dict]:
+def _conocidos(partidos: list[dict]) -> list[dict]:
     """Descarta (y avisa) los partidos con algún equipo que no reconocemos."""
-    desconocidos = equipos.desconocidos(
-        [p["homeTeam"]["name"] for p in partidos]
-        + [p["awayTeam"]["name"] for p in partidos]
+    mascara = mascara_conocidos(
+        [p["homeTeam"]["name"] for p in partidos],
+        [p["awayTeam"]["name"] for p in partidos],
+        "football-data.org",
     )
-    if desconocidos:
-        log.warning(
-            "Equipos no reconocidos de football-data.org (se omiten sus partidos): %s",
-            sorted(desconocidos),
-        )
-    return [
-        p for p in partidos
-        if equipos.es_conocido(p["homeTeam"]["name"]) and equipos.es_conocido(p["awayTeam"]["name"])
-    ]
+    return [p for p, conocido in zip(partidos, mascara) if conocido]
 
 
 def _inicio_local(partido: dict) -> pd.Timestamp:
-    return pd.Timestamp(partido["utcDate"]).tz_convert("Europe/Madrid").tz_localize(None)
+    return a_madrid(pd.Timestamp(partido["utcDate"]))
 
 
 class FootballDataOrgNextMatchesProvider:
     """Próximos partidos de LaLiga de football-data.org (plan gratis)."""
 
-    def __init__(self, sesion: requests.Session, clave: str, equipos: Equipos, reloj):
+    def __init__(self, sesion: requests.Session, clave: str, reloj):
         self._sesion = sesion
         self._clave = clave
-        self._equipos = equipos
         self._reloj = reloj
 
     def obtener_proximos(self, limite: int | None = None) -> pd.DataFrame:
-        partidos = _conocidos(
-            _descargar(self._sesion, self._clave, status="SCHEDULED,TIMED"), self._equipos
-        )
+        partidos = _conocidos(_descargar(self._sesion, self._clave, status="SCHEDULED,TIMED"))
         # Como en fixturedownload: un partido que ya empezó no es próximo.
         partidos = [p for p in partidos if pd.Timestamp(p["utcDate"]) > self._reloj()]
-        filas = sorted(
-            (
-                (_inicio_local(p).normalize(), _inicio_local(p), p["homeTeam"]["name"], p["awayTeam"]["name"])
-                for p in partidos
-            ),
-        )
+        partidos.sort(key=lambda p: p["utcDate"])
         if limite is not None:
-            filas = filas[: int(limite)]
+            partidos = partidos[: int(limite)]
         return pd.DataFrame(
             [
-                (fecha, self._equipos.normalizar(local), self._equipos.normalizar(visitante))
-                for fecha, _, local, visitante in filas
+                (
+                    _inicio_local(p).normalize(),
+                    normalizar_equipo(p["homeTeam"]["name"]),
+                    normalizar_equipo(p["awayTeam"]["name"]),
+                )
+                for p in partidos
             ],
             columns=COLUMNAS_PROXIMOS,
         )
@@ -87,15 +77,12 @@ class FootballDataOrgResultsProvider:
     Necesita la clave del plan gratis (FOOTBALL_DATA_API_KEY).
     """
 
-    def __init__(self, sesion: requests.Session, clave: str, equipos: Equipos):
+    def __init__(self, sesion: requests.Session, clave: str):
         self._sesion = sesion
         self._clave = clave
-        self._equipos = equipos
 
     def resultados(self) -> pd.DataFrame:
-        partidos = _conocidos(
-            _descargar(self._sesion, self._clave, status="FINISHED"), self._equipos
-        )
+        partidos = _conocidos(_descargar(self._sesion, self._clave, status="FINISHED"))
         filas = []
         for p in partidos:
             marcador = p["score"]["fullTime"]
@@ -109,11 +96,11 @@ class FootballDataOrgResultsProvider:
                     "temporada": f"{anio}/{anio + 1}",
                     "fecha_partido": inicio.normalize(),
                     "hora_inicio": inicio.strftime("%H:%M"),
-                    "equipo_local": self._equipos.normalizar(p["homeTeam"]["name"]),
-                    "equipo_visitante": self._equipos.normalizar(p["awayTeam"]["name"]),
+                    "equipo_local": normalizar_equipo(p["homeTeam"]["name"]),
+                    "equipo_visitante": normalizar_equipo(p["awayTeam"]["name"]),
                     "goles_local": gl,
                     "goles_visitante": gv,
-                    "resultado_final": "H" if gl > gv else ("A" if gl < gv else "D"),
+                    "resultado_final": resultado(gl, gv),
                 }
             )
         if not filas:

@@ -1,5 +1,4 @@
 """Caché de la simulación: se recalcula solo si cambian los datos, el modelo o el día."""
-from datetime import date
 from threading import Lock
 
 from football_project.api.cache import history, version
@@ -10,8 +9,8 @@ _lock = Lock()
 _guardado = {}
 
 
-def simulacion(repository, raw, predictor, n, calendario):
-    clave = (version(repository), id(predictor), n, date.today())
+def simulacion(repository, raw, predictor, n, calendario, hoy):
+    clave = (version(repository), id(predictor), n, hoy)
     with _lock:  # una sola simulación a la vez: acota la RAM
         if clave not in _guardado:
             partidos = calendario.calendario()

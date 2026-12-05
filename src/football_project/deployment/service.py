@@ -10,10 +10,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import requests
 from dotenv import load_dotenv
 
-from football_project.composicion import ahora_utc, crear_proveedores
+from football_project.composicion import crear_proveedores
 from football_project.dataset.config import DatasetConfig
 from football_project.dataset.descargar_laliga import hay_resultados_nuevos
 from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
@@ -66,7 +65,7 @@ def _hay_que_actualizar(root: Path, completa: bool) -> bool:
         return True
     try:
         datos = _datos(root)
-        proveedores = crear_proveedores(datos, False, os.environ, requests.Session(), ahora_utc)
+        proveedores = crear_proveedores(datos, False)
         return hay_resultados_nuevos(datos.raw, proveedores.resultados)
     except Exception:
         logger.exception("No se pudo comprobar si hay resultados nuevos")

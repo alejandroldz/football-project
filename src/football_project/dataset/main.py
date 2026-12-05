@@ -1,11 +1,9 @@
 import argparse
 import pandas as pd
 
-import os
 
-import requests
 
-from football_project.composicion import ahora_utc, crear_proveedores
+from football_project.composicion import crear_proveedores
 from football_project.dataset.config import DatasetConfig
 from football_project.dataset.descargar_laliga import descargar_dataset
 from football_project.dataset.esquema import temporada_actual
@@ -27,7 +25,7 @@ def main() -> None:
 
     # Descarga datos crudos usando el proveedor configurado (football_data por defecto).
     datos = create_datos()
-    proveedores = crear_proveedores(datos, True, os.environ, requests.Session(), ahora_utc)
+    proveedores = crear_proveedores(datos, True)
     df_raw, hubo_cambios = descargar_dataset(
         datos.raw,
         proveedores.partidos,

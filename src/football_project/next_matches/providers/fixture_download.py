@@ -5,11 +5,11 @@ from typing import Callable
 import pandas as pd
 import requests
 
-from football_project.dataset.esquema import temporada_actual
+from football_project.dataset.esquema import a_madrid, resultado, temporada_actual
 from football_project.dataset.interfaces.results_data_provider import (
     COLUMNAS_RESULTADOS,
 )
-from football_project.dataset.scripts.equipos import Equipos
+from football_project.dataset.scripts.equipos import mascara_conocidos, normalizar_equipo
 
 URL = "https://fixturedownload.com/feed/json/la-liga-{anio}"
 
@@ -24,9 +24,8 @@ class FixtureDownloadFeed:
     `reloj` devuelve la hora actual en UTC (con zona).
     """
 
-    def __init__(self, sesion: requests.Session, equipos: Equipos, reloj: Callable[[], pd.Timestamp]):
+    def __init__(self, sesion: requests.Session, reloj: Callable[[], pd.Timestamp]):
         self._sesion = sesion
-        self._equipos = equipos
         self._reloj = reloj
 
     def partidos(self) -> pd.DataFrame:
@@ -45,26 +44,15 @@ class FixtureDownloadFeed:
         df["temporada"] = f"{anio}/{anio + 1}"
         df = df.sort_values("inicio")
 
-        desconocidos = self._equipos.desconocidos(list(df["HomeTeam"]) + list(df["AwayTeam"]))
-        if desconocidos:
-            print(
-                "Advertencia: equipos no reconocidos en el diccionario de equipos "
-                f"(se omiten sus partidos): {sorted(desconocidos)}"
-            )
-            df = df[
-                df["HomeTeam"].map(self._equipos.es_conocido)
-                & df["AwayTeam"].map(self._equipos.es_conocido)
-            ]
-        return df
+        return df[mascara_conocidos(df["HomeTeam"], df["AwayTeam"], "fixturedownload")]
 
 
 class FixtureDownloadResultsProvider:
     """Partidos ya jugados con marcador, en el esquema canónico. Es la reserva
     de resultados de la actualización ligera."""
 
-    def __init__(self, feed: FixtureDownloadFeed, equipos: Equipos):
+    def __init__(self, feed: FixtureDownloadFeed):
         self._feed = feed
-        self._equipos = equipos
 
     def resultados(self) -> pd.DataFrame:
         df = self._feed.partidos()
@@ -74,20 +62,17 @@ class FixtureDownloadResultsProvider:
 
         goles_local = df["HomeTeamScore"].astype(int)
         goles_visitante = df["AwayTeamScore"].astype(int)
-        inicio_local = df["inicio"].dt.tz_convert("Europe/Madrid").dt.tz_localize(None)
+        inicio_local = a_madrid(df["inicio"])
         return pd.DataFrame(
             {
                 "temporada": df["temporada"],
                 "fecha_partido": inicio_local.dt.normalize(),
                 "hora_inicio": inicio_local.dt.strftime("%H:%M"),
-                "equipo_local": df["HomeTeam"].map(self._equipos.normalizar),
-                "equipo_visitante": df["AwayTeam"].map(self._equipos.normalizar),
+                "equipo_local": df["HomeTeam"].map(normalizar_equipo),
+                "equipo_visitante": df["AwayTeam"].map(normalizar_equipo),
                 "goles_local": goles_local.astype("Int64"),
                 "goles_visitante": goles_visitante.astype("Int64"),
-                "resultado_final": [
-                    "H" if g_local > g_visit else ("A" if g_local < g_visit else "D")
-                    for g_local, g_visit in zip(goles_local, goles_visitante)
-                ],
+                "resultado_final": [resultado(gl, gv) for gl, gv in zip(goles_local, goles_visitante)],
             },
             columns=COLUMNAS_RESULTADOS,
         ).reset_index(drop=True)
@@ -97,9 +82,8 @@ class FixtureDownloadNextMatchesProvider:
     """Próximos partidos de LaLiga: el calendario completo permite devolver
     los `limite` siguientes y no solo la próxima jornada."""
 
-    def __init__(self, feed: FixtureDownloadFeed, equipos: Equipos, reloj: Callable[[], pd.Timestamp]):
+    def __init__(self, feed: FixtureDownloadFeed, reloj: Callable[[], pd.Timestamp]):
         self._feed = feed
-        self._equipos = equipos
         self._reloj = reloj
 
     def obtener_proximos(self, limite: int | None = None) -> pd.DataFrame:
@@ -119,11 +103,8 @@ class FixtureDownloadNextMatchesProvider:
             return pd.DataFrame(columns=COLUMNAS)
         return pd.DataFrame(
             {
-                "fecha_partido": df["inicio"]
-                .dt.tz_convert("Europe/Madrid")
-                .dt.tz_localize(None)
-                .dt.normalize(),
-                "equipo_local": df["HomeTeam"].map(self._equipos.normalizar),
-                "equipo_visitante": df["AwayTeam"].map(self._equipos.normalizar),
+                "fecha_partido": a_madrid(df["inicio"]).dt.normalize(),
+                "equipo_local": df["HomeTeam"].map(normalizar_equipo),
+                "equipo_visitante": df["AwayTeam"].map(normalizar_equipo),
             }
         ).reset_index(drop=True)

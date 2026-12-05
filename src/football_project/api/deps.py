@@ -3,7 +3,7 @@ from functools import lru_cache
 import requests
 from fastapi import HTTPException
 
-from football_project.composicion import ahora_utc, crear_calendario
+from football_project.composicion import ahora_utc, crear_calendario, hoy_madrid
 
 from football_project.genai.client import LLMClient
 from football_project.genai.football_analyst import FootballAnalyst
@@ -47,6 +47,10 @@ def get_prediction_history_repository():
 def get_calendario():
     """Calendario completo de la temporada (para la simulación de la liga)."""
     return crear_calendario(requests.Session(), ahora_utc)
+
+
+def get_hoy():
+    return hoy_madrid()
 
 
 @lru_cache(maxsize=1)

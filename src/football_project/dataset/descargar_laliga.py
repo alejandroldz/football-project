@@ -8,14 +8,11 @@ from football_project.dataset.esquema import (
     MARCADOR,
     SOBRESCRIBIR_MARCADOR,
     fijar_tipos,
+    resultado,
 )
 from football_project.dataset.scripts.equipos import normalizar_equipo
 
 log = logging.getLogger(__name__)
-
-
-def _resultado(gl, gv):
-    return "H" if gl > gv else ("A" if gl < gv else "D")
 
 
 def combinar(
@@ -74,7 +71,7 @@ def combinar(
                         log.info("Marcador corregido %s", mensaje)
                         existente.at[i, MARCADOR[0]], existente.at[i, MARCADOR[1]] = nuevo
                         if "resultado_final" in existente.columns:
-                            existente.at[i, "resultado_final"] = _resultado(*nuevo)
+                            existente.at[i, "resultado_final"] = resultado(*nuevo)
                         # El descanso coherente con el nuevo marcador, si la
                         # fuente lo trae; si no, se deja como estaba.
                         if all(c in nuevos.columns for c in DESCANSO):
@@ -84,7 +81,7 @@ def combinar(
                                     int(g) for g in descanso
                                 ]
                                 if "resultado_descanso" in existente.columns:
-                                    existente.at[i, "resultado_descanso"] = _resultado(
+                                    existente.at[i, "resultado_descanso"] = resultado(
                                         int(descanso[0]), int(descanso[1])
                                     )
                         cambios = True

@@ -1,14 +1,16 @@
+from datetime import date
+
+from tests.fakes import reloj
 import pytest
 
 from football_project.dataset.factory import create_match_dataset_provider
 from football_project.dataset.providers.football_data import FootballDataMatchProvider
 from football_project.dataset.providers.mock import MockMatchDataProvider
 from football_project.dataset.providers.understat import UnderstatMatchProvider
-from football_project.dataset.scripts.equipos import Equipos
 
 
 def _crear(nombre):
-    return create_match_dataset_provider(nombre, object(), Equipos(), 2014)
+    return create_match_dataset_provider(nombre, object(), 2014, reloj(date(2026, 12, 5)))
 
 
 def test_create_mock_provider():
