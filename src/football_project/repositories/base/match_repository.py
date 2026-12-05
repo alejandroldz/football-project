@@ -4,10 +4,11 @@ from io import BytesIO
 import pandas as pd
 
 from football_project.repositories.interfaces.blob_store import BlobStore
+from football_project.repositories.interfaces.match_repository import MatchRepository
 
 
-class CsvMatchRepository:
-    """Partidos en un CSV guardado en cualquier almacén."""
+class BaseMatchRepository(MatchRepository):
+    """Toda la lógica de los partidos (CSV sobre un almacén). Los medios solo eligen el almacén."""
 
     def __init__(self, store: BlobStore, key: str):
         self.store = store

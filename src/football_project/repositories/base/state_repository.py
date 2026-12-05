@@ -1,8 +1,9 @@
 from football_project.repositories.interfaces.blob_store import BlobStore
+from football_project.repositories.interfaces.state_repository import StateRepository
 
 
-class StoreStateRepository:
-    """Documentos de texto pequeños bajo una carpeta de cualquier almacén."""
+class BaseStateRepository(StateRepository):
+    """Toda la lógica del estado (documentos de texto pequeños) sobre un almacén."""
 
     def __init__(self, store: BlobStore, base_dir: str = "data"):
         self.store = store

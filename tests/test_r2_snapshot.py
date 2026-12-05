@@ -68,9 +68,8 @@ def test_snapshot_round_trip_and_recovery_after_a_day(tmp_path):
 
 
 def test_factory_selects_r2_store(monkeypatch):
-    from football_project.repositories.stores.r2 import R2Store
+    from football_project.repositories.r2 import R2MatchRepository
 
-    monkeypatch.setattr(factory, "R2Repository", MemoryR2)
+    monkeypatch.setattr(factory, "R2Client", MemoryR2)
     monkeypatch.setattr(factory.DatabaseConfig, "PROVIDER", "r2")
-    assert isinstance(factory.create_store(), R2Store)
-    assert isinstance(factory.create_datos().raw.store, R2Store)
+    assert isinstance(factory.create_datos().raw, R2MatchRepository)
