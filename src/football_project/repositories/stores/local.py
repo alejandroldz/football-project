@@ -1,3 +1,5 @@
+import os
+import tempfile
 from pathlib import Path
 
 
@@ -14,9 +16,14 @@ class LocalStore:
     def write(self, key, data):
         path = self.root / key
         path.parent.mkdir(parents=True, exist_ok=True)
-        temporal = path.with_name(path.name + ".tmp")
-        temporal.write_bytes(data)
-        temporal.replace(path)  # escritura atómica: cada versión es un fichero nuevo
+        descriptor, temporal = tempfile.mkstemp(dir=path.parent, prefix=".escribiendo-")
+        try:
+            with os.fdopen(descriptor, "wb") as file:
+                file.write(data)
+            os.replace(temporal, path)  # atómica: cada versión es un fichero nuevo
+        except BaseException:
+            Path(temporal).unlink(missing_ok=True)
+            raise
 
     def stamp(self, key):
         path = self.root / key

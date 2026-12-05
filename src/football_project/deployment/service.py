@@ -38,9 +38,7 @@ def _datos(root: Path):
 
 
 def _cambios(nuevo: Path, viejo: Path) -> list:
-    """Archivos de data/ y models/ que difieren entre dos copias de trabajo.
-
-    """
+    """Archivos de data/ y models/ que difieren entre dos copias de trabajo."""
     cambios = []
     for folder in ("data", "models"):
         for path in (nuevo / folder).rglob("*"):
