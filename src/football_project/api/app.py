@@ -2,23 +2,26 @@ from datetime import date
 from contextlib import asynccontextmanager
 from asyncio import to_thread
 
-from football_project.api.cache import history as _history, summary
+from football_project.analitica.cache import Cache
 
 import pandas as pd
 from fastapi import FastAPI, Depends, HTTPException
 
-from football_project.api import analytics, history as history_stats
+from football_project.analitica import analytics
+from football_project.api import history as history_stats
 from football_project.api.deps import (
     get_analyst,
     get_goals_manifest,
     get_calendario,
     get_hoy,
     get_goals_predictor,
+    get_goals_predictor_or_none,
     get_llm_client,
     get_next_matches_repository,
     get_prediction_history_repository,
     get_predictor,
     get_raw_repository,
+    predictor_de,
     get_repository,
 )
 from football_project.api.schemas import (
@@ -30,6 +33,7 @@ from football_project.api.schemas import (
     PredictIn,
 )
 from football_project.genai.agent import FootballAgent
+from football_project.genai.football_analyst import FootballAnalyst
 from football_project.genai.client import LLMError, LLM_UNAVAILABLE
 from football_project.ml_1x2.contracts.contracts import MatchPrediction, MatchRequest
 from football_project.ml_goals.contracts.contracts import GoalsPrediction, GoalsRequest
@@ -67,25 +71,29 @@ def _require_analysis(analyze, *args):
         raise HTTPException(status_code=503, detail=LLM_UNAVAILABLE) from exc
 
 
-def _goals_predictor_or_none():
-    try:
-        return get_goals_predictor()
-    except HTTPException:
-        return None  # sin modelo de goles el chat sigue sin esas tools
-
-
 def _to_date(value) -> date:
     return pd.to_datetime(value).date()
 
 
-def create_app() -> FastAPI:
+def create_app(datos, llm, calendario=None) -> FastAPI:
+    """La API. `datos` (repositorios), `llm` y `calendario` los compone api/main; aquí solo se usan."""
+    analisis = Cache()
+    simulaciones = liga_cache.Simulaciones(analisis)
+    _history, summary = analisis.history, analisis.summary
+
     @asynccontextmanager
     async def lifespan(app):
-        loader = app.dependency_overrides.get(get_predictor, get_predictor)
-        await to_thread(loader)
+        precargar = app.dependency_overrides.get(get_predictor)
+        await to_thread(precargar) if precargar else await to_thread(predictor_de, app)
         yield
 
     app = FastAPI(title="LaLiga_Insights", version="0.1.0", lifespan=lifespan)
+    app.state.datos = datos
+    app.state.llm = llm
+    app.state.analyst = FootballAnalyst(llm)
+    app.state.calendario = calendario
+    app.state.analisis = analisis  # cachés de esta app: otra create_app no las comparte
+    app.state.simulaciones = simulaciones
 
     @app.get("/", tags=["health"])
     @app.get("/health", tags=["health"])
@@ -296,7 +304,7 @@ def create_app() -> FastAPI:
         """Montecarlo de lo que queda de liga con el calendario real y el modelo de goles."""
         n = max(1_000, min(n, liga_cache.MAX_SIMULACIONES))
         try:
-            return liga_cache.simulacion(repository, raw, predictor, n, calendario, hoy)
+            return simulaciones.simulacion(repository, raw, predictor, n, calendario, hoy)
         except Exception as exc:
             raise HTTPException(status_code=503, detail=f"Simulación no disponible: {exc}") from exc
 
@@ -433,6 +441,7 @@ def create_app() -> FastAPI:
         predictor=Depends(get_predictor),
         next_repo=Depends(get_next_matches_repository),
         llm=Depends(get_llm_client),
+        goals_predictor=Depends(get_goals_predictor_or_none),
         history_repo=Depends(get_prediction_history_repository),
     ):
         """Mantener conversación libre con el agente de fútbol (usa FootballAgent + tools)."""
@@ -441,7 +450,7 @@ def create_app() -> FastAPI:
             repository=repository,
             predictor=predictor,
             next_repository=next_repo,
-            goals_predictor=_goals_predictor_or_none(),
+            goals_predictor=goals_predictor,
             history_repository=history_repo,
         )
         messages = [m.model_dump() for m in payload.messages]
@@ -456,4 +465,3 @@ def create_app() -> FastAPI:
     return app
 
 
-app = create_app()
