@@ -7,13 +7,19 @@ predecir el resultado 1X2.
 
 ## Datos
 
-La fuente principal es [Football-Data.co.uk](https://www.football-data.co.uk/).
-Los datos de xG pueden completarse con [Understat](https://understat.com/).
+El histórico sale de [Football-Data.co.uk](https://www.football-data.co.uk/)
+(resultados, estadísticas, xG y cuotas). Los resultados recientes entre
+descargas completas salen de [football-data.org](https://www.football-data.org/)
+y, si falla, de [Fixture Download](https://fixturedownload.com/), que también
+da el calendario. [Understat](https://understat.com/) es un proveedor opcional
+de xG que no se usa por defecto. Por qué se usan así: ver
+[Decisiones de diseño](#decisiones-de-diseño).
 
 ### Licencia y uso de los datos
 
 - **Football-Data.co.uk** aporta resultados, estadísticas y cuotas históricas, además de cuotas para partidos futuros. Su política permite el uso personal y la investigación académica con descargas manuales o automatización ligera, hasta dos veces por semana. También restringe el uso comercial y los proyectos de entrenamiento de IA con descargas intensivas. La política no concede un permiso explícito para redistribuir sus CSV. [Política de uso de Football-Data.co.uk](https://football-data.co.uk/contact.php)
-- **Fixture Download** aporta el calendario por defecto. Sus términos permiten la descarga para uso personal y no comercial y restringen la republicación sin permiso escrito. [Términos de Fixture Download](https://fixturedownload.com/terms)
+- **football-data.org** (plan gratis) aporta los resultados de la actualización ligera. Exige una clave propia (`FOOTBALL_DATA_API_KEY`), que no puede estar en repositorios de código abierto, permite 10 llamadas por minuto en el plan gratis y obliga a mostrar en la web o la app el texto "Football data provided by the Football-Data.org API" (sale al pie de la página Modelo). [Condiciones de football-data.org](https://www.football-data.org/client/register)
+- **Fixture Download** aporta el calendario por defecto y es la reserva de resultados de la ligera. Sus términos permiten la descarga para uso personal y no comercial y restringen la republicación sin permiso escrito. [Términos de Fixture Download](https://fixturedownload.com/terms)
 - **Understat** es una fuente opcional de xG. No he podido verificar una licencia abierta para redistribuir sus datos. [Understat](https://understat.com/)
 - **The Odds API** es una fuente opcional de cuotas. Sus términos permiten mostrar los datos en una aplicación, calcular valores derivados y entrenar modelos. Prohíben revender las cuotas como un servicio de datos. [Términos de The Odds API](https://the-odds-api.com/terms-and-conditions.html)
 
@@ -28,17 +34,22 @@ El despliegue se actualiza solo en dos modos:
   modelos ya entrenados y las cuotas guardadas. No descarga de
   Football-Data ni reentrena. Los resultados salen de football-data.org
   (requiere `FOOTBALL_DATA_API_KEY`; sin clave se omite) y, si falla o
-  responde vacío, de fixturedownload. Corre con la web en marcha (solo se
-  para la API, que se recupera sola): si nada cambió, no publica nada.
+  responde vacío, de fixturedownload. Corre con la web en marcha. Antes de
+  empezar hace una comprobación barata (una llamada): si no hay resultados
+  nuevos, no toca nada. Solo si los hay, para la API unos segundos mientras
+  trabaja (Streamlit sigue vivo) y la vuelve a arrancar al terminar. Si nada
+  cambió, no publica nada.
 - **Completa** (semanal): cada `DIAS_REENTRENO` días desde la última,
   descarga la temporada actual de Football-Data (estadísticas y xG incluidos), reentrena
-  los modelos y renueva las cuotas. Es la única que muestra el aviso de
-  mantenimiento. Cadencia configurable con `DIAS_REENTRENO` (7 por
+  los modelos y renueva las cuotas. Es la única que para la web y muestra el
+  aviso de mantenimiento. Cadencia configurable con `DIAS_REENTRENO` (7 por
   defecto) y forzable con `FORCE_FULL=true`.
 
 Los datos nuevos nunca pisan los guardados: un partido existente solo rellena
-valores vacíos; si el marcador difiere, gana Football-Data en la descarga
-completa y el cambio queda registrado en el log.
+valores vacíos. Si el marcador difiere, la ligera conserva el guardado y la
+descarga completa deja ganar a Football-Data (y el cambio queda en el log).
+Un partido que entra por la ligera lleva solo el marcador: sus estadísticas y
+xG se rellenan en la siguiente completa.
 
 El pipeline calcula:
 
@@ -75,12 +86,18 @@ copy .env.example .env
 
 El proyecto está separado en capas sencillas:
 
-- **Dataset** (`dataset/`): descarga y prepara los partidos. Sus providers son
-  `football_data` y `understat`.
-- **Repositories** (`repositories/`): lee los datos preparados. Actualmente
-  usa el provider `csv`.
-- **ML 1X2** (`ml_1x2/`) y **ML goles** (`ml_goals/`): entrenan los modelos (`MatchTrainer`, `GoalsTrainer`) y realiza inferencias
-  (`MatchPredictor`).
+- **Dataset** (`dataset/`): descarga y prepara los partidos. Sus providers
+  completos son `football_data` y `understat`. Los resultados de la ligera
+  salen de una cadena fija: `football_data_org` y, si falla o viene vacío,
+  `fixture_download`.
+- **Repositories** (`repositories/`): leen y escriben datos, estado y
+  modelos. Cada repositorio trabaja sobre un almacén de bytes (`stores/`:
+  carpeta local, Cloudflare R2 o memoria). Los modelos se guardan con
+  `joblib`.
+- **Next matches** (`next_matches/`): calendario y cuotas de próximos partidos.
+- **Deployment** (`deployment/`): servicio de Render (web, actualización,
+  publicación en R2 y página de mantenimiento).
+- **ML 1X2** (`ml_1x2/`) y **ML goles** (`ml_goals/`): entrenan los modelos y hacen las inferencias.
 - **GenAI** (`genai/`): genera respuestas sobre una predicción. Sus providers
   son `groq`, `huggingface`, `nvidia` y `mock`.
 - **Pipeline de calidad** (`loader.py`, `validate.py`, `metrics.py` y
@@ -194,7 +211,7 @@ copy .env.example .env
 
 ```text
 football-project/
-├── .github/workflows/ci.yml
+├── .github/workflows/{ci.yml,pipeline-legacy.yml}
 ├── data/
 │   ├── raw/laliga.csv
 │   ├── raw/laliga_elo.csv
@@ -219,13 +236,21 @@ football-project/
 │   │   ├── devig.py
 │   │   ├── interfaces/match_data_provider.py
 │   │   ├── providers/football_data.py
+│   │   ├── providers/football_data_org.py
+│   │   ├── providers/resultados.py   (cadena de resultados)
 │   │   ├── providers/understat.py
 │   │   └── scripts/{elo.py,equipos.py,metricas_acumuladas.py}
+│   ├── next_matches/        (calendario y cuotas de próximos partidos)
+│   ├── deployment/{service.py,update.py,maintenance.py}
+│   ├── pipeline.py
 │   ├── repositories/
 │   │   ├── config.py
-│   │   ├── factory.py
-│   │   ├── interfaces/match_repository.py
-│   │   └── providers/csv_repository.py
+│   │   ├── datos.py         (repositorios que recibe la actualización)
+│   │   ├── factory.py       (único punto donde se eligen)
+│   │   ├── snapshot.py      (versiones y puntero en R2)
+│   │   ├── interfaces/
+│   │   ├── providers/       (CSV, historial, modelos joblib, estado, R2)
+│   │   └── stores/          (local, r2, memory)
 │   ├── ml_goals/            (misma estructura que ml_1x2, modelo de goles)
 │   ├── ml_1x2/
 │   │   ├── train.py
@@ -273,14 +298,19 @@ falló (`failing`). No es un test adicional ni sustituye a ejecutar pytest.
 
 ## Actualización automática
 
-En Render, un proceso del contenedor comprueba si han pasado 24 horas desde la última publicación correcta en Cloudflare R2. Si toca, ejecuta el pipeline sobre una copia de trabajo. Al arrancar tras una pausa o un reinicio, hace la misma comprobación. Si una ejecución falla, conserva la versión anterior y lo vuelve a intentar después de una hora.
-
-Cada ejecución descarga el histórico de forma incremental, incorpora los resultados nuevos y regenera el calendario y las predicciones. El modelo se reentrena cuando hay datos nuevos o falta un modelo.
+En Render, un proceso del contenedor (`deployment/service.py`) revisa cada 60 segundos si toca actualizar. Al arrancar actualiza enseguida. Después repite la ligera cada `MINUTOS_ENTRE_LIGERAS` minutos y, cuando han pasado `DIAS_REENTRENO` días desde la última completa, hace la completa (ver [Actualización continua](#actualización-continua)). La actualización trabaja sobre una copia de trabajo y, solo si algo cambió, publica una versión nueva en Cloudflare R2. Si una ejecución falla, conserva la versión anterior y lo vuelve a intentar pasada una hora. El pipeline también tiene un tiempo máximo de 30 minutos.
 
 Para ejecutar el pipeline sobre los archivos locales:
 
 ```bash
 uv run python -m football_project.pipeline
+```
+
+Para forzar a mano la actualización completa o la ligera sobre los archivos locales:
+
+```bash
+FORCE_FULL=true uv run python -m football_project.deployment.update
+UPDATE_COMPLETO=false uv run python -m football_project.deployment.update
 ```
 
 ## Modelo sklearn y métricas
@@ -394,7 +424,69 @@ Cada repositorio R2 lee y escribe sus propios archivos en el bucket. El pipeline
 
 - Render detiene la instancia tras 15 minutos sin peticiones. El monitor reduce las pausas por inactividad, aunque todavía puede haber reinicios. R2 conserva el estado entre arranques. [Render Free](https://render.com/docs/free)
 - Una instancia activa durante un mes de 31 días consume 744 de las 750 horas gratuitas del workspace. Los demás servicios gratuitos del mismo workspace también cuentan para esa cuota. [Cuota mensual](https://render.com/docs/free#monthly-usage-limits)
-- Streamlit, FastAPI y el pipeline comparten los 512 MB del servicio gratuito. Falta medir un reentrenamiento real con la web abierta en Render. [Recursos del plan gratuito](https://render.com/articles/from-side-project-to-production-scaling-your-first-app)
+- Streamlit, FastAPI y el pipeline comparten los 512 MB del servicio gratuito. Por eso la actualización ligera para la API mientras trabaja y la completa para toda la web. Detalle en [Decisiones de diseño](#decisiones-de-diseño). [Recursos del plan gratuito](https://render.com/articles/from-side-project-to-production-scaling-your-first-app)
+- Las versiones viejas de R2 no se borran solas.
+
+## Decisiones de diseño
+
+### Por qué no se usa Football-Data.co.uk para todo
+
+Es la única fuente con estadísticas, xG y cuotas, y por eso es la base del histórico. Pero publica los resultados con días de retraso (el 29 de noviembre de 2026 seguía en el 23) y su política solo permite una automatización ligera, hasta dos veces por semana. Por eso se usa una vez por semana, en la actualización completa. Los resultados de entre semana vienen de otra fuente.
+
+### Por qué football-data.org primero y Fixture Download de respaldo
+
+- **football-data.org** tiene condiciones claras: clave propia, atribución visible y 10 llamadas por minuto. No prohíbe guardar los marcadores, aunque tampoco lo autoriza de forma expresa. La actualización ligera gasta una sola llamada, así que va muy por debajo del límite. En una prueba del 5 de diciembre de 2026 el plan gratis llevaba menos de 24 horas de retraso. Solo se guarda el marcador final.
+- **Fixture Download** no necesita clave, pero sus términos son más estrictos: uso personal y no comercial, sin republicar sin permiso escrito. Por eso queda de respaldo.
+- La cadena (`dataset/providers/resultados.py`) prueba las fuentes en ese orden y pasa a la siguiente si una falla o devuelve la tabla vacía. Sin `FOOTBALL_DATA_API_KEY`, football-data.org se omite y solo se usa Fixture Download.
+- El orden está fijo en el código, sin variable de entorno.
+
+### Memoria en Render Free (512 MB)
+
+Streamlit, FastAPI y el trabajo de actualización juntos no caben. En una medición en Render: la API ocupa unos 242 MB, Streamlit unos 56 MB y la actualización unos 246 MB, 544 MB en total. Por eso:
+
+- La ligera hace antes una comprobación barata. Si no hay resultados nuevos, no copia nada ni para la API.
+- Si los hay, para solo la API mientras trabaja. Streamlit sigue vivo y la API vuelve al terminar.
+- La completa, que reentrena y es más pesada, para también la web y muestra la página de mantenimiento.
+- Los hilos de cálculo se limitan a uno (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`) y se devuelve la memoria al sistema tras recalcular las features.
+
+### Ligera cada 30 minutos y completa cada semana
+
+- **Ligera** (`MINUTOS_ENTRE_LIGERAS`, 30 por defecto): añade resultados con marcador, recalcula Elo y métricas, y predice con los modelos ya entrenados. Es barata: una llamada y pandas sobre CSV pequeños, sin reentrenar.
+- **Completa** (`DIAS_REENTRENO`, 7 por defecto): descarga la temporada de Football-Data, rellena estadísticas y xG, renueva cuotas y reentrena.
+- Recalcular todo cada 30 minutos daría datos más frescos, pero choca con el límite de memoria, con la política de Football-Data.co.uk y obligaría a parar la API cada vez. La completa semanal deja los datos consistentes.
+
+### Por qué no se escribe directo en R2
+
+Cada actualización trabaja sobre una copia de trabajo. Si algo cambió, sube todos los archivos a una carpeta nueva (`football/versions/<id>/`) y mueve un único puntero (`football/current.json`) con una escritura condicional por ETag. Las versiones publicadas no se modifican nunca.
+
+R2 no permite cambiar varios archivos a la vez de forma atómica. Escribir directo dejaría unos segundos con un archivo nuevo y otro viejo (por ejemplo, el partido ya en el historial pero todavía en próximos). Con el puntero, la API ve la versión vieja completa o la nueva completa. El coste es que la API se reinicia para leer la versión nueva, y que las versiones viejas se acumulan en el bucket.
+
+### Repositorios inyectados
+
+La actualización recibe un objeto `Datos` con los repositorios de histórico, Elo, features, próximos partidos, estado e historial, y una función para los modelos (`repositories/datos.py`). Solo `repositories/factory.py` decide cuáles. Los repositorios trabajan sobre un almacén de bytes con tres operaciones (leer, escribir y una marca de cambio), así que el mismo código sirve con una carpeta local (CSV), con R2 o con un almacén en memoria. Cambiar de uno a otro no toca la lógica.
+
+Límites actuales: los modelos solo tienen repositorio `joblib` y el servicio de despliegue sigue conociendo R2 y CSV a la vez para publicar versiones.
+
+### Backtest: por qué valen las features atrasadas hasta una semana
+
+Entre completas, un partido nuevo no tiene xG, tiros ni córners, así que las features llevan hasta una semana de retraso. Para ver cuánto importa, se compararon features completas con features con el xG vacío en 194 partidos de este año, con los modelos sin cuotas:
+
+| Modelo | Log-loss con features completas | Con xG vacío |
+|--------|------|------|
+| 1X2 sin cuotas | 0,9236 | 0,9299 |
+| Goles (más de 2,5) | 0,6386 | 0,6412 |
+
+Es un empeoramiento de unos 0,006 de log-loss en el 1X2 (antes se estimó en 0,005) y de 0,003 en goles, y las predicciones se mueven menos de 0,5 puntos porcentuales. El pronóstico cambia en un 1 o 2 % de los partidos. Dos matices: los modelos ya habían visto esos partidos al entrenar, así que los valores absolutos son optimistas (la diferencia entre variantes sí es válida), y no se probó la variante con cuotas. Este backtest no está en el repositorio.
+
+### Limitaciones conocidas
+
+- El xG, los tiros y los córners solo llegan con la completa semanal. Un partido recién jugado entra solo con marcador y esos campos quedan vacíos hasta 7 días aproximadamente.
+- El xG sale de las columnas de Football-Data.co.uk. Understat es opcional, no se usa por defecto y no se ha verificado una licencia para redistribuir sus datos. El 5 de diciembre de 2026 estaba caído.
+- La ligera no actualiza cuotas: reutiliza las guardadas, y los partidos sin cuota usan el modelo sin cuotas.
+- Si football-data.org y Fixture Download fallan, la ligera lo registra y no actualiza hasta el siguiente ciclo.
+- El plan gratis de football-data.org tiene retraso (menos de 24 h en la prueba) y un límite de 10 llamadas por minuto.
+- Un partido que llega por la ligera con un marcador distinto al guardado no lo cambia. Solo la completa corrige marcadores.
+- Las versiones antiguas de R2 no se borran solas.
 
 ## Qué haré en el Proyecto III
 
@@ -405,11 +497,7 @@ Para el Proyecto III quiero que el proyecto se pueda usar semana a semana, desde
 - **Historial de predicciones.** Guardo las predicciones 1X2 y de goles antes de conocer el resultado. Cuando llegan los marcadores, la API cruza los datos y muestra qué se acertó. Esto permite revisar las predicciones publicadas en su momento y seguir la evolución del modelo.
 - **API y aplicación.** He añadido FastAPI para exponer datos, métricas y predicciones, y Streamlit para consultar la jornada, cada partido, los goles, la clasificación, los equipos, la liga, el modelo y el historial. La API y la interfaz se ejecutan en servicios separados y he añadido caché para evitar lecturas y cálculos repetidos.
 - **Analista y chat.** He integrado las explicaciones y el análisis de apuestas en la página de partido mediante la API. El chat usa herramientas del proyecto para consultar datos y combinar las predicciones 1X2 y de goles. Uso `mock` por defecto para poder probar todo sin credenciales y mantengo la predicción disponible aunque falle el proveedor de lenguaje.
-- **Actualización y despliegue.** Un solo servicio ejecuta Streamlit, FastAPI y la actualización diaria. R2 conserva los datos y modelos aunque el disco local de Render se borre. [Despliegue en Render](#despliegue-en-render)
+- **Actualización y despliegue.** Un solo servicio ejecuta Streamlit, FastAPI y la actualización (ligera cada 30 minutos y completa semanal). R2 conserva los datos y modelos aunque el disco local de Render se borre. [Despliegue en Render](#despliegue-en-render)
 - **Pruebas e instalación.** He ampliado las pruebas de CI para cubrir datos, modelos, calendario, API, analista, historial y pipeline. He añadido `requirements.txt` para poder instalar las dependencias con `pip` y he documentado las fuentes y sus condiciones de uso.
 
 Para cerrar el Proyecto III, quiero comprobar en Render que la actualización y el siguiente arranque recuperan juntos el calendario, el historial y los modelos, y comparar con más jornadas las predicciones con cuotas, sin cuotas y las probabilidades del mercado. Antes de activar la publicación automática con datos de terceros, queda confirmar que las fuentes permiten el uso y la redistribución previstos.
-
-
-
-
