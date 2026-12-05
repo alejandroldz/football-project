@@ -180,7 +180,7 @@ def test_worker_registra_la_clave_del_partido_duplicado(tmp_path, monkeypatch, c
     monkeypatch.chdir(tmp_path)
     for path in ('data/raw', 'data/processed'):
         Path(path).mkdir(parents=True)
-    old = pd.DataFrame({'fecha_partido': ['2025-01-01'], 'equipo_local': ['A'], 'equipo_visitante': ['B']})
+    old = pd.DataFrame({'temporada': ['2024/2025'], 'fecha_partido': ['2025-01-01'], 'equipo_local': ['A'], 'equipo_visitante': ['B']})
     old.to_csv(DatasetConfig.OUTPUT_RAW, index=False)
     old.to_csv(DatasetConfig.OUTPUT_FEATURES, index=False)
     duplicado = pd.concat([old, old], ignore_index=True)

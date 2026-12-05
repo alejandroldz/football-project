@@ -103,3 +103,14 @@ def test_sin_cambios():
     df, cambios = combinar(existente, existente, marcador=CONSERVAR_MARCADOR)
     assert cambios is False
     assert len(df) == 1
+
+
+def test_partido_aplazado_es_el_mismo_partido():
+    existente = pd.DataFrame([_base()])
+    movido = pd.DataFrame([_base(fecha_partido=pd.Timestamp("2026-12-20"))])
+    df, cambios = combinar(existente, movido, marcador=SOBRESCRIBIR_MARCADOR)
+    assert cambios is True and len(df) == 1
+    assert df.iloc[0]["fecha_partido"] == pd.Timestamp("2026-12-20")
+    df, cambios = combinar(existente, movido, marcador=CONSERVAR_MARCADOR)
+    assert cambios is False and len(df) == 1
+    assert df.iloc[0]["fecha_partido"] == pd.Timestamp("2026-11-29")
