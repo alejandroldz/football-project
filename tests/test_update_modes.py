@@ -7,14 +7,13 @@ import pytest
 
 from football_project.deployment import update as update_mod
 from football_project.deployment.update import toca_completo
-from football_project.repositories.factory import create_model_repository
-from tests.fakes import state_repo
+from tests.fakes import model_repo, state_repo
 
 
 def _toca(root):
     return toca_completo(
         state_repo(Path(root) / "data"),
-        create_model_repository(Path(root) / "models"),
+        model_repo(root, "models"),
     )
 
 
@@ -125,7 +124,7 @@ def test_ligero_reentrena_si_falta_el_modelo(tmp_path, monkeypatch):
     for path in ('data/raw', 'data/processed', 'data/next', 'models'):
         Path(path).mkdir(parents=True)
     Path('models/manifest.json').write_text('{"name":"existing", "version":"2"}')
-    for carpeta in ('models/goals', 'models/goals/sin_cuotas'):
+    for carpeta in ('goals', 'goals/sin_cuotas'):
         create_model_repository(carpeta).save({}, {})
     # Falta models/model.joblib: el 1X2 debe entrenarse aunque sea ligero.
     old = pd.DataFrame({'fecha_partido': ['2025-01-01'], 'equipo_local': ['barcelona'],

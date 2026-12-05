@@ -10,6 +10,9 @@ from football_project.repositories.providers.csv_prediction_history_repository i
     CsvPredictionHistoryRepository,
 )
 from football_project.repositories.providers.csv_repository import CsvMatchRepository
+from football_project.repositories.providers.store_model_repository import (
+    StoreModelRepository,
+)
 from football_project.repositories.providers.store_state_repository import (
     StoreStateRepository,
 )
@@ -27,6 +30,18 @@ def next_repo(folder):
 
 def history_repo(folder, **kwargs):
     return CsvPredictionHistoryRepository(LocalStore(folder), "predictions.csv", **kwargs)
+
+
+def model_repo(folder, prefix="m"):
+    return StoreModelRepository(LocalStore(folder), prefix)
+
+
+def datos_modelos(folder, historial=None):
+    """Datos mínimos con modelos 1x2 en `folder` y `folder/sin_cuotas`."""
+    from types import SimpleNamespace
+
+    prefijos = {"1x2": ".", "1x2/sin_cuotas": "sin_cuotas"}
+    return SimpleNamespace(modelos=lambda modelo: model_repo(folder, prefijos[modelo]), historial=historial)
 
 
 def state_repo(folder):

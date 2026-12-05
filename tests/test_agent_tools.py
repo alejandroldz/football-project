@@ -3,7 +3,8 @@ import pandas as pd
 from football_project.genai.agent import Agent
 from football_project.genai.providers.mock import MockProvider
 from football_project.repositories.factory import create_repository
-from football_project.ml_1x2.predictor import Predictor
+from football_project.ml_1x2.predictor import cargar_predictor
+from football_project.repositories.factory import create_datos
 
 
 def test_query_matches_filter():
@@ -35,12 +36,11 @@ def test_compare_and_h2h():
 
 
 def test_modelos_cargan():
-    for carpeta in ("models", "models/sin_cuotas"):
-        Predictor(model_path=f"{carpeta}/model.joblib", manifest_path=f"{carpeta}/manifest.json")
+    assert cargar_predictor(create_datos()).sin_cuotas is not None
 
 
 def test_prediction_tool():
-    pred = Predictor(model_path="models/model.joblib", manifest_path="models/manifest.json")
+    pred = cargar_predictor(create_datos())
     manifest = pred.manifest
     fila = {c: 0.0 for c in manifest["feature_columns"]}
     fila.update({c: "V" for c in manifest.get("categorical_columns", [])})

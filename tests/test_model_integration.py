@@ -1,3 +1,4 @@
+from tests.fakes import model_repo
 import json
 from datetime import date
 
@@ -23,9 +24,7 @@ def test_model_bundle_loads_and_infers(tmp_path):
         encoding="utf-8",
     )
 
-    predictor = MatchPredictor(
-        tmp_path / "model.joblib", tmp_path / "manifest.json"
-    )
+    predictor = MatchPredictor(model_repo(tmp_path, "."))
     prediction = predictor.predict(
         pd.Series({
             "elo_local_pre": 2,

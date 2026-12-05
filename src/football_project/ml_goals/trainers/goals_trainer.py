@@ -12,25 +12,6 @@ from football_project.ml_goals.scoreline import goles_esperados
 from football_project.repositories.interfaces.match_repository import MatchRepository
 from football_project.repositories.interfaces.model_repository import ModelRepository
 
-MERCADO = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
-
-FEATURES = [
-    "elo_diferencia_ajustada_pre",
-    *MERCADO,
-    "goles_favor_media_10_local_pre",
-    "goles_contra_media_10_local_pre",
-    "goles_favor_media_10_visitante_pre",
-    "goles_contra_media_10_visitante_pre",
-    "xg_favor_media_10_local_pre",
-    "xg_contra_media_10_local_pre",
-    "xg_favor_media_10_visitante_pre",
-    "xg_contra_media_10_visitante_pre",
-    "goles_favor_media_casa_5_local_pre",
-    "goles_contra_media_casa_5_local_pre",
-    "goles_favor_media_fuera_5_visitante_pre",
-    "goles_contra_media_fuera_5_visitante_pre",
-]
-
 # Un modelo por equipo (goles_local, goles_visitante). Cada uno promedia una
 # regresión de Poisson regularizada y un XGBoost de Poisson (ver manifest).
 TARGETS = {"local": "goles_local", "visitante": "goles_visitante"}

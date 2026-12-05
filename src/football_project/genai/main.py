@@ -1,18 +1,12 @@
-from pathlib import Path
-
 from football_project.genai.agent import FootballAgent
 from football_project.genai.client import LLMClient
-from football_project.ml_1x2.predictor import Predictor
+from football_project.ml_1x2.predictor import cargar_predictor
 from football_project.repositories.factory import create_datos
 
 
 def build_agent() -> FootballAgent:
-    root = Path.cwd()
     datos = create_datos()
-    predictor = Predictor(
-        model_path=root / "models" / "model.joblib",
-        manifest_path=root / "models" / "manifest.json",
-    )
+    predictor = cargar_predictor(datos)
     return FootballAgent(
         llm=LLMClient(),
         repository=datos.features,

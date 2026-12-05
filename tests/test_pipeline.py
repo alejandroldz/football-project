@@ -99,7 +99,7 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
         Path('models/sin_cuotas').mkdir()
         for model_file in ('models/model.joblib', 'models/sin_cuotas/model.joblib'):
             Path(model_file).write_bytes(b'model')
-        for carpeta in ('models/goals', 'models/goals/sin_cuotas'):
+        for carpeta in ('goals', 'goals/sin_cuotas'):
             create_model_repository(carpeta).save({}, {})
     old = pd.DataFrame({'fecha_partido':['2025-01-01'], 'equipo_local':['Barcelona'],
                         'equipo_visitante':['Real Madrid'], 'resultado_final':['H'],
@@ -230,7 +230,7 @@ def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(tmp_path, monk
     Path('models/manifest.json').write_text('{"name":"existing", "version":"2"}')
     for model_file in ('models/model.joblib', 'models/sin_cuotas/model.joblib'):
         Path(model_file).write_bytes(b'model')
-    for carpeta in ('models/goals', 'models/goals/sin_cuotas'):
+    for carpeta in ('goals', 'goals/sin_cuotas'):
         create_model_repository(carpeta).save({}, {})
 
     old = pd.DataFrame({'fecha_partido': ['2025-01-01'], 'equipo_local': ['barcelona'],
