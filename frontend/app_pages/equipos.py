@@ -34,6 +34,7 @@ from common import (
     section,
     short_date,
     team,
+    team_extras,
     thousands,
     topbar,
 )
@@ -164,6 +165,22 @@ def ficha(equipos: list, nombres: list) -> None:
             ]
         )
         + "</div>"
+    )
+
+    extras = team_extras(profile.get("historial"))
+    st.html(
+        kpi_row(
+            [
+                ("Porterías a cero", extras["porterias_cero"], f"de {extras['partidos']} partidos",
+                 "Partidos de la temporada sin encajar gol"),
+                ("xG en casa", num(extras["xg_casa"]), "goles esperados por partido",
+                 "Goles esperados por partido como local"),
+                ("xG fuera", num(extras["xg_fuera"]), "goles esperados por partido",
+                 "Goles esperados por partido como visitante"),
+                ("Mejor racha", f"{extras['mejor_racha_victorias']}V", "victorias seguidas en la temporada"),
+                ("Sin perder", extras["sin_perder"], "partidos consecutivos actuales"),
+            ]
+        )
     )
 
     st.write("")
