@@ -386,7 +386,7 @@ def wait_for_backend(max_wait: float = 240, delay: float = 5):
         if remaining <= 0:
             break
         time.sleep(min(delay, remaining))
-    error = error or "El backend todavía no está listo."
+    error = error or "Los datos se están cargando, prueba en unos segundos."
     _log_probe(f"{API_URL}/health", deadline - max_wait, "wait_exhausted; last_health_error=see_previous_probe")
     return None, error
 

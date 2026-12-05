@@ -143,3 +143,13 @@ def test_ligero_reentrena_si_falta_el_modelo(tmp_path, monkeypatch):
     pipeline.update(completo=False)
 
     assert any('sin_cuotas' in p or p == 'models' for p in entrenados)
+
+
+def test_toca_completo_fichero_corrupto_usa_manifest(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path('data').mkdir()
+    Path('data/ultima_completa.txt').write_text('no es una fecha')
+    _manifest(tmp_path / 'models', datetime.now(timezone.utc) - timedelta(days=30))
+    assert toca_completo(tmp_path / 'models') is True
+    _manifest(tmp_path / 'models', datetime.now(timezone.utc) - timedelta(days=1))
+    assert toca_completo(tmp_path / 'models') is False
