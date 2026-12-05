@@ -663,6 +663,54 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
     _render_chart(option, height=height, alt="Evolución de la posición de cada equipo por jornada")
 
 
+def chart_leader_bands(series: list[dict], height: int = 360) -> None:
+    """Puntos del líder frente a las bandas de Champions (4.º) y descenso.
+
+    Se agrega en el front desde los puntos acumulados por jornada que
+    devuelve la API de evolución: en cada jornada, el máximo, el puntaje
+    del 4.º y el del primer equipo en puestos de descenso.
+    """
+    equipos = [s for s in series if s.get("puntos")]
+    if not equipos:
+        st.caption("Sin datos de puntos por jornada.")
+        return
+    total = len(equipos)
+    n = min(len(s["puntos"]) for s in equipos)
+    lider, banda_champions, banda_descenso = [], [], []
+    for i in range(n):
+        puntos = sorted((s["puntos"][i] for s in equipos), reverse=True)
+        lider.append(puntos[0])
+        banda_champions.append(puntos[min(3, total - 1)])
+        banda_descenso.append(puntos[min(total - 3, total - 1)])
+    jornadas = [f"J{i}" for i in range(1, n + 1)]
+
+    def linea(nombre, datos, color, area=False):
+        serie = {
+            "name": nombre,
+            "type": "line",
+            "smooth": 0.35,
+            "symbol": "circle",
+            "symbolSize": 5,
+            "data": datos,
+            "lineStyle": {"width": 2.2, "color": color},
+            "itemStyle": {"color": color},
+        }
+        if area:
+            serie["areaStyle"] = {"color": gradient(f"{color}22", f"{color}05")}
+        return serie
+
+    option = _base(legend=True)
+    option["grid"] = {"left": 8, "right": 18, "top": 34, "bottom": 8, "containLabel": True}
+    option["xAxis"] = {"type": "category", "boundaryGap": False, "data": jornadas, **_axis()}
+    option["yAxis"] = {"type": "value", "name": "Puntos", "nameTextStyle": {"color": MUTED}, **_axis()}
+    option["series"] = [
+        linea("Líder", lider, ACCENT, area=True),
+        linea("Banda Champions (4.º)", banda_champions, BLUE),
+        linea("Banda descenso", banda_descenso, RED),
+    ]
+    _render_chart(option, height=height, alt="Puntos del líder frente a las bandas de Champions y descenso")
+
+
 def chart_sim_boxplot(equipos: list[dict], height: int = 560) -> None:
     """Velas P5-P95 de la posición final simulada de cada equipo.
 
