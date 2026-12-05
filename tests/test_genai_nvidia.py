@@ -1,6 +1,13 @@
+import pytest
 from unittest.mock import MagicMock, patch
 
 from football_project.genai.providers.nvidia import NvidiaProvider
+
+
+@pytest.fixture(autouse=True)
+def _clave_falsa(monkeypatch):
+    monkeypatch.setenv('NVIDIA_API_KEY', 'clave-de-prueba')
+    monkeypatch.setenv('OPENAI_API_KEY', 'clave-de-prueba')
 
 
 def test_nvidia_provider_init():
