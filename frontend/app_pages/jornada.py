@@ -318,19 +318,6 @@ with st.expander("Vista de la jornada", icon=":material/bar_chart:"):
 from datetime import date as _date
 
 _hoy = _date.today().isoformat()
-_hay_partido_hoy = False
-for _p in (data or {}).get("partidos", []):
-    if str(_p.get("fecha")) == _hoy:
-        _hay_partido_hoy = True
-        break
-if _hay_partido_hoy:
-
-    @st.fragment(run_every=120)
-    def _tick():
-        st.caption("Hay fútbol hoy: los marcadores se actualizan solos durante los partidos.")
-
-    _tick()
-
 footer()
 
 mark_seen(PAGE)
