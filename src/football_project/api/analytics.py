@@ -171,6 +171,24 @@ def teams_index(df: pd.DataFrame) -> list[dict]:
     return rows
 
 
+def elo_history(df: pd.DataFrame, equipo: str) -> list[dict]:
+    """Serie histórica de Elo pre-partido de un equipo (más antiguo primero)."""
+    if not (_has(df, "elo_local_pre") and _has(df, "elo_visitante_pre")):
+        return []
+    matches = df[
+        (df["equipo_local"] == equipo) | (df["equipo_visitante"] == equipo)
+    ].sort_values("fecha_partido")
+    series = []
+    for row in matches.itertuples(index=False):
+        elo = row.elo_local_pre if row.equipo_local == equipo else row.elo_visitante_pre
+        value = _num(elo, 1)
+        fecha = _iso(row.fecha_partido)
+        if value is None or fecha is None:
+            continue
+        series.append({"fecha": fecha, "elo": value})
+    return series
+
+
 # ---------------------------------------------------------------------------
 # Clasificación
 # ---------------------------------------------------------------------------

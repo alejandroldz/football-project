@@ -265,3 +265,43 @@ def test_create_app_returns_fastapi():
 
     assert isinstance(app, FastAPI)
 
+
+class FakeEloRepository:
+    def get_all(self):
+        return pd.DataFrame(
+            {
+                "equipo_local": ["A", "B", "A"],
+                "equipo_visitante": ["B", "A", "B"],
+                "fecha_partido": ["2024-08-01", "2024-08-02", "2024-08-03"],
+                "temporada": ["2024/2025"] * 3,
+                "elo_local_pre": [1500.0, 1520.0, None],
+                "elo_visitante_pre": [1480.0, 1490.0, 1510.0],
+            }
+        )
+
+
+def test_elo_history_endpoint():
+    app = create_app()
+    app.dependency_overrides[deps.get_repository] = lambda: FakeEloRepository()
+    client = TestClient(app)
+    resp = client.get("/teams/A/elo-history")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["equipo"] == "A"
+    assert data["historial"] == [
+        {"fecha": "2024-08-01", "elo": 1500.0},
+        {"fecha": "2024-08-02", "elo": 1490.0},
+    ]
+    resp = client.get("/teams/Nope/elo-history")
+    assert resp.status_code == 200
+    assert resp.json()["historial"] == []
+
+
+def test_elo_history_sin_columnas_elo():
+    app = create_app()
+    app.dependency_overrides[deps.get_repository] = lambda: FakeRepository()
+    client = TestClient(app)
+    resp = client.get("/teams/A/elo-history")
+    assert resp.status_code == 200
+    assert resp.json()["historial"] == []
+

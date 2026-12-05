@@ -158,6 +158,11 @@ def create_app() -> FastAPI:
             season = sorted(seasons_team.unique())[-1]
             return analytics.team_profile(df, equipo, season, ultimos=ultimos)
 
+    @app.get("/teams/{equipo}/elo-history", tags=["analytics"])
+    def team_elo_history(equipo: str, repository=Depends(get_repository)):
+        """Serie histórica de Elo pre-partido de un equipo."""
+        return {"equipo": equipo, "historial": analytics.elo_history(_history(repository), equipo)}
+
     @app.get("/h2h/{local}/{visitante}", tags=["analytics"])
     def head_to_head(
         local: str, visitante: str, repository=Depends(get_repository)
