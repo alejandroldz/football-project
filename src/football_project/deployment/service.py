@@ -55,6 +55,20 @@ def _cambios(nuevo: Path, viejo: Path) -> list:
     return cambios
 
 
+def _hay_que_actualizar(root: Path, completa: bool) -> bool:
+    """Pre-chequeo barato de la ligera (1 llamada): sin marcadores nuevos no
+    se copia nada, no se para la API ni se lanza el worker. Si el chequeo
+    falla se considera que no hay novedades y se reintenta en el próximo
+    ciclo: la API nunca se para por un error del chequeo."""
+    if completa:
+        return True
+    try:
+        return hay_resultados_nuevos(root / DatasetConfig.OUTPUT_RAW)
+    except Exception:
+        logger.exception("No se pudo comprobar si hay resultados nuevos")
+        return False
+
+
 def stop(process):
     if process and process.poll() is None:
         process.terminate()
@@ -184,20 +198,9 @@ def main():
                                 os.getenv("FORCE_FULL", "").lower() == "true"
                                 or toca_completo(current)
                             )
-                            if not completa_en_curso:
-                                # Pre-chequeo barato (1 llamada): sin marcadores
-                                # nuevos no se copia nada, no se para la API ni
-                                # se lanza el worker.
-                                try:
-                                    novedades = hay_resultados_nuevos(
-                                        current / DatasetConfig.OUTPUT_RAW
-                                    )
-                                except Exception:
-                                    logger.exception("No se pudo comprobar si hay resultados nuevos")
-                                    novedades = False
-                                if not novedades:
-                                    proxima_actualizacion = now + intervalo_ligero
-                                    continue
+                            if not _hay_que_actualizar(current, completa_en_curso):
+                                proxima_actualizacion = now + intervalo_ligero
+                                continue
                             shutil.rmtree(staging, ignore_errors=True)
                             shutil.copytree(current, staging)
                             if completa_en_curso:
