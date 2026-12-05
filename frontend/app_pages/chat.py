@@ -85,7 +85,7 @@ if prompt:
 
     components.html(
         "<script>const d = window.parent.document;"
-        "const m = d.querySelector('[data-testid=\"stAppViewContainer\"]') || d.querySelector('section.main');"
+        "const m = d.querySelector('[data-testid=\"stMain\"]') || d.querySelector('section.main');"
         "if (m) { m.scrollTo({top: m.scrollHeight, behavior: 'smooth'}); }</script>",
         height=0,
     )
