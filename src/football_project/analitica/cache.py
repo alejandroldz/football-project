@@ -1,4 +1,5 @@
-"""Caché por versión del fichero, sin caducidad arbitraria. Una por app (vive en app.state)."""
+"""Caché por versión del fichero, sin caducidad arbitraria. Una por app (vive en app.state).
+Usa lru_cache acotado por instancia: guarda los últimos resultados, no crece sin límite."""
 from copy import deepcopy
 from functools import lru_cache
 from threading import RLock

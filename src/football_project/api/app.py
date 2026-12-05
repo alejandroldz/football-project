@@ -92,6 +92,8 @@ def create_app(datos, llm, calendario=None) -> FastAPI:
     app.state.llm = llm
     app.state.analyst = FootballAnalyst(llm)
     app.state.calendario = calendario
+    app.state.analisis = analisis  # cachés de esta app: otra create_app no las comparte
+    app.state.simulaciones = simulaciones
 
     @app.get("/", tags=["health"])
     @app.get("/health", tags=["health"])
