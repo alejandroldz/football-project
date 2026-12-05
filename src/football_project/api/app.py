@@ -2,12 +2,13 @@ from datetime import date
 from contextlib import asynccontextmanager
 from asyncio import to_thread
 
-from football_project.api.cache import history as _history, summary
+from football_project.analitica.cache import history as _history, summary
 
 import pandas as pd
 from fastapi import FastAPI, Depends, HTTPException
 
-from football_project.api import analytics, history as history_stats
+from football_project.analitica import analytics
+from football_project.api import history as history_stats
 from football_project.api.deps import (
     get_analyst,
     get_goals_manifest,

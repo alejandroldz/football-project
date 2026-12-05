@@ -3,12 +3,13 @@ from copy import deepcopy
 from functools import lru_cache
 from threading import RLock
 
-from football_project.api import analytics
+from football_project.analitica import analytics
 
 _lock = RLock()
 
 
 def version(repository):
+    """Marca del contenido: todo repositorio la da (stamp)."""
     return repository.stamp()
 
 
@@ -20,8 +21,6 @@ def _history(repository, stamp):
 def history(repository):
     stamp = version(repository)
     with _lock:
-        if stamp is None:
-            return analytics.prepare(repository.get_all())
         return _history(repository, stamp)
 
 
@@ -42,7 +41,4 @@ def _summary(repository, stamp, kind):
 def summary(repository, kind):
     stamp = version(repository)
     with _lock:
-        if stamp is None:
-            df = repository.get_all() if kind == 'metrics' else history(repository)
-            return _summarize(df, kind)
         return deepcopy(_summary(repository, stamp, kind))

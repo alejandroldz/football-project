@@ -1,7 +1,7 @@
 """Caché de la simulación: se recalcula solo si cambian los datos, el modelo o el día."""
 from threading import Lock
 
-from football_project.api.cache import history, version
+from football_project.analitica.cache import history, version
 from football_project.ml_liga.service import simular_temporada
 
 MAX_SIMULACIONES = 500_000

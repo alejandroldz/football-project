@@ -6,7 +6,8 @@ from unittest.mock import Mock
 import pandas as pd
 from fastapi.testclient import TestClient
 
-from football_project.api import cache, deps
+from football_project.analitica import cache
+from football_project.api import deps
 from football_project.api.app import create_app
 
 
