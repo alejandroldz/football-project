@@ -46,8 +46,13 @@ El despliegue se actualiza solo en dos modos:
   defecto) y forzable con `FORCE_FULL=true`.
 
 Los datos nuevos nunca pisan los guardados: un partido existente solo rellena
-valores vacíos. Si el marcador difiere, la ligera conserva el guardado y la
-descarga completa deja ganar a Football-Data (y el cambio queda en el log).
+valores vacíos. Dos excepciones: si el calendario de la fuente trae otra fecha
+u hora (partido aplazado), se corrigen con cualquier ejecución, y si el
+marcador difiere, la ligera conserva el guardado y la descarga completa deja
+ganar a Football-Data (y el cambio queda en el log). Un partido se identifica
+por temporada y equipos, así que un aplazado sigue siendo el mismo partido.
+Todas las horas de inicio están en hora de Madrid: la hora de Football-Data.co.uk
+(Reino Unido) se convierte al leerla.
 Un partido que entra por la ligera lleva solo el marcador: sus estadísticas y
 xG se rellenan en la siguiente completa.
 
@@ -91,9 +96,10 @@ El proyecto está separado en capas sencillas:
   salen de una cadena fija: `football_data_org` y, si falla o viene vacío,
   `fixture_download`.
 - **Repositories** (`repositories/`): leen y escriben datos, estado y
-  modelos. Cada repositorio trabaja sobre un almacén de bytes (`stores/`:
-  carpeta local, Cloudflare R2 o memoria). Los modelos se guardan con
-  `joblib`.
+  modelos. Hay cinco interfaces (`interfaces/`: partidos, próximos partidos,
+  historial de predicciones, estado y modelo) y una carpeta por medio en
+  `implementations/` (`csv/`, `r2/` y `memory/`), con una clase independiente
+  por interfaz. Los modelos se guardan con `joblib`.
 - **Next matches** (`next_matches/`): calendario y cuotas de próximos partidos.
 - **Deployment** (`deployment/`): servicio de Render (web, actualización,
   publicación en R2 y página de mantenimiento).
@@ -246,11 +252,16 @@ football-project/
 │   ├── repositories/
 │   │   ├── config.py
 │   │   ├── datos.py         (repositorios que recibe la actualización)
-│   │   ├── factory.py       (único punto donde se eligen)
+│   │   ├── factory.py       (único punto donde se elige el medio)
+│   │   ├── formato.py       (validar, unir y reglas del historial: funciones comunes)
+│   │   ├── ids_modelos.py   (identificadores de los modelos)
 │   │   ├── snapshot.py      (versiones y puntero en R2)
-│   │   ├── interfaces/
-│   │   ├── providers/       (CSV, historial, modelos joblib, estado, R2)
-│   │   └── stores/          (local, r2, memory)
+│   │   ├── interfaces/      (cinco: partidos, proximos, historial, estado, modelo)
+│   │   └── implementations/
+│   │       ├── csv/         (partidos.py, proximos.py, historial.py, estado.py, modelos.py, ficheros.py)
+│   │       ├── r2/          (los mismos cinco, más cliente.py y objetos.py)
+│   │       └── memory/      (los mismos cinco, para tests)
+│   ├── analitica/           (analytics.py y cache.py de la API)
 │   ├── ml_goals/            (misma estructura que ml_1x2, modelo de goles)
 │   ├── ml_1x2/
 │   │   ├── train.py
@@ -267,9 +278,9 @@ football-project/
 │       ├── interfaces/llm_provider.py
 │       └── providers/{groq.py,huggingface.py,mock.py,nvidia.py}
 │   ├── api/
-│   │   ├── app.py
+│   │   ├── app.py           (create_app(datos, llm, calendario))
 │   │   ├── deps.py
-│   │   ├── main.py
+│   │   ├── main.py          (crear(): compone datos, LLM y calendario; arranca uvicorn)
 │   │   └── schemas.py
 ├── frontend/
 │   ├── __init__.py
@@ -464,9 +475,13 @@ R2 no permite cambiar varios archivos a la vez de forma atómica. Escribir direc
 
 ### Repositorios inyectados
 
-La actualización recibe un objeto `Datos` con los repositorios de histórico, Elo, features, próximos partidos, estado e historial, y una función para los modelos (`repositories/datos.py`). Solo `repositories/factory.py` decide cuáles. Los repositorios trabajan sobre un almacén de bytes con tres operaciones (leer, escribir y una marca de cambio), así que el mismo código sirve con una carpeta local (CSV), con R2 o con un almacén en memoria. Cambiar de uno a otro no toca la lógica.
+La actualización y la API reciben un objeto `Datos` con los repositorios de histórico, Elo, features, próximos partidos, estado e historial, y una función para los modelos (`repositories/datos.py`). Solo `repositories/factory.py` decide el medio, según `DATABASE_PROVIDER`: `csv` (una carpeta), `r2` o `memory` (solo tests).
 
-Límites actuales: los modelos solo tienen repositorio `joblib` y el servicio de despliegue sigue conociendo R2 y CSV a la vez para publicar versiones.
+Hay una interfaz por tipo de dato y, por cada medio, una clase independiente que la implementa directamente: `CsvMatchRepository`, `R2MatchRepository`, `MemoryMatchRepository`, y así con los cinco tipos. No hay clase base ni almacén de bytes común. Cada clase lee y escribe lo suyo. Lo que es igual en todos los medios (validar, unir, reglas del historial, formato de los archivos) vive en funciones sueltas de `repositories/formato.py`, así que el formato publicado es idéntico en los tres. Lo que sí es propio de cada medio: la escritura atómica y el sello en carpeta (`csv/ficheros.py`), y la escritura condicional por ETag en R2 (`r2/objetos.py`).
+
+Un test de contrato recorre los tres medios con la misma lógica, y otro comprueba que carpeta y R2 publican los mismos bytes en las mismas rutas. Con eso, la lógica de encima no depende de qué medio se use. Igual con los proveedores externos: cada fábrica (datos, cuotas, LLM) es un diccionario nombre a proveedor. Los proveedores solo descargan y los repositorios solo guardan.
+
+Límites actuales: el servicio de despliegue sigue conociendo R2 y CSV a la vez para publicar versiones.
 
 ### Backtest: por qué valen las features atrasadas hasta una semana
 
@@ -486,7 +501,8 @@ Es un empeoramiento de unos 0,006 de log-loss en el 1X2 y de 0,003 en goles, y l
 - La ligera no actualiza cuotas: reutiliza las guardadas, y los partidos sin cuota usan el modelo sin cuotas.
 - Si football-data.org y Fixture Download fallan, la ligera lo registra y no actualiza hasta el siguiente ciclo.
 - El plan gratis de football-data.org tiene retraso (menos de 24 h en la prueba) y un límite de 10 llamadas por minuto.
-- Un partido que llega por la ligera con un marcador distinto al guardado no lo cambia. Solo la completa corrige marcadores.
+- Un partido que llega por la ligera con un marcador distinto al guardado no lo cambia. Solo la completa corrige marcadores. La ligera sí corrige la fecha y la hora de un partido aplazado.
+- En la web, un xG que falta se muestra como "—" y no se dibuja como 0.
 - Las versiones antiguas de R2 no se borran solas. Falta la regla de ciclo de vida de 30 días en Cloudflare (ver [Límites del plan gratuito](#límites-del-plan-gratuito)).
 - Pendiente: unificar la configuración en un único `Settings.from_env`. Hoy hay tres clases de configuración (datos, repositorios y modelo de lenguaje) que leen el entorno al importar.
 
