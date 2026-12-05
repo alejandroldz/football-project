@@ -4,7 +4,7 @@ import pandas as pd
 from fastapi.testclient import TestClient
 
 from football_project.api import deps
-from football_project.api.app import create_app
+from tests.fakes import app_de_prueba
 from football_project.ml_1x2.contracts.contracts import MatchPrediction
 
 
@@ -90,18 +90,12 @@ class FakeLLM:
 
 
 def _make_app(monkeypatch=None):
-    deps.get_predictor.cache_clear()
-    deps.get_analyst.cache_clear()
-    deps.get_llm_client.cache_clear()
     if monkeypatch is not None:
         monkeypatch.setattr(deps, "get_repository", lambda: FakeRepository())
         monkeypatch.setattr(
             deps, "get_next_matches_repository", lambda: FakeNextRepo()
         )
-        monkeypatch.setattr(deps, "get_predictor", lambda: FakePredictor())
-        monkeypatch.setattr(deps, "get_analyst", lambda: FakeAnalyst())
-        monkeypatch.setattr(deps, "get_llm_client", lambda: FakeLLM())
-    app = create_app()
+    app = app_de_prueba()
     app.dependency_overrides[deps.get_repository] = lambda: FakeRepository()
     app.dependency_overrides[
         deps.get_next_matches_repository
@@ -261,7 +255,7 @@ def test_chat_endpoint_empty(monkeypatch):
 
 
 def test_create_app_returns_fastapi():
-    app = create_app()
+    app = app_de_prueba()
     from fastapi import FastAPI
 
     assert isinstance(app, FastAPI)
@@ -285,7 +279,7 @@ class FakeEloRepository:
 
 
 def test_elo_history_endpoint():
-    app = create_app()
+    app = app_de_prueba()
     app.dependency_overrides[deps.get_repository] = lambda: FakeEloRepository()
     client = TestClient(app)
     resp = client.get("/teams/A/elo-history")
@@ -309,10 +303,18 @@ def test_elo_history_endpoint():
 
 
 def test_elo_history_sin_columnas_elo():
-    app = create_app()
+    app = app_de_prueba()
     app.dependency_overrides[deps.get_repository] = lambda: FakeRepository()
     client = TestClient(app)
     resp = client.get("/teams/A/elo-history")
     assert resp.status_code == 200
     assert resp.json()["historial"] == []
 
+
+
+def test_main_compone_la_api():
+    from football_project.api.main import crear
+
+    app = crear()
+    assert app.state.datos.raw is not None and app.state.llm is not None
+    assert app.state.analyst is not None

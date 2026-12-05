@@ -107,3 +107,12 @@ def proveedores(**partes):
     base = dict(partidos=None, resultados=None, proximos=None, cuotas=None,
                 reloj=reloj("2026-12-05 12:00"), anio_inicio=2014)
     return Proveedores(**{**base, **partes})
+
+
+def app_de_prueba(datos=None, llm=None):
+    """La API con datos en memoria; los tests cambian lo que necesiten con dependency_overrides."""
+    from football_project.api.app import create_app
+    from football_project.genai.client import LLMClient
+    from tests.memoria import datos_en_memoria
+
+    return create_app(datos or datos_en_memoria(), llm or LLMClient())

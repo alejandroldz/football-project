@@ -98,7 +98,7 @@ def main():
                 "R2_PREFIX": prefix,
                 "DATABASE_PROVIDER": "r2",
             }
-        return start("uvicorn", "football_project.api.app:create_app", "--factory",
+        return start("uvicorn", "football_project.api.main:crear", "--factory",
                      "--host", "127.0.0.1", "--port", API_PORT, cwd=snapshot, env=api_env)
 
     with TemporaryDirectory(prefix="football-") as directory:
