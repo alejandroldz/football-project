@@ -548,6 +548,61 @@ def tri_bar(
     return f'<div class="lali-tri">{segments}</div><div class="lali-tri-labels">{labels}</div>'
 
 
+def claves_partido(item: dict, local_profile: dict | None, visitante_profile: dict | None) -> list[str]:
+    """Píldoras de contexto del partido generadas por reglas (sin LLM).
+
+    Usa el pronóstico (item) y los perfiles de cada equipo; cada regla solo
+    habla cuando el dato es claramente destacable.
+    """
+    claves: list[str] = []
+    nombre_local = team(item.get("local"))
+    nombre_visitante = team(item.get("visitante"))
+
+    elo_l, elo_v = item.get("elo_local"), item.get("elo_visitante")
+    if elo_l and elo_v:
+        dif = float(elo_l) - float(elo_v)
+        if abs(dif) >= 40:
+            fuerte = nombre_local if dif > 0 else nombre_visitante
+            claves.append(f"{fuerte} llega {abs(dif):.0f} puntos de Elo por encima")
+
+    for perfil, nombre, condicion in (
+        (local_profile, nombre_local, "local"),
+        (visitante_profile, nombre_visitante, "visitante"),
+    ):
+        if not perfil:
+            continue
+        racha = str(perfil.get("racha") or "")
+        if len(racha) >= 2 and racha[1:].isdigit() and int(racha[1:]) >= 2:
+            tipo = {"V": "victorias", "E": "empates", "D": "derrotas"}.get(racha[0])
+            if tipo:
+                claves.append(f"{nombre} encadena {racha[1:]} {tipo} seguidas")
+        lv = (perfil.get("local_visitante") or {}).get(condicion) or {}
+        ppp = lv.get("puntos_por_partido")
+        donde = "en casa" if condicion == "local" else "fuera"
+        if ppp is not None:
+            if float(ppp) >= 1.8:
+                claves.append(f"{nombre} suma {float(ppp):.2f} puntos por partido {donde}")
+            elif float(ppp) <= 0.9:
+                claves.append(f"{nombre} solo suma {float(ppp):.2f} puntos por partido {donde}")
+        media_gf = lv.get("media_goles_favor")
+        if media_gf is not None and float(media_gf) >= 2.0:
+            claves.append(f"{nombre} marca {float(media_gf):.1f} goles por partido {donde}")
+
+    xg_l, xg_v = item.get("xg_local"), item.get("xg_visitante")
+    if xg_l and xg_v and abs(float(xg_l) - float(xg_v)) >= 0.5:
+        fuerte = nombre_local if float(xg_l) > float(xg_v) else nombre_visitante
+        claves.append(f"{fuerte} genera más peligro reciente (xG {float(xg_l):.2f} frente a {float(xg_v):.2f})")
+
+    probs = [p for p in (item.get("prob_local"), item.get("prob_empate"), item.get("prob_visitante")) if p]
+    if probs:
+        best = max(float(p) for p in probs) * 100
+        if best >= 55:
+            claves.append(f"El modelo ve el partido bastante claro ({best:.0f}%)")
+        elif best < 40:
+            claves.append(f"Partido muy abierto: ningún resultado pasa del {best:.0f}%")
+    return claves
+
+
 def sparkline(valores, menor_mejor: bool = False, width: int = 84, height: int = 22) -> str:
     """Mini gráfico de tendencia como <img> con SVG data-URI.
 
