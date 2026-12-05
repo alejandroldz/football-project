@@ -23,10 +23,11 @@ Si ya existen datos, el dataset se descarga de manera incremental por defecto. (
 
 El despliegue se actualiza solo cada día en dos modos:
 
-- **Ligera** (a diario): solo añade los resultados con marcador del proveedor
-  de resultados (`DATASET_RESULTS_PROVIDER`, `fixture_download` por defecto),
-  recalcula Elo y predicciones con los modelos ya entrenados y las cuotas
-  guardadas. No descarga de Football-Data ni reentrena.
+- **Ligera** (a diario): solo añade los resultados con marcador, recalcula
+  Elo y predicciones con los modelos ya entrenados y las cuotas guardadas.
+  No descarga de Football-Data ni reentrena. Los resultados salen de
+  fixturedownload y, si falla, de football-data.org (requiere
+  `FOOTBALL_DATA_ORG_API_KEY`; sin clave, la reserva se omite).
 - **Completa** (semanal): cuando el modelo cumple 7 días, descarga la
   temporada actual de Football-Data (estadísticas y xG incluidos), reentrena
   los modelos y renueva las cuotas. Cadencia configurable con
