@@ -34,7 +34,7 @@ def datos_modelos(folder, historial=None):
     from types import SimpleNamespace
 
     prefijos = {"1x2": ".", "1x2/sin_cuotas": "sin_cuotas"}
-    return SimpleNamespace(modelos=lambda modelo: model_repo(folder, prefijos[modelo]), historial=historial)
+    return SimpleNamespace(modelo=lambda modelo: model_repo(folder, prefijos[modelo]), historial=historial)
 
 
 def state_repo(folder):

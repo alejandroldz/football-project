@@ -15,6 +15,7 @@ def escribir(ruta: Path, data: bytes) -> None:
     try:
         with os.fdopen(descriptor, "wb") as file:
             file.write(data)
+        os.chmod(temporal, 0o644)  # mkstemp lo crea 0600
         os.replace(temporal, ruta)
     except BaseException:
         Path(temporal).unlink(missing_ok=True)

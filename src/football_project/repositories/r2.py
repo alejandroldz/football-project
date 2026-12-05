@@ -1,7 +1,4 @@
-"""Repositorios sobre Cloudflare R2: cada clase lee y escribe sus objetos.
-"""
-from football_project.repositories import objetos_r2
-from football_project.repositories.r2_client import R2Client
+"""Repositorios sobre Cloudflare R2: cada clase lee y escribe sus objetos."""
 from datetime import date
 from typing import Callable, Sequence
 
@@ -9,12 +6,13 @@ import pandas as pd
 
 from football_project.ml_1x2.contracts.contracts import MatchPrediction
 from football_project.ml_goals.contracts.contracts import GoalsPrediction
-from football_project.repositories import formato
+from football_project.repositories import formato, objetos_r2
 from football_project.repositories.interfaces.match_repository import MatchRepository
 from football_project.repositories.interfaces.model_repository import ModelRepository
 from football_project.repositories.interfaces.next_matches_repository import NextMatchesRepository
 from football_project.repositories.interfaces.prediction_history_repository import PredictionHistoryRepository
 from football_project.repositories.interfaces.state_repository import StateRepository
+from football_project.repositories.r2_client import R2Client
 
 
 class R2MatchRepository(MatchRepository):

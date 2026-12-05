@@ -66,7 +66,7 @@ def _datos(medio):
         proximos=medio.proximos("data/next/next_matches.csv"),
         estado=medio.estado("data"),
         historial=medio.historial("data/history/predictions.csv"),
-        modelos=lambda carpeta: _SinModelo(),
+        modelo=lambda carpeta: _SinModelo(),
     )
 
 
@@ -297,3 +297,35 @@ def test_entrenar_guardar_y_predecir_en_todos_los_almacenes(medio, goles_entrena
     fila = partidos_goles.iloc[0]
     esperado = cargar_predictor(lambda modelo: goles_entrenado[1] if modelo == "goals" else abrir(modelo)).predict(fila)
     assert predictor.predict(fila) == esperado
+
+
+def test_las_quince_clases_implementan_todos_los_metodos_de_su_interfaz(tmp_path):
+    from football_project.repositories import folder, memory, r2
+    from football_project.repositories.interfaces.match_repository import MatchRepository
+    from football_project.repositories.interfaces.model_repository import ModelRepository
+    from football_project.repositories.interfaces.next_matches_repository import NextMatchesRepository
+    from football_project.repositories.interfaces.prediction_history_repository import PredictionHistoryRepository
+    from football_project.repositories.interfaces.state_repository import StateRepository
+
+    interfaces = {
+        "MatchRepository": MatchRepository, "NextMatchesRepository": NextMatchesRepository,
+        "PredictionHistoryRepository": PredictionHistoryRepository,
+        "StateRepository": StateRepository, "ModelRepository": ModelRepository,
+    }
+    clases = 0
+    for modulo in (folder, r2, memory):
+        for nombre, interfaz in interfaces.items():
+            clase = next(c for n, c in vars(modulo).items() if n.endswith(nombre) and isinstance(c, type) and c.__module__ == modulo.__name__)
+            assert interfaz in clase.__bases__, nombre
+            metodos = [m for m, v in vars(interfaz).items() if callable(v) and not m.startswith("_")]
+            assert metodos
+            for metodo in metodos:  # un Protocol no obliga: ninguna clase puede quedarse con el método vacío de la interfaz
+                assert getattr(clase, metodo) is not getattr(interfaz, metodo), (clase, metodo)
+            clases += 1
+    assert clases == 15
+
+
+def test_el_archivo_de_carpeta_es_legible_y_no_deja_temporales(tmp_path):
+    ficheros.escribir(tmp_path / "a" / "x.csv", b"1")
+    assert (tmp_path / "a" / "x.csv").stat().st_mode & 0o777 == 0o644
+    assert [p.name for p in (tmp_path / "a").iterdir()] == ["x.csv"]

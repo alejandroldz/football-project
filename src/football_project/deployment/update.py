@@ -60,7 +60,7 @@ def main():
     if modo is not None:
         completo = modo.lower() == "true"
     else:
-        completo = os.getenv("FORCE_FULL", "").lower() == "true" or toca_completo(datos.estado, datos.modelos(MODELO_1X2))
+        completo = os.getenv("FORCE_FULL", "").lower() == "true" or toca_completo(datos.estado, datos.modelo(MODELO_1X2))
     logging.getLogger(__name__).info(
         "Actualización %s", "completa" if completo else "ligera"
     )
