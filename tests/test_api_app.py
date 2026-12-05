@@ -295,6 +295,13 @@ def test_elo_history_endpoint():
     resp = client.get("/teams/Nope/elo-history")
     assert resp.status_code == 200
     assert resp.json()["historial"] == []
+    # B no tiene NaN: conserva los tres partidos, con su Elo de local o visitante
+    resp = client.get("/teams/B/elo-history")
+    assert resp.json()["historial"] == [
+        {"fecha": "2024-08-01", "elo": 1480.0},
+        {"fecha": "2024-08-02", "elo": 1520.0},
+        {"fecha": "2024-08-03", "elo": 1510.0},
+    ]
 
 
 def test_elo_history_sin_columnas_elo():
