@@ -1,14 +1,16 @@
 import urllib.request
 
 from football_project.deployment import maintenance
+from football_project.repositories.providers.csv_state_repository import CsvStateRepository
 
 
 def test_duration_is_saved_and_read(tmp_path):
-    assert maintenance.read_duration(tmp_path) is None
-    maintenance.write_duration(tmp_path, 123.4)
-    assert maintenance.read_duration(tmp_path) == 123.4
-    (tmp_path / maintenance.DURATION_FILE).write_text("no es json")
-    assert maintenance.read_duration(tmp_path) is None
+    estado = CsvStateRepository(tmp_path)
+    assert maintenance.read_duration(estado) is None
+    maintenance.write_duration(estado, 123.4)
+    assert maintenance.read_duration(estado) == 123.4
+    estado.write(maintenance.DURATION_FILE, "no es json")
+    assert maintenance.read_duration(estado) is None
 
 
 def test_page_shows_message_estimate_and_refreshes(monkeypatch):

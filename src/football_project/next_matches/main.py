@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from football_project.repositories.factory import create_repository
+from football_project.repositories.factory import create_datos, create_repository
 
 from football_project.dataset.config import DatasetConfig
 from football_project.next_matches.config import NEXT_DIR
@@ -83,6 +83,7 @@ def main() -> None:
     NextMatchesGenerator(
         proveedor,
         repositorio,
+        create_datos().raw,
         proveedor_cuotas=create_odds_provider(),
     ).generar(
         limite=opciones.limite,

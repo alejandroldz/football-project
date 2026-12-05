@@ -19,7 +19,7 @@ def test_main_monkeypatched(monkeypatch, tmp_path):
     fake_df = pd.DataFrame({"a": [1, 2]})
     called = {}
 
-    def fake_descargar_dataset(client=None, incremental=None):
+    def fake_descargar_dataset(raw, client=None, incremental=None):
         called["descargar"] = True
         return fake_df, True
 

@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DURATION_FILE = Path("data/last-update.json")
+DURATION_FILE = "last-update.json"
 
 
 def settings():
@@ -23,19 +23,17 @@ def settings():
     }
 
 
-def read_duration(folder):
+def read_duration(estado):
     """Segundos que tardó la última actualización, o None si no hay registro."""
     try:
-        seconds = float(json.loads((Path(folder) / DURATION_FILE).read_text(encoding="utf-8"))["seconds"])
+        seconds = float(json.loads(estado.read(DURATION_FILE))["seconds"])
         return seconds if seconds > 0 else None
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
-def write_duration(folder, seconds):
-    path = Path(folder) / DURATION_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"seconds": round(seconds, 1)}), encoding="utf-8")
+def write_duration(estado, seconds):
+    estado.write(DURATION_FILE, json.dumps({"seconds": round(seconds, 1)}))
 
 
 def render(config, estimate, elapsed):

@@ -43,7 +43,7 @@ def test_worker_failure_preserves_originals(root, monkeypatch, error):
     assert snapshot(root) == before
 
 
-def test_success_publishes_together_and_sets_flag(root, monkeypatch):
+def test_success_publishes_together(root, monkeypatch):
     def worker(*a, **kw):
         assert kw['check'] is True
         assert kw['timeout'] == 1800
@@ -52,10 +52,8 @@ def test_success_publishes_together_and_sets_flag(root, monkeypatch):
         (stage / 'models/model.joblib').write_bytes(b'new model')
     monkeypatch.setattr(subprocess, 'run', worker)
     paths = pipeline.run(root)
-    assert Path('data/cache-version.json') in paths
     assert (root / 'data/raw/a.csv').read_text() == 'new'
     assert (root / 'models/model.joblib').read_bytes() == b'new model'
-    assert json.loads((root / 'data/cache-version.json').read_text())['version']
     before = snapshot(root)
     assert pipeline.run(root) == []
     assert snapshot(root) == before
@@ -110,7 +108,7 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     old.to_csv(DatasetConfig.OUTPUT_FEATURES, index=False)
     data = pd.concat([old, old.assign(fecha_partido='2025-01-02')], ignore_index=True) if changed else old
     events = []
-    def download(**kw):
+    def download(raw, **kw):
         assert kw == {'incremental': True}
         events.append('download')
         return data, changed
@@ -123,7 +121,7 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     def fixtures(self, limite=None, despues_de=None, guardar_como_defecto=False):
         assert limite == pipeline.PROXIMOS_PARTIDOS
         assert guardar_como_defecto is True
-        assert len(pd.read_csv(self._historico)) == len(data)
+        assert len(self._historico.get_all()) == len(data)
         events.append('fixtures')
         path = Path('data/next/next_matches.csv')
         pd.DataFrame({'feature':[1]}).to_csv(path,index=False)
@@ -181,7 +179,7 @@ def test_worker_refuses_shrinking_dataset(tmp_path, monkeypatch):
     old = pd.DataFrame({'fecha_partido':['2025-01-01'], 'equipo_local':['A'], 'equipo_visitante':['B']})
     old.to_csv(DatasetConfig.OUTPUT_RAW,index=False)
     old.to_csv(DatasetConfig.OUTPUT_FEATURES,index=False)
-    monkeypatch.setattr(descargar_laliga, 'descargar_dataset', lambda **k: (old.iloc[:0], True))
+    monkeypatch.setattr(descargar_laliga, 'descargar_dataset', lambda raw, **k: (old.iloc[:0], True))
     with pytest.raises(ValueError, match='reducido'):
         pipeline.update()
 
@@ -248,7 +246,7 @@ def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(tmp_path, monk
     monkeypatch.setattr(descargar_laliga, 'descargar_dataset',
                         Mock(side_effect=AssertionError('football-data no debe llamarse en ligero')))
     monkeypatch.setattr(descargar_laliga, 'actualizar_resultados',
-                        lambda: (llamadas.append('resultados') or (old, False)))
+                        lambda raw: (llamadas.append('resultados') or (old, False)))
     monkeypatch.setattr(next_factory, 'create_odds_provider',
                         Mock(side_effect=AssertionError('no se piden cuotas nuevas en ligero')))
     entrenador_1x2 = Mock()
@@ -296,7 +294,7 @@ def test_worker_registra_la_clave_del_partido_duplicado(tmp_path, monkeypatch, c
     old.to_csv(DatasetConfig.OUTPUT_RAW, index=False)
     old.to_csv(DatasetConfig.OUTPUT_FEATURES, index=False)
     duplicado = pd.concat([old, old], ignore_index=True)
-    monkeypatch.setattr(descargar_laliga, 'descargar_dataset', lambda **k: (duplicado, True))
+    monkeypatch.setattr(descargar_laliga, 'descargar_dataset', lambda raw, **k: (duplicado, True))
     with caplog.at_level(logging.ERROR, logger='football_project.pipeline'):
         with pytest.raises(ValueError, match='duplicados'):
             pipeline.update()

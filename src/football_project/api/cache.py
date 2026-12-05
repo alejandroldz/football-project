@@ -5,26 +5,20 @@ from pathlib import Path
 from threading import RLock
 
 from football_project.api import analytics
-from football_project.cache_config import CACHE_VERSION_PATH
 
 _lock = RLock()
-
-
-def cache_flag():
-    flag = CACHE_VERSION_PATH
-    return flag.read_text() if flag.is_file() else None
 
 
 def version(repository):
     stamp = getattr(repository, 'stamp', None)
     if stamp is not None:
-        return (*stamp(), cache_flag())
+        return stamp()
     path = getattr(repository, 'path', None)
     if path is None:
         return None
     path = Path(path)
     stat = path.stat()
-    return (str(path.resolve()), stat.st_mtime_ns, stat.st_size, stat.st_ino, cache_flag())
+    return (str(path.resolve()), stat.st_mtime_ns, stat.st_size, stat.st_ino)
 
 
 @lru_cache(maxsize=8)

@@ -2,6 +2,8 @@ import pandas as pd
 from unittest.mock import patch
 import pytest
 
+from football_project.repositories.providers.csv_repository import CsvMatchRepository
+
 from football_project.dataset.descargar_laliga import (
     actualizar_resultados,
     descargar_dataset,
@@ -49,7 +51,7 @@ def test_descargar_dataset_incremental_no_existing():
     with patch("football_project.dataset.descargar_laliga.DatasetConfig") as mock_config:
         mock_config.INCREMENTAL = False
         mock_config.ANIO_INICIO = 2014
-        df, hubo = descargar_dataset(client=FakeDatasetClient(df_nuevos), incremental=False)
+        df, hubo = descargar_dataset(None, client=FakeDatasetClient(df_nuevos), incremental=False)
     assert hubo is True
     assert len(df) == 2
     assert "fecha_partido" in df.columns  # el provider ya devuelve el esquema canónico
@@ -57,15 +59,14 @@ def test_descargar_dataset_incremental_no_existing():
 
 def test_descargar_dataset_empty_raises():
     with pytest.raises(ValueError, match="No se descarg"):
-        descargar_dataset(client=FakeDatasetClient(pd.DataFrame()), incremental=False)
+        descargar_dataset(None, client=FakeDatasetClient(pd.DataFrame()), incremental=False)
 
 
 def test_descargar_dataset_sin_cambios(tmp_path):
     output_file = tmp_path / "laliga.csv"
     existente = _canonico([("2026-08-01", "a", "b", 2, 1, "H", 1.5, 1.0, "2026/2027")])
     _guardar(existente, output_file)
-    with patch("football_project.dataset.descargar_laliga.OUTPUT_FILE", output_file):
-        df, hubo = descargar_dataset(client=FakeDatasetClient(existente), incremental=True)
+    df, hubo = descargar_dataset(CsvMatchRepository(output_file), client=FakeDatasetClient(existente), incremental=True)
     assert hubo is False
     assert len(df) == 1
 
@@ -78,8 +79,7 @@ def test_descargar_dataset_con_partido_nuevo(tmp_path):
         ("2026-08-01", "a", "b", 2, 1, "H", 1.5, 1.0, "2026/2027"),
         ("2026-08-02", "c", "d", 1, 0, "H", 0.8, 0.5, "2026/2027"),
     ])
-    with patch("football_project.dataset.descargar_laliga.OUTPUT_FILE", output_file):
-        df, hubo = descargar_dataset(client=FakeDatasetClient(nuevos), incremental=True)
+    df, hubo = descargar_dataset(CsvMatchRepository(output_file), client=FakeDatasetClient(nuevos), incremental=True)
     assert hubo is True
     assert len(df) == 2
 
@@ -95,15 +95,14 @@ def test_incremental_completa_jornada_parcial_sin_duplicar(tmp_path):
         ("2026-01-05", "e", "j", 1, 0, "H", 1.0, 0.5, "2026/2027"),
     ])
     _guardar(completa.iloc[:3], output)
-    with patch("football_project.dataset.descargar_laliga.OUTPUT_FILE", output):
-        recuperada, cambios = descargar_dataset(FakeDatasetClient(completa), incremental=True)
-        assert cambios is True
-        assert len(recuperada) == 5
-        assert not recuperada.duplicated(["fecha_partido", "equipo_local", "equipo_visitante"]).any()
-        recuperada.to_csv(output, index=False)
-        repetida, cambios = descargar_dataset(FakeDatasetClient(completa), incremental=True)
-        assert cambios is False
-        assert len(repetida) == 5
+    recuperada, cambios = descargar_dataset(CsvMatchRepository(output), client=FakeDatasetClient(completa), incremental=True)
+    assert cambios is True
+    assert len(recuperada) == 5
+    assert not recuperada.duplicated(["fecha_partido", "equipo_local", "equipo_visitante"]).any()
+    recuperada.to_csv(output, index=False)
+    repetida, cambios = descargar_dataset(CsvMatchRepository(output), client=FakeDatasetClient(completa), incremental=True)
+    assert cambios is False
+    assert len(repetida) == 5
 
 
 def test_descargar_dataset_ingiere_partido_publicado_tarde(tmp_path):
@@ -114,8 +113,7 @@ def test_descargar_dataset_ingiere_partido_publicado_tarde(tmp_path):
         ("2026-11-28", "real madrid", "alaves", 1, 2, "A", 1.0, 1.0, "2026/2027"),
         ("2026-11-29", "celta", "villarreal", 1, 2, "A", 0.9, 1.1, "2026/2027"),
     ])
-    with patch("football_project.dataset.descargar_laliga.OUTPUT_FILE", output_file):
-        df, hubo = descargar_dataset(client=FakeDatasetClient(tarde), incremental=True)
+    df, hubo = descargar_dataset(CsvMatchRepository(output_file), client=FakeDatasetClient(tarde), incremental=True)
     assert hubo is True
     assert len(df) == 2
 
@@ -141,8 +139,7 @@ def test_actualizar_resultados_añade_solo_resultado(tmp_path):
         def resultados(self):
             return resultados
 
-    with patch("football_project.dataset.descargar_laliga.OUTPUT_FILE", output_file):
-        df, hubo = actualizar_resultados(proveedor=Proveedor())
+    df, hubo = actualizar_resultados(CsvMatchRepository(output_file), proveedor=Proveedor())
     assert hubo is True
     nueva = df[df["equipo_local"] == "sevilla"].iloc[0]
     assert int(nueva["goles_local"]) == 2
@@ -150,9 +147,8 @@ def test_actualizar_resultados_añade_solo_resultado(tmp_path):
 
 
 def test_actualizar_resultados_sin_historico_falla(tmp_path):
-    with patch("football_project.dataset.descargar_laliga.OUTPUT_FILE", tmp_path / "no.csv"):
-        with pytest.raises(FileNotFoundError):
-            actualizar_resultados(proveedor=object())
+    with pytest.raises(FileNotFoundError):
+        actualizar_resultados(CsvMatchRepository(tmp_path / "no.csv"), proveedor=object())
 
 
 def _resultados(filas):
@@ -172,7 +168,7 @@ def _resultados(filas):
 
 
 def test_hay_resultados_nuevos_sin_historico(tmp_path):
-    assert hay_resultados_nuevos(tmp_path / "no.csv", proveedor=object()) is True
+    assert hay_resultados_nuevos(CsvMatchRepository(tmp_path / "no.csv"), proveedor=object()) is True
 
 
 def test_hay_resultados_nuevos_sin_cambios(tmp_path):
@@ -186,7 +182,7 @@ def test_hay_resultados_nuevos_sin_cambios(tmp_path):
         def resultados(self):
             return mismo
 
-    assert hay_resultados_nuevos(output, proveedor=Proveedor()) is False
+    assert hay_resultados_nuevos(CsvMatchRepository(output), proveedor=Proveedor()) is False
 
 
 def test_hay_resultados_nuevos_con_partido_nuevo(tmp_path):
@@ -201,7 +197,7 @@ def test_hay_resultados_nuevos_con_partido_nuevo(tmp_path):
         def resultados(self):
             return con_nuevo
 
-    assert hay_resultados_nuevos(output, proveedor=Proveedor()) is True
+    assert hay_resultados_nuevos(CsvMatchRepository(output), proveedor=Proveedor()) is True
 
 
 def test_hay_resultados_nuevos_marcador_distinto_no_dispara(tmp_path):
@@ -217,4 +213,4 @@ def test_hay_resultados_nuevos_marcador_distinto_no_dispara(tmp_path):
         def resultados(self):
             return corregido
 
-    assert hay_resultados_nuevos(output, proveedor=Proveedor()) is False
+    assert hay_resultados_nuevos(CsvMatchRepository(output), proveedor=Proveedor()) is False
