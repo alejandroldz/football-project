@@ -140,7 +140,7 @@ def test_ligero_reentrena_si_falta_el_modelo(monkeypatch):
                         lambda self, **kw: datos.proximos.save(pd.DataFrame({'x': [1]})))
     # El nombre del modelo viene del manifiesto del 1X2 existente.
     datos.modelos('1x2').save({}, {'name': 'existing', 'version': '2'})
-    datos.modelos('1x2').store.objects.pop(datos.modelos('1x2').artifact)
+    datos.modelos('1x2').datos_modelo = None  # falta el modelo, queda el manifiesto
 
     from tests.fakes import proveedores
     pipeline.update(False, datos, proveedores())
