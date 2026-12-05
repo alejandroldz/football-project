@@ -12,6 +12,7 @@ from football_project.repositories.factory import create_prediction_history_repo
 from football_project.repositories.providers.csv_prediction_history_repository import (
     CsvPredictionHistoryRepository,
 )
+from tests.fakes import history_repo
 
 
 def pred(local="a", visitante="b", fecha=date(2026, 11, 20), probs=(0.6, 0.25, 0.15), label="H"):
@@ -23,7 +24,7 @@ def pred(local="a", visitante="b", fecha=date(2026, 11, 20), probs=(0.6, 0.25, 0
 
 
 def repo(tmp_path, hoy=date(2026, 11, 29)):
-    return CsvPredictionHistoryRepository(tmp_path, hoy=lambda: hoy)
+    return history_repo(tmp_path, hoy=lambda: hoy)
 
 
 def test_get_without_file_is_empty(tmp_path):
@@ -129,6 +130,9 @@ def test_resumen_without_resolved_matches(tmp_path):
 
 
 class FakeMatches:
+    def stamp(self):
+        return None
+
     def get_all(self):
         return PARTIDOS
 
@@ -174,11 +178,11 @@ def test_frontend_history_page_renders(frontend_page, tmp_path):
 def test_unchanged_future_prediction_keeps_original_row(tmp_path):
     r = repo(tmp_path)
     r.save([pred("c", "d", date(2026, 12, 5))])
-    antes = r.path.read_bytes()
+    antes = (tmp_path / 'predictions.csv').read_bytes()
     r.save([pred("c", "d", date(2026, 12, 5))])
-    assert r.path.read_bytes() == antes
+    assert (tmp_path / 'predictions.csv').read_bytes() == antes
     r.save([pred("c", "d", date(2026, 12, 5), probs=(0.5, 0.3, 0.2))])
-    assert r.path.read_bytes() != antes
+    assert (tmp_path / 'predictions.csv').read_bytes() != antes
     assert float(r.get().loc[0, "probabilidad_local"]) == 0.5
 
 
@@ -217,11 +221,11 @@ def test_save_goals_se_acopla_a_la_fila_existente(tmp_path):
 def test_save_goals_no_crea_filas_ni_toca_jugados(tmp_path):
     r = repo(tmp_path)
     r.save([pred(fecha=date(2026, 11, 20))])  # ya jugado
-    antes = r.path.read_bytes()
+    antes = (tmp_path / 'predictions.csv').read_bytes()
     r.save_goals([pred_goles(fecha=date(2026, 11, 20)), pred_goles("x", "y", date(2026, 12, 5))])
-    assert r.path.read_bytes() == antes  # ni el jugado ni el desconocido cambian nada
+    assert (tmp_path / 'predictions.csv').read_bytes() == antes  # ni el jugado ni el desconocido cambian nada
     r.save_goals([])
-    assert r.path.read_bytes() == antes
+    assert (tmp_path / 'predictions.csv').read_bytes() == antes
 
 
 

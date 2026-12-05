@@ -3,25 +3,21 @@ from pathlib import Path
 from football_project.genai.agent import FootballAgent
 from football_project.genai.client import LLMClient
 from football_project.ml_1x2.predictor import Predictor
-from football_project.repositories.factory import (
-    create_next_matches_repository,
-    create_repository,
-)
+from football_project.repositories.factory import create_datos
 
 
 def build_agent() -> FootballAgent:
     root = Path.cwd()
-    repository = create_repository(path=root / "data" / "processed" / "laliga_features.csv")
-    next_repository = create_next_matches_repository(base_dir=root / "data" / "next")
+    datos = create_datos()
     predictor = Predictor(
         model_path=root / "models" / "model.joblib",
         manifest_path=root / "models" / "manifest.json",
     )
     return FootballAgent(
         llm=LLMClient(),
-        repository=repository,
+        repository=datos.features,
         predictor=predictor,
-        next_repository=next_repository,
+        next_repository=datos.proximos,
     )
 
 

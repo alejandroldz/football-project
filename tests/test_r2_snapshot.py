@@ -3,9 +3,6 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 from football_project.repositories import factory
-from football_project.repositories.providers.r2_match_repository import R2MatchRepository
-from football_project.repositories.providers.r2_next_matches_repository import R2NextMatchesRepository
-from football_project.repositories.providers.r2_prediction_history_repository import R2PredictionHistoryRepository
 from football_project.repositories.snapshot import SnapshotStore
 
 
@@ -70,36 +67,10 @@ def test_snapshot_round_trip_and_recovery_after_a_day(tmp_path):
     assert restarted.update_due(restarted.head(), last + timedelta(days=1))
 
 
-def test_r2_repositories_use_the_csv_contracts():
-    frame = pd.DataFrame({
-        "fecha_partido": ["2026-12-05"],
-        "equipo_local": ["A"],
-        "equipo_visitante": ["B"],
-    })
-    storage = MemoryR2()
-    matches = R2MatchRepository("data/matches.csv", storage)
-    assert matches.save(frame).as_posix() == "data/matches.csv"
-    pd.testing.assert_frame_equal(matches.get_all(), frame)
-    assert matches.get_match("A", "B", "2026-12-05")["equipo_local"] == "A"
+def test_factory_selects_r2_store(monkeypatch):
+    from football_project.repositories.stores.r2 import R2Store
 
-    upcoming = R2NextMatchesRepository("data/next", storage)
-    assert not upcoming.exists(1)
-    upcoming.save(frame, 1)
-    assert upcoming.exists(1)
-    pd.testing.assert_frame_equal(upcoming.get(1), frame)
-
-    history = R2PredictionHistoryRepository("data/history", storage)
-    assert history.get().empty
-    history.save_goals([])
-    assert not history.exists()
-    history.save([])
-    assert history.exists()
-    assert history.get().empty
-
-
-def test_factory_selects_r2_for_all_three_repositories(monkeypatch):
     monkeypatch.setattr(factory, "R2Repository", MemoryR2)
     monkeypatch.setattr(factory.DatabaseConfig, "PROVIDER", "r2")
-    assert isinstance(factory.create_repository(), R2MatchRepository)
-    assert isinstance(factory.create_next_matches_repository(), R2NextMatchesRepository)
-    assert isinstance(factory.create_prediction_history_repository(), R2PredictionHistoryRepository)
+    assert isinstance(factory.create_store(), R2Store)
+    assert isinstance(factory.create_datos().raw.store, R2Store)

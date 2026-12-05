@@ -4,7 +4,7 @@ from pathlib import Path
 
 from football_project.ml_goals.config import MODELS_DIR as MODEL_DIR
 from football_project.ml_goals.predictor import Predictor
-from football_project.repositories.factory import create_next_matches_repository
+from football_project.repositories.factory import create_datos
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +18,7 @@ def run():
     args = parser.parse_args()
 
     predictor = Predictor(model_dir=args.model_dir)
-    repository = create_next_matches_repository()
+    repository = create_datos().proximos
     matches = repository.get(args.limit)
 
     for _, row in matches.iterrows():

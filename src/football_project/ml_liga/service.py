@@ -2,7 +2,7 @@
 import pandas as pd
 
 from football_project.api import analytics
-from football_project.next_matches.next_matches_generator import HISTORICO, NextMatchesGenerator
+from football_project.next_matches.next_matches_generator import NextMatchesGenerator
 from football_project.ml_liga.season import simular
 
 
@@ -14,11 +14,6 @@ class _Pendientes:
         return self.df
 
 
-class _EnMemoria:
-    def save(self, df, limite=None):
-        self.df = df
-
-
 def partidos_pendientes(historico, calendario):
     """Calendario menos lo ya jugado esta temporada (por pareja local-visitante)."""
     jugados = analytics.season_frame(historico, analytics.latest_season(historico))
@@ -27,10 +22,9 @@ def partidos_pendientes(historico, calendario):
     return calendario[mask].reset_index(drop=True)
 
 
-def goles_esperados(pendientes, predictor, ruta_historico=HISTORICO):
+def goles_esperados(pendientes, predictor, raw):
     """Goles esperados de cada pendiente con el estado actual de los equipos."""
-    memoria = _EnMemoria()
-    NextMatchesGenerator(_Pendientes(pendientes), memoria, historico=ruta_historico).generar()
+    calculados = NextMatchesGenerator(_Pendientes(pendientes), None, historico=raw).calcular()
     return [
         (
             str(fila["equipo_local"]),
@@ -38,11 +32,11 @@ def goles_esperados(pendientes, predictor, ruta_historico=HISTORICO):
             (p := predictor.predict(fila)).goles_esperados_local,
             p.goles_esperados_visitante,
         )
-        for _, fila in memoria.df.iterrows()
+        for _, fila in calculados.iterrows()
     ]
 
 
-def simular_temporada(historico, calendario, predictor, n=100_000, semilla=None, ruta_historico=HISTORICO):
+def simular_temporada(historico, calendario, predictor, raw, n=100_000, semilla=None):
     historico = analytics.prepare(historico)
     temporada = analytics.latest_season(historico)
     tabla = {
@@ -53,7 +47,7 @@ def simular_temporada(historico, calendario, predictor, n=100_000, semilla=None,
     pendientes = pendientes[
         pendientes["equipo_local"].isin(tabla) & pendientes["equipo_visitante"].isin(tabla)
     ]
-    partidos = goles_esperados(pendientes, predictor, ruta_historico)
+    partidos = goles_esperados(pendientes, predictor, raw)
     return {
         "temporada": temporada,
         "simulaciones": n,

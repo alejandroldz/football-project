@@ -9,6 +9,9 @@ from football_project.ml_1x2.contracts.contracts import MatchPrediction
 
 
 class FakeRepository:
+    def stamp(self):
+        return None
+
     def get_all(self):
         return pd.DataFrame(
             {
@@ -267,6 +270,9 @@ def test_create_app_returns_fastapi():
 
 
 class FakeEloRepository:
+    def stamp(self):
+        return None
+
     def get_all(self):
         return pd.DataFrame(
             {

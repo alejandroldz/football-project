@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from football_project.loader import load
+from tests.fakes import match_repo
 from football_project.metrics import compute_metrics
 from football_project.validate import validate
 
@@ -11,7 +12,7 @@ from football_project.validate import validate
 def test_included_laliga_sample_runs_end_to_end() -> None:
     path = Path(__file__).parents[1] / "data" / "raw" / "laliga.csv"
 
-    data = load(path)
+    data = load(match_repo(path))
     validos, errores = validate(data)
     metrics = compute_metrics(validos)
 

@@ -41,8 +41,8 @@ def test_predict_run(monkeypatch, tmp_path):
 
     monkeypatch.setattr("football_project.ml_1x2.predict.Predictor", FakePredictor)
     monkeypatch.setattr(
-        "football_project.ml_1x2.predict.create_next_matches_repository",
-        lambda: FakeRepo(),
+        "football_project.ml_1x2.predict.create_datos",
+        lambda: __import__("types").SimpleNamespace(proximos=FakeRepo()),
     )
 
     import sys
