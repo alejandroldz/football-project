@@ -15,4 +15,4 @@ services:
       - key: R2_SECRET_ACCESS_KEY
         sync: false
       - key: LLM_PROVIDER
-        value: mock
+        value: nvidia
