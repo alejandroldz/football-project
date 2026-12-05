@@ -4,7 +4,7 @@ import pandas as pd
 import requests
 
 from football_project.dataset.interfaces.match_data_provider import MatchDataProvider
-from football_project.dataset.scripts.equipos import Equipos
+from football_project.dataset.scripts.equipos import normalizar_equipo
 
 
 class UnderstatMatchProvider:
@@ -15,10 +15,9 @@ class UnderstatMatchProvider:
     Sirve como proveedor de referencia para descarga completa única.
     """
 
-    def __init__(self, base: MatchDataProvider, sesion: requests.Session, equipos: Equipos):
+    def __init__(self, base: MatchDataProvider, sesion: requests.Session):
         self._base = base
         self._sesion = sesion
-        self._equipos = equipos
 
     def descargar(self, anio_inicio: int, anio_fin: int) -> pd.DataFrame:
         df = self._base.descargar(anio_inicio, anio_fin)
@@ -53,8 +52,8 @@ class UnderstatMatchProvider:
 
             clave = (
                 pd.Timestamp(partido["datetime"]).normalize(),
-                self._equipos.normalizar(partido["h"]["title"]),
-                self._equipos.normalizar(partido["a"]["title"]),
+                normalizar_equipo(partido["h"]["title"]),
+                normalizar_equipo(partido["a"]["title"]),
             )
             indice[clave] = {
                 "goles_local": int(goles["h"]),

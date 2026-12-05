@@ -10,7 +10,6 @@ import sys
 import tempfile
 
 import pandas as pd
-import requests
 
 from football_project.repositories.modelos import (
     MODELO_1X2,
@@ -235,10 +234,10 @@ def main():
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     try:
         if args.worker:
-            from football_project.composicion import ahora_utc, crear_proveedores
+            from football_project.composicion import crear_proveedores
             from football_project.repositories.factory import create_datos
             datos = create_datos()
-            update(True, datos, crear_proveedores(datos, True, os.environ, requests.Session(), ahora_utc))
+            update(True, datos, crear_proveedores(datos, True))
         else:
             run(timeout=args.timeout)
     except Exception:

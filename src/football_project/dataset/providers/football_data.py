@@ -1,11 +1,10 @@
-from datetime import date
 from io import StringIO
 
 import pandas as pd
 import requests
 
-from football_project.dataset.esquema import fijar_tipos
-from football_project.dataset.scripts.equipos import Equipos
+from football_project.dataset.esquema import a_madrid, fijar_tipos
+from football_project.dataset.scripts.equipos import normalizar_equipo
 
 COLUMNAS = [
     "Date", "Time", "HomeTeam", "AwayTeam",
@@ -67,10 +66,10 @@ class FootballDataMatchProvider:
     con los equipos ya normalizados.
     """
 
-    def __init__(self, sesion: requests.Session, equipos: Equipos, anio_inicio: int):
+    def __init__(self, sesion: requests.Session, anio_inicio: int, reloj):
         self._sesion = sesion
-        self._equipos = equipos
         self._anio_inicio = anio_inicio
+        self._reloj = reloj
 
     def descargar(self, anio_inicio: int, anio_fin: int) -> pd.DataFrame:
         datasets = []
@@ -129,7 +128,7 @@ class FootballDataMatchProvider:
                 df[columna] = df[columna].str.upper()
 
         fecha_inicio = pd.Timestamp(f"{self._anio_inicio}-07-01")
-        fecha_fin = pd.Timestamp(date.today())
+        fecha_fin = a_madrid(self._reloj()).normalize()
         df = df.loc[df["Date"].between(fecha_inicio, fecha_fin)].copy()
 
         if df[OBLIGATORIAS].isna().any().any():
@@ -138,7 +137,7 @@ class FootballDataMatchProvider:
         df.insert(0, "temporada", f"{anio}/{anio + 1}")
 
         # Normalizar nombres de equipos para consistencia entre proveedores
-        df["HomeTeam"] = df["HomeTeam"].map(self._equipos.normalizar)
-        df["AwayTeam"] = df["AwayTeam"].map(self._equipos.normalizar)
+        df["HomeTeam"] = df["HomeTeam"].map(normalizar_equipo)
+        df["AwayTeam"] = df["AwayTeam"].map(normalizar_equipo)
 
         return canonico(df)

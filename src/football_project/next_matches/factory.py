@@ -1,8 +1,7 @@
-from football_project.dataset.scripts.equipos import Equipos
 from football_project.next_matches.interfaces.odds_provider import OddsProvider
 
 
-def create_odds_provider(proveedor: str, sesion, equipos: Equipos, api_key: str) -> OddsProvider:
+def create_odds_provider(proveedor: str, sesion, api_key: str) -> OddsProvider:
     """Devuelve el proveedor de cuotas 1X2.
 
     Valores: football_data (sin clave), the_odds_api (requiere api_key) y mock (tests).
@@ -13,14 +12,14 @@ def create_odds_provider(proveedor: str, sesion, equipos: Equipos, api_key: str)
             FootballDataOddsProvider,
         )
 
-        return FootballDataOddsProvider(sesion, equipos)
+        return FootballDataOddsProvider(sesion)
 
     if proveedor == "the_odds_api":
         from football_project.next_matches.providers.odds_the_odds_api import (
             TheOddsApiProvider,
         )
 
-        return TheOddsApiProvider(sesion, equipos, api_key)
+        return TheOddsApiProvider(sesion, api_key)
 
     if proveedor == "mock":
         from football_project.next_matches.providers.odds_mock import MockOddsProvider

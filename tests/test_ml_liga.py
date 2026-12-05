@@ -2,7 +2,6 @@ import numpy as np
 import pandas as pd
 from unittest.mock import Mock, patch
 
-from football_project.dataset.scripts.equipos import Equipos
 from football_project.next_matches.providers.fixture_download import (
     FixtureDownloadFeed,
     FixtureDownloadNextMatchesProvider,
@@ -82,7 +81,7 @@ def test_proveedor_calendario_incluye_partidos_pasados():
     ]))
     ahora = reloj("2026-12-05 12:00")
     proveedor = FixtureDownloadNextMatchesProvider(
-        FixtureDownloadFeed(sesion, Equipos(), ahora), Equipos(), ahora
+        FixtureDownloadFeed(sesion, ahora), ahora
     )
     assert len(proveedor.calendario()) == 2
     assert len(proveedor.obtener_proximos()) == 1

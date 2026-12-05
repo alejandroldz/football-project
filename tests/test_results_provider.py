@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import pandas as pd
 
-from football_project.dataset.scripts.equipos import Equipos, normalizar_equipo
+from football_project.dataset.scripts.equipos import normalizar_equipo
 from football_project.next_matches.providers.fixture_download import (
     FixtureDownloadFeed,
     FixtureDownloadResultsProvider,
@@ -30,8 +30,8 @@ NOMBRES_FOOTBALL_DATA = {
 
 def _proveedor():
     sesion = FakeSesion(FakeRespuesta(json.loads(FIXTURE.read_text())))
-    feed = FixtureDownloadFeed(sesion, Equipos(), reloj("2026-12-05 12:00"))
-    proveedor = FixtureDownloadResultsProvider(feed, Equipos())
+    feed = FixtureDownloadFeed(sesion, reloj("2026-12-05 12:00"))
+    proveedor = FixtureDownloadResultsProvider(feed)
     return proveedor, proveedor.resultados()
 
 
@@ -160,11 +160,11 @@ def test_fdo_sin_clave_no_disponible():
     import pytest
 
     with pytest.raises(RuntimeError, match="sin clave"):
-        FootballDataOrgResultsProvider(_SesionFDO(), "", Equipos()).resultados()
+        FootballDataOrgResultsProvider(_SesionFDO(), "").resultados()
 
 
 def test_fdo_resultados_canonicos():
-    proveedor = FootballDataOrgResultsProvider(_SesionFDO(), "clave", Equipos())
+    proveedor = FootballDataOrgResultsProvider(_SesionFDO(), "clave")
     df = proveedor.resultados()
     assert list(df.columns) == [
         "temporada", "fecha_partido", "hora_inicio",
@@ -213,13 +213,13 @@ def test_fdo_proximos_solo_los_no_jugados_y_normalizados():
             assert params["status"] == "SCHEDULED,TIMED"
             return _RespuestaFDO()
 
-    df = FootballDataOrgNextMatchesProvider(Sesion(), "clave", Equipos(), reloj("2026-08-01")).obtener_proximos()
+    df = FootballDataOrgNextMatchesProvider(Sesion(), "clave", reloj("2026-08-01")).obtener_proximos()
     assert list(df.columns) == ["fecha_partido", "equipo_local", "equipo_visitante"]
     assert len(df) == 3  # el doble de la respuesta grabada no filtra por estado: lo hace la API
-    despues = FootballDataOrgNextMatchesProvider(Sesion(), "clave", Equipos(), reloj("2026-12-01")).obtener_proximos()
+    despues = FootballDataOrgNextMatchesProvider(Sesion(), "clave", reloj("2026-12-01")).obtener_proximos()
     assert len(despues) == 1  # los que ya empezaron no son próximos
     assert df.iloc[0]["equipo_local"] == "alaves"
-    assert FootballDataOrgNextMatchesProvider(Sesion(), "clave", Equipos(), reloj("2026-08-01")).obtener_proximos(1).shape[0] == 1
+    assert FootballDataOrgNextMatchesProvider(Sesion(), "clave", reloj("2026-08-01")).obtener_proximos(1).shape[0] == 1
 
 
 def test_cadena_tambien_sirve_para_proximos():
@@ -234,3 +234,44 @@ def test_cadena_tambien_sirve_para_proximos():
 
     df = pd.DataFrame({"x": [1]})
     assert ProveedoresEncadenados([Proximos(None), Proximos(df)]).obtener_proximos(10) is df
+
+
+def _fdo(partidos):
+    return FakeSesion(FakeRespuesta({"matches": partidos}))
+
+
+def _partido(local, visitante, utc, marcador=None):
+    return {
+        "utcDate": utc, "status": "FINISHED" if marcador else "TIMED", "season": {"startDate": "2026-08-15"},
+        "homeTeam": {"name": local}, "awayTeam": {"name": visitante},
+        "score": {"fullTime": {"home": marcador[0] if marcador else None,
+                               "away": marcador[1] if marcador else None}},
+    }
+
+
+def test_fdo_ignora_equipo_desconocido():
+    sesion = _fdo([_partido("Alavés", "Equipo Fantasma", "2026-08-20T19:00:00Z"),
+                   _partido("Alavés", "Rayo Vallecano", "2026-08-21T19:00:00Z")])
+    df = FootballDataOrgNextMatchesProvider(sesion, "clave", reloj("2026-08-01")).obtener_proximos()
+    assert len(df) == 1 and df.iloc[0]["equipo_visitante"] == "rayo vallecano"
+
+
+def test_fdo_resultados_sin_marcador_no_cuentan():
+    sesion = _fdo([_partido("Alavés", "Rayo Vallecano", "2026-08-21T19:00:00Z")])
+    assert FootballDataOrgResultsProvider(sesion, "clave").resultados().empty
+
+
+def test_fdo_la_hora_se_pasa_a_madrid():
+    sesion = _fdo([_partido("Alavés", "Rayo Vallecano", "2026-08-21T22:30:00Z")])
+    df = FootballDataOrgNextMatchesProvider(sesion, "clave", reloj("2026-08-01")).obtener_proximos()
+    # 22:30 UTC en agosto son las 00:30 del día siguiente en Madrid
+    assert df.iloc[0]["fecha_partido"] == pd.Timestamp("2026-08-22")
+
+
+def test_fdo_sin_clave_no_llama_a_la_api():
+    import pytest
+
+    sesion = _fdo([])
+    with pytest.raises(RuntimeError):
+        FootballDataOrgNextMatchesProvider(sesion, "", reloj("2026-08-01")).obtener_proximos()
+    assert sesion.llamadas == []

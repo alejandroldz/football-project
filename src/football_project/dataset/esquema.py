@@ -22,6 +22,20 @@ CONSERVAR_MARCADOR = "conservar"
 SOBRESCRIBIR_MARCADOR = "sobrescribir"
 
 
+def resultado(goles_local, goles_visitante) -> str:
+    """H, D o A según el marcador."""
+    if goles_local > goles_visitante:
+        return "H"
+    return "A" if goles_local < goles_visitante else "D"
+
+
+def a_madrid(utc):
+    """Instante UTC con zona (Timestamp o Serie) -> hora local de Madrid sin zona."""
+    if isinstance(utc, pd.Series):
+        return utc.dt.tz_convert("Europe/Madrid").dt.tz_localize(None)
+    return utc.tz_convert("Europe/Madrid").tz_localize(None)
+
+
 def fijar_tipos(df: pd.DataFrame) -> pd.DataFrame:
     for columna in ENTERAS:
         if columna in df.columns:

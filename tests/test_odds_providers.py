@@ -1,7 +1,6 @@
 import pandas as pd
 import pytest
 
-from football_project.dataset.scripts.equipos import Equipos
 from football_project.next_matches import factory
 from football_project.next_matches.providers.odds_football_data import (
     FootballDataOddsProvider,
@@ -27,20 +26,20 @@ class Respuesta:
 
 
 def test_factory_por_defecto():
-    assert isinstance(factory.create_odds_provider("football_data", object(), Equipos(), ""), FootballDataOddsProvider)
+    assert isinstance(factory.create_odds_provider("football_data", object(), ""), FootballDataOddsProvider)
 
 
 def test_factory_the_odds_api():
-    assert isinstance(factory.create_odds_provider("the_odds_api", object(), Equipos(), "clave"), TheOddsApiProvider)
+    assert isinstance(factory.create_odds_provider("the_odds_api", object(), "clave"), TheOddsApiProvider)
 
 
 def test_factory_mock():
-    assert isinstance(factory.create_odds_provider("mock", object(), Equipos(), ""), MockOddsProvider)
+    assert isinstance(factory.create_odds_provider("mock", object(), ""), MockOddsProvider)
 
 
 def test_factory_proveedor_desconocido():
     with pytest.raises(ValueError, match="no soportado"):
-        factory.create_odds_provider("inexistente", object(), Equipos(), "")
+        factory.create_odds_provider("inexistente", object(), "")
 
 
 def test_football_data_lee_solo_la_liga_y_normaliza(monkeypatch):
@@ -50,7 +49,7 @@ def test_football_data_lee_solo_la_liga_y_normaliza(monkeypatch):
         "E0,28/11/2026,Arsenal,Chelsea,1.50,4.00,6.00\n"
         "SP1,29/11/2026,Barcelona,Real Madrid,,3.40,3.60\n"
     )
-    cuotas = FootballDataOddsProvider(FakeSesion(Respuesta(text=csv)), Equipos()).obtener_cuotas()
+    cuotas = FootballDataOddsProvider(FakeSesion(Respuesta(text=csv))).obtener_cuotas()
 
     assert list(cuotas.columns) == ["equipo_local", "equipo_visitante", *CUOTAS]
     assert cuotas[["equipo_local", "equipo_visitante"]].values.tolist() == [
@@ -60,7 +59,7 @@ def test_football_data_lee_solo_la_liga_y_normaliza(monkeypatch):
 
 
 def test_football_data_sin_columnas_devuelve_vacio(monkeypatch):
-    cuotas = FootballDataOddsProvider(FakeSesion(Respuesta(text="Div,Date\n")), Equipos()).obtener_cuotas()
+    cuotas = FootballDataOddsProvider(FakeSesion(Respuesta(text="Div,Date\n"))).obtener_cuotas()
     assert cuotas.empty
     assert list(cuotas.columns) == ["equipo_local", "equipo_visitante", *CUOTAS]
 
@@ -91,7 +90,7 @@ def test_the_odds_api_mapea_eventos(monkeypatch):
             "bookmakers": [{"markets": [{"key": "h2h", "outcomes": []}]}],
         },
     ]
-    cuotas = TheOddsApiProvider(FakeSesion(Respuesta(json=eventos)), Equipos(), "clave").obtener_cuotas()
+    cuotas = TheOddsApiProvider(FakeSesion(Respuesta(json=eventos)), "clave").obtener_cuotas()
 
     assert cuotas[["equipo_local", "equipo_visitante"]].values.tolist() == [
         ["real betis", "rayo vallecano"]
@@ -101,7 +100,7 @@ def test_the_odds_api_mapea_eventos(monkeypatch):
 
 def test_the_odds_api_sin_clave():
     with pytest.raises(ValueError, match="THE_ODDS_API_KEY"):
-        TheOddsApiProvider(FakeSesion(None), Equipos(), "").obtener_cuotas()
+        TheOddsApiProvider(FakeSesion(None), "").obtener_cuotas()
 
 
 def test_mock_odds_provider():
