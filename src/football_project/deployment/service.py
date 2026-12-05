@@ -46,6 +46,10 @@ def _cambios(nuevo: Path, viejo: Path) -> list:
                 destino = viejo / rel
                 if not destino.exists() or destino.read_bytes() != path.read_bytes():
                     cambios.append(rel)
+    for folder in ("data", "models"):
+        for path in (viejo / folder).rglob("*"):
+            if path.is_file() and not (nuevo / path.relative_to(viejo)).exists():
+                cambios.append(path.relative_to(viejo))
     return cambios
 
 
@@ -91,6 +95,7 @@ def main():
         else:
             shutil.copytree(APP / "seed", current)
 
+        base = info
         current_etag = info["ETag"] if info else None
         api = frontend = worker = maintenance = None
         proxima_actualizacion = 0  # actualiza nada más arrancar
@@ -155,8 +160,9 @@ def main():
                         if completa_en_curso:
                             close_maintenance()
                             start_web(prefix)
-                        elif cambios:
-                            stop(api)
+                        else:
+                            # La API se paró al empezar la ligera: se arranca
+                            # siempre, haya cambios o no.
                             api = start_api(current, prefix)
                 elif store and now >= next_check:
                     next_check = now + POLL_SECONDS
@@ -182,9 +188,18 @@ def main():
                                 # Solo la completa (reentrena) libera la web y sirve el aviso.
                                 stop_web()
                                 maintenance = Maintenance(port, read_duration(current))
+                            else:
+                                # Ligera: Streamlit sigue vivo; se para solo la
+                                # API para que el worker quepa en los 512 MB.
+                                stop(api)
+                                api = None
                             worker = start(
                                 "football_project.deployment.update", cwd=staging,
-                                env={**data_env, "DATABASE_PROVIDER": "csv"},
+                                env={
+                                    **data_env,
+                                    "DATABASE_PROVIDER": "csv",
+                                    "UPDATE_COMPLETO": "true" if completa_en_curso else "false",
+                                },
                             )
                             started = time.monotonic()
                     except Exception:
