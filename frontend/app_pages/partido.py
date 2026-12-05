@@ -33,6 +33,7 @@ from common import (
     num,
     page_skeleton,
     pct,
+    results_ribbon,
     section,
     stream_out,
     short_date,
@@ -197,6 +198,7 @@ with right:
             f"{team(local)}</span></div>{comp_kv(local_profile, item.get('elo_local'), item.get('racha_local'), item.get('xg_local'))}"
             + (
                 f'<div style="margin-top:.55rem;">{form_pills(local_profile["forma"])}</div>'
+                f'<div style="margin-top:.4rem;">{results_ribbon(local_profile["historial"])}</div>'
                 if local_profile
                 else ""
             )
@@ -209,6 +211,7 @@ with right:
             f"{team(visitante)}</span></div>{comp_kv(visitante_profile, item.get('elo_visitante'), item.get('racha_visitante'), item.get('xg_visitante'))}"
             + (
                 f'<div style="margin-top:.55rem;">{form_pills(visitante_profile["forma"])}</div>'
+                f'<div style="margin-top:.4rem;">{results_ribbon(visitante_profile["historial"])}</div>'
                 if visitante_profile
                 else ""
             )

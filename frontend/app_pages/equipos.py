@@ -26,6 +26,7 @@ from common import (
     load_teams,
     mark_seen,
     mobile_nav,
+    results_ribbon,
     num,
     page_header,
     page_skeleton,
@@ -137,6 +138,8 @@ def ficha(equipos: list, nombres: list) -> None:
                 #{resumen['posicion']} en la tabla · racha {html.escape(str(resumen['racha'] or '—'))}
               </div>
               {form_pills(resumen['forma'])}
+          <div class="lali-muted" style="font-size:.68rem;margin-top:.6rem;">Temporada partido a partido</div>
+          {results_ribbon(profile.get('historial'))}
             </div>
           </div>
         </div>

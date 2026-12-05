@@ -519,6 +519,10 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 /* --- Barra inferior móvil ---------------------------------------------------- */
 .st-key-lali-mnav { display: none; }
 
+/* --- Cinta V/E/D de la temporada ---------------------------------------------- */
+.lali-ribbon { display: flex; gap: 2px; align-items: stretch; margin: 0.5rem 0 0.1rem; }
+.lali-ribbon i { flex: 1 1 0; height: 10px; border-radius: 3px; min-width: 3px; opacity: 0.92; }
+
 /* --- Tabla con scroll horizontal y columnas fijas ------------------------------ */
 .lali-scroll { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border-1); }
 .lali-scroll table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 0.8rem; color: var(--text-2); }
