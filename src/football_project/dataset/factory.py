@@ -33,8 +33,8 @@ def create_match_dataset_provider(
 
 
 def create_results_provider():
-    """Cadena fija de resultados: fixturedownload y, si hay clave,
-    football-data.org de reserva. Sin variable de entorno que elija."""
+    """Cadena fija de resultados: football-data.org y, si falla o no hay
+    clave, fixturedownload. Sin variable de entorno que elija."""
     import os
 
     from football_project.dataset.providers.football_data_org import (
@@ -45,11 +45,12 @@ def create_results_provider():
         FixtureDownloadNextMatchesProvider,
     )
 
-    proveedores = [FixtureDownloadNextMatchesProvider()]
+    proveedores = []
     if os.getenv("FOOTBALL_DATA_API_KEY"):
         proveedores.append(FootballDataOrgResultsProvider())
     else:
         logging.getLogger(__name__).info(
-            "Sin FOOTBALL_DATA_API_KEY: reserva football-data.org omitida"
+            "Sin FOOTBALL_DATA_API_KEY: football-data.org omitido, solo fixturedownload"
         )
+    proveedores.append(FixtureDownloadNextMatchesProvider())
     return ResultadosLaLigaProvider(proveedores)

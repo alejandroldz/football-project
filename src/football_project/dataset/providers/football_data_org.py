@@ -1,5 +1,6 @@
-"""Resultados de LaLiga desde football-data.org: reserva de la actualización
-ligera. Solo descarga; el mapeo de nombres vive aquí, en el provider."""
+"""Resultados de LaLiga desde football-data.org: primera fuente de la
+actualización ligera. Solo descarga; el mapeo de nombres vive aquí, en el
+provider."""
 import logging
 import os
 
