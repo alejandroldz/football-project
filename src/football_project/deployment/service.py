@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 from dotenv import load_dotenv
 
+from football_project.cache_config import CACHE_VERSION_PATH
 from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
 from football_project.deployment.update import toca_completo
 from football_project.repositories.providers.r2 import R2Repository
@@ -30,12 +31,18 @@ def start(*args, cwd=APP, env=None):
 
 
 def _cambios(nuevo: Path, viejo: Path) -> list:
-    """Archivos de data/ y models/ que difieren entre dos copias de trabajo."""
+    """Archivos de data/ y models/ que difieren entre dos copias de trabajo.
+
+    cache-version.json se regenera en cada ejecución: no cuenta como cambio
+    por sí solo, aunque se publica con el resto cuando algo cambia.
+    """
     cambios = []
     for folder in ("data", "models"):
         for path in (nuevo / folder).rglob("*"):
             if path.is_file():
                 rel = path.relative_to(nuevo)
+                if rel == CACHE_VERSION_PATH:
+                    continue
                 destino = viejo / rel
                 if not destino.exists() or destino.read_bytes() != path.read_bytes():
                     cambios.append(rel)
