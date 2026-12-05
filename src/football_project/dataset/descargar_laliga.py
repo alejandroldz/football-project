@@ -3,6 +3,7 @@ import pandas as pd
 
 from football_project.dataset.esquema import (
     CLAVES,
+    ORDEN,
     CONSERVAR_MARCADOR,
     DESCANSO,
     MARCADOR,
@@ -46,12 +47,22 @@ def combinar(
     cambios = False
     filas_nuevas = []
     for fila in nuevos.itertuples(index=False):
-        clave = (fila.fecha_partido, fila.equipo_local, fila.equipo_visitante)
+        clave = (fila.temporada, fila.equipo_local, fila.equipo_visitante)
         i = indice.get(clave)
         if i is None:
             filas_nuevas.append(fila)
             cambios = True
             continue
+
+        # Mismo partido con otra fecha (aplazado): manda la fuente solo si es la de referencia.
+        if existente.at[i, "fecha_partido"] != fila.fecha_partido:
+            if marcador == SOBRESCRIBIR_MARCADOR:
+                log.info("Fecha corregida %s %s-%s: %s -> %s", clave[0], clave[1], clave[2],
+                         existente.at[i, "fecha_partido"].date(), fila.fecha_partido.date())
+                existente.at[i, "fecha_partido"] = fila.fecha_partido
+                cambios = True
+            else:
+                log.warning("Fecha distinta %s %s-%s; se conserva la guardada", clave[0], clave[1], clave[2])
 
         # El marcador se trata como una unidad: los dos goles a la vez.
         if all(columna in nuevos.columns for columna in MARCADOR):
@@ -64,7 +75,7 @@ def combinar(
                     cambios = True
                 elif [int(g) for g in guardado] != nuevo:
                     mensaje = (
-                        f"{clave[0].date()} {clave[1]}-{clave[2]}: "
+                        f"{clave[0]} {clave[1]}-{clave[2]}: "
                         f"{int(guardado[0])}-{int(guardado[1])} -> {nuevo[0]}-{nuevo[1]}"
                     )
                     if marcador == SOBRESCRIBIR_MARCADOR:
@@ -99,7 +110,7 @@ def combinar(
         anadidos = pd.DataFrame(filas_nuevas, columns=nuevos.columns)
         existente = pd.concat([existente, anadidos], ignore_index=True)
 
-    existente = existente.sort_values(CLAVES).reset_index(drop=True)
+    existente = existente.sort_values(ORDEN).reset_index(drop=True)
     return existente, cambios
 
 

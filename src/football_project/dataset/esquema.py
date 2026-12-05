@@ -1,7 +1,9 @@
 """Esquema canónico del dataset de partidos y reglas comunes a todas las fuentes."""
 import pandas as pd
 
-CLAVES = ["fecha_partido", "equipo_local", "equipo_visitante"]
+# Un partido es único por temporada y equipos: si lo aplazan, cambia la fecha pero no el partido.
+CLAVES = ["temporada", "equipo_local", "equipo_visitante"]
+ORDEN = ["fecha_partido", "equipo_local", "equipo_visitante"]
 MARCADOR = ["goles_local", "goles_visitante"]
 DESCANSO = ["goles_local_descanso", "goles_visitante_descanso"]
 

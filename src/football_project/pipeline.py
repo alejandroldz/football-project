@@ -38,7 +38,7 @@ def actualizar_datos(datos, completo, proveedores):
     """Datos al día: resultados, Elo y métricas. Todo pasa por los repositorios de
     `datos`, sea cual sea su implementación. Devuelve (partidos, métricas, hubo_cambios)."""
     from football_project.dataset.descargar_laliga import actualizar_resultados, descargar_dataset
-    from football_project.dataset.esquema import temporada_actual
+    from football_project.dataset.esquema import CLAVES, temporada_actual
     from football_project.dataset.scripts.elo import calcular_elo
     from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
 
@@ -56,17 +56,15 @@ def actualizar_datos(datos, completo, proveedores):
         )
     else:
         data, changed = actualizar_resultados(raw_repository, proveedores.resultados)
-    keys = ['fecha_partido', 'equipo_local', 'equipo_visitante']
+    keys = CLAVES
     def match_keys(frame):
-        values = frame[keys].copy()
-        values['fecha_partido'] = pd.to_datetime(values['fecha_partido']).dt.strftime('%Y-%m-%d')
-        return set(values.astype(str).itertuples(index=False, name=None))
+        return set(frame[keys].astype(str).itertuples(index=False, name=None))
     old_keys, new_keys = match_keys(old), match_keys(data)
     if len(data) < len(old) or data.duplicated(keys).any() or not old_keys <= new_keys:
         for fila in data[data.duplicated(keys, keep=False)].itertuples(index=False):
             log.error(
                 'Partido duplicado: %s %s-%s',
-                fila.fecha_partido, fila.equipo_local, fila.equipo_visitante,
+                fila.temporada, fila.equipo_local, fila.equipo_visitante,
             )
         raise ValueError('Histórico reducido o con partidos duplicados')
     if changed:
