@@ -1,6 +1,9 @@
+import logging
 import re
 import unicodedata
 import warnings
+
+log = logging.getLogger(__name__)
 
 EQUIVALENCIAS = {
     # Athletic Bilbao
@@ -227,3 +230,14 @@ def equipos_desconocidos(nombres) -> set[str]:
         if normalizado not in EQUIPOS_CONOCIDOS:
             desconocidos.add(str(nombre).strip())
     return desconocidos
+
+
+def mascara_conocidos(locales, visitantes, origen: str) -> list[bool]:
+    """True por cada partido cuyos dos equipos reconocemos. Avisa de los que no."""
+    locales, visitantes = list(locales), list(visitantes)
+    desconocidos = equipos_desconocidos(locales + visitantes)
+    if desconocidos:
+        log.warning(
+            "Equipos no reconocidos de %s (se omiten sus partidos): %s", origen, sorted(desconocidos)
+        )
+    return [es_equipo_conocido(l) and es_equipo_conocido(v) for l, v in zip(locales, visitantes)]

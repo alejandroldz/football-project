@@ -1,10 +1,9 @@
 import argparse
 import pandas as pd
 
-from football_project.next_matches.factory import (
-    create_next_matches_provider,
-    create_odds_provider,
-)
+
+
+from football_project.composicion import crear_proveedores
 from football_project.next_matches.next_matches_generator import NextMatchesGenerator
 from football_project.repositories.factory import create_datos
 
@@ -45,11 +44,12 @@ def main() -> None:
     if df_feat is not None and "fecha_partido" in df_feat.columns:
         despues_de = pd.to_datetime(df_feat["fecha_partido"], errors="coerce").max()
 
+    proveedores = crear_proveedores(datos, True)
     NextMatchesGenerator(
-        create_next_matches_provider(),
+        proveedores.proximos,
         datos.proximos,
         historico=datos.raw,
-        proveedor_cuotas=create_odds_provider(),
+        proveedor_cuotas=proveedores.cuotas,
     ).generar(limite=opciones.limite, despues_de=despues_de)
 
 

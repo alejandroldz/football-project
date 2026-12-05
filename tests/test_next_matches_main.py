@@ -26,9 +26,10 @@ def test_main_monkeypatched(monkeypatch, tmp_path):
         called["despues_de"] = despues_de
         return tmp_path / "next_matches.csv"
 
+    from tests.fakes import proveedores
     monkeypatch.setattr(
-        "football_project.next_matches.main.create_next_matches_provider",
-        lambda: object(),
+        "football_project.next_matches.main.crear_proveedores",
+        lambda *a, **k: proveedores(proximos=object(), cuotas=object()),
     )
     monkeypatch.setattr(
         "football_project.next_matches.main.create_datos",
@@ -36,10 +37,6 @@ def test_main_monkeypatched(monkeypatch, tmp_path):
             raw=object(), proximos=object(),
             features=SimpleNamespace(get_all=lambda: (_ for _ in ()).throw(FileNotFoundError())),
         ),
-    )
-    monkeypatch.setattr(
-        "football_project.next_matches.main.create_odds_provider",
-        lambda: object(),
     )
 
     class FakeGenerator:

@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
 
+from football_project.composicion import crear_proveedores
 from football_project.pipeline import update
 from football_project.repositories.factory import create_datos
 from football_project.repositories.modelos import MODELO_1X2
@@ -63,7 +64,8 @@ def main():
     logging.getLogger(__name__).info(
         "Actualización %s", "completa" if completo else "ligera"
     )
-    update(completo=completo, datos=datos)
+    proveedores = crear_proveedores(datos, completo)
+    update(completo, datos, proveedores)
     if completo:
         datos.estado.write(ULTIMA_COMPLETA, datetime.now(timezone.utc).isoformat())
 

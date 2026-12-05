@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 
 import pandas as pd
 import requests
@@ -14,8 +13,9 @@ URL = "https://api.the-odds-api.com/v4/sports/soccer_spain_la_liga/odds"
 class TheOddsApiProvider:
     """Cuotas 1X2 vía the-odds-api.com (requiere THE_ODDS_API_KEY)."""
 
-    def __init__(self, api_key: str | None = None) -> None:
-        self._api_key = api_key or os.getenv("THE_ODDS_API_KEY")
+    def __init__(self, sesion: requests.Session, api_key: str) -> None:
+        self._sesion = sesion
+        self._api_key = api_key
 
     def obtener_cuotas(self) -> pd.DataFrame:
         if not self._api_key:
@@ -23,7 +23,7 @@ class TheOddsApiProvider:
                 "Falta THE_ODDS_API_KEY para usar el proveedor the_odds_api."
             )
 
-        respuesta = requests.get(
+        respuesta = self._sesion.get(
             URL,
             params={
                 "apiKey": self._api_key,

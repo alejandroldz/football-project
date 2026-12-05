@@ -31,12 +31,16 @@ def _canonico(filas):
     )
 
 
-class FakeDatasetClient:
+class FakeProveedor:
     def __init__(self, df):
         self._df = df
 
-    def descargar_dataset(self, anio_inicio, anio_fin):
+    def descargar(self, anio_inicio, anio_fin):
         return self._df.copy()
+
+
+def _descargar(raw, df, incremental):
+    return descargar_dataset(raw, FakeProveedor(df), 2014, 2026, incremental)
 
 
 def _guardar(df, path):
@@ -48,10 +52,7 @@ def test_descargar_dataset_incremental_no_existing():
         ("2026-08-01", "a", "b", 2, 1, "H", 1.5, 1.0, "2026/2027"),
         ("2026-08-02", "c", "d", 1, 0, "H", 0.8, 0.5, "2026/2027"),
     ])
-    with patch("football_project.dataset.descargar_laliga.DatasetConfig") as mock_config:
-        mock_config.INCREMENTAL = False
-        mock_config.ANIO_INICIO = 2014
-        df, hubo = descargar_dataset(None, client=FakeDatasetClient(df_nuevos), incremental=False)
+    df, hubo = _descargar(None, df_nuevos, False)
     assert hubo is True
     assert len(df) == 2
     assert "fecha_partido" in df.columns  # el provider ya devuelve el esquema canónico
@@ -59,14 +60,14 @@ def test_descargar_dataset_incremental_no_existing():
 
 def test_descargar_dataset_empty_raises():
     with pytest.raises(ValueError, match="No se descarg"):
-        descargar_dataset(None, client=FakeDatasetClient(pd.DataFrame()), incremental=False)
+        _descargar(None, pd.DataFrame(), False)
 
 
 def test_descargar_dataset_sin_cambios(tmp_path):
     output_file = tmp_path / "laliga.csv"
     existente = _canonico([("2026-08-01", "a", "b", 2, 1, "H", 1.5, 1.0, "2026/2027")])
     _guardar(existente, output_file)
-    df, hubo = descargar_dataset(match_repo(output_file), client=FakeDatasetClient(existente), incremental=True)
+    df, hubo = _descargar(match_repo(output_file), existente, True)
     assert hubo is False
     assert len(df) == 1
 
@@ -79,7 +80,7 @@ def test_descargar_dataset_con_partido_nuevo(tmp_path):
         ("2026-08-01", "a", "b", 2, 1, "H", 1.5, 1.0, "2026/2027"),
         ("2026-08-02", "c", "d", 1, 0, "H", 0.8, 0.5, "2026/2027"),
     ])
-    df, hubo = descargar_dataset(match_repo(output_file), client=FakeDatasetClient(nuevos), incremental=True)
+    df, hubo = _descargar(match_repo(output_file), nuevos, True)
     assert hubo is True
     assert len(df) == 2
 
@@ -95,12 +96,12 @@ def test_incremental_completa_jornada_parcial_sin_duplicar(tmp_path):
         ("2026-01-05", "e", "j", 1, 0, "H", 1.0, 0.5, "2026/2027"),
     ])
     _guardar(completa.iloc[:3], output)
-    recuperada, cambios = descargar_dataset(match_repo(output), client=FakeDatasetClient(completa), incremental=True)
+    recuperada, cambios = _descargar(match_repo(output), completa, True)
     assert cambios is True
     assert len(recuperada) == 5
     assert not recuperada.duplicated(["fecha_partido", "equipo_local", "equipo_visitante"]).any()
     recuperada.to_csv(output, index=False)
-    repetida, cambios = descargar_dataset(match_repo(output), client=FakeDatasetClient(completa), incremental=True)
+    repetida, cambios = _descargar(match_repo(output), completa, True)
     assert cambios is False
     assert len(repetida) == 5
 
@@ -113,7 +114,7 @@ def test_descargar_dataset_ingiere_partido_publicado_tarde(tmp_path):
         ("2026-11-28", "real madrid", "alaves", 1, 2, "A", 1.0, 1.0, "2026/2027"),
         ("2026-11-29", "celta", "villarreal", 1, 2, "A", 0.9, 1.1, "2026/2027"),
     ])
-    df, hubo = descargar_dataset(match_repo(output_file), client=FakeDatasetClient(tarde), incremental=True)
+    df, hubo = _descargar(match_repo(output_file), tarde, True)
     assert hubo is True
     assert len(df) == 2
 
