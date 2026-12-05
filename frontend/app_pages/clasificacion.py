@@ -20,6 +20,7 @@ from common import (
     mark_seen,
     mobile_nav,
     page_header,
+    page_skeleton,
     section,
     team,
     topbar,
@@ -31,7 +32,9 @@ ANIM = anim_cls(PAGE)
 topbar()
 mobile_nav(PAGE)
 
+_skel = page_skeleton()
 catalog, error = load_seasons()
+_skel.empty()
 if not catalog:
     error_banner(error)
     mark_seen(PAGE)

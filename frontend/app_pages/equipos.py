@@ -26,6 +26,7 @@ from common import (
     mobile_nav,
     num,
     page_header,
+    page_skeleton,
     section,
     short_date,
     team,
@@ -42,7 +43,9 @@ st.page_link(
     "app_pages/jornada.py", label="Volver a Jornada", icon=":material/arrow_back:"
 )
 
+_skel = page_skeleton()
 catalog, error = load_teams()
+_skel.empty()
 if not catalog:
     error_banner(error)
     mark_seen(PAGE)

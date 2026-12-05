@@ -23,6 +23,7 @@ from common import (
     match_pill,
     mobile_nav,
     page_header,
+    page_skeleton,
     pct,
     section,
     short_date,
@@ -149,7 +150,9 @@ st.page_link(
     "app_pages/jornada.py", label="Volver a Jornada", icon=":material/arrow_back:"
 )
 
+_skel = page_skeleton()
 partidos, error = load_goles()
+_skel.empty()
 if error:
     st.warning("El modelo de goles aún no está disponible. Se activa tras el próximo entrenamiento diario.", icon=":material/hourglass_top:")
     mark_seen(PAGE)

@@ -28,6 +28,7 @@ from common import (
     mark_seen,
     mobile_nav,
     page_header,
+    page_skeleton,
     pct,
     section,
     season_rates,
@@ -45,7 +46,9 @@ ANIM = anim_cls(PAGE)
 topbar()
 mobile_nav(PAGE)
 
+_skel = page_skeleton()
 overview, error = load_overview()
+_skel.empty()
 if not overview:
     error_banner(error)
     mark_seen(PAGE)

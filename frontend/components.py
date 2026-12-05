@@ -114,6 +114,20 @@ def stream_out(text: str) -> None:
     st.write_stream(gen())
 
 
+def page_skeleton():
+    """Esqueleto con forma de contenido mientras carga la página; vaciar con .empty()."""
+    ph = st.empty()
+    ph.html(
+        '<div class="lali-skel-page">'
+        '<div class="lali-skel" style="height:110px;border-radius:18px;max-width:100%;"></div>'
+        '<div class="lali-skel w60"></div>'
+        '<div class="lali-skel w40"></div>'
+        '<div class="lali-skel" style="height:220px;border-radius:18px;max-width:100%;"></div>'
+        "</div>"
+    )
+    return ph
+
+
 def _idx(i: int | None) -> str:
     if i is None:
         return ""
