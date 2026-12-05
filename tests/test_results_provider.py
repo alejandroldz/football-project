@@ -275,3 +275,21 @@ def test_fdo_sin_clave_no_llama_a_la_api():
     with pytest.raises(RuntimeError):
         FootballDataOrgNextMatchesProvider(sesion, "", reloj("2026-08-01")).obtener_proximos()
     assert sesion.llamadas == []
+
+
+def test_las_fuentes_escriben_la_temporada_igual_que_el_historico():
+    """La clave del partido incluye la temporada: las tres fuentes (football-data,
+    football-data.org y fixturedownload) y el histórico guardado usan 'AAAA/AAAA+1'."""
+    import re
+
+    guardada = pd.read_csv("data/raw/laliga.csv")["temporada"].iloc[-1]
+    assert re.fullmatch(r"\d{4}/\d{4}", guardada)
+
+    _, fixture = _proveedor()
+    sesion = FakeSesion(FakeRespuesta({"matches": [_partido("Alavés", "Rayo Vallecano", "2026-08-21T19:00:00Z", (1, 0))]}))
+    fdo = FootballDataOrgResultsProvider(sesion, "clave").resultados()
+    assert set(fixture["temporada"]) == set(fdo["temporada"]) == {"2026/2027"}
+
+    from football_project.dataset.providers import football_data
+    fuente = open(football_data.__file__).read()
+    assert 'f"{anio}/{anio + 1}"' in fuente  # football-data.co.uk, la fuente del histórico
