@@ -25,9 +25,9 @@ def _dias_reentreno() -> int:
     return int(os.getenv("DIAS_REENTRENO", "7"))
 
 
-def _fecha_ultima_completa() -> datetime | None:
+def _fecha_ultima_completa(root: Path) -> datetime | None:
     try:
-        return datetime.fromisoformat(ULTIMA_COMPLETA.read_text().strip())
+        return datetime.fromisoformat((root / "data" / "ultima_completa.txt").read_text().strip())
     except Exception:
         return None
 
@@ -41,12 +41,13 @@ def _fecha_manifest(model_dir: Path) -> datetime | None:
         return None
 
 
-def toca_completo(model_dir: Path = Path("models"), ahora: datetime | None = None) -> bool:
+def toca_completo(root: Path = Path("."), ahora: datetime | None = None) -> bool:
     """True si la última actualización completa tiene DIAS_REENTRENO días o
     más. Sin registro de completa, se usa la fecha del modelo; si tampoco hay
-    manifest legible, toca completo."""
+    manifest legible, toca completo. root es la copia de trabajo (data/ y
+    models/ cuelgan de ella)."""
     ahora = ahora or datetime.now(timezone.utc)
-    referencia = _fecha_ultima_completa() or _fecha_manifest(model_dir)
+    referencia = _fecha_ultima_completa(root) or _fecha_manifest(root / "models")
     if referencia is None:
         return True
     return ahora - referencia >= timedelta(days=_dias_reentreno())

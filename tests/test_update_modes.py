@@ -9,7 +9,8 @@ from football_project.deployment import update as update_mod
 from football_project.deployment.update import toca_completo
 
 
-def _manifest(model_dir, fecha):
+def _manifest(root, fecha):
+    model_dir = Path(root) / "models"
     model_dir.mkdir(parents=True, exist_ok=True)
     (model_dir / "manifest.json").write_text(
         json.dumps({"name": "laliga-1x2", "version": fecha.strftime("%Y.%m.%d.%H%M%S%f")})
@@ -33,8 +34,8 @@ def test_toca_completo_sin_manifest(tmp_path):
 
 
 def test_toca_completo_manifest_roto(tmp_path):
-    tmp_path.mkdir(exist_ok=True)
-    (tmp_path / "manifest.json").write_text("no es json")
+    (tmp_path / "models").mkdir()
+    (tmp_path / "models" / "manifest.json").write_text("no es json")
     assert toca_completo(tmp_path) is True
 
 
@@ -44,13 +45,12 @@ def test_toca_completo_justo_siete_dias(tmp_path):
     assert toca_completo(tmp_path) is True
 
 
-def test_toca_completo_usa_fecha_de_ultima_completa(tmp_path, monkeypatch):
+def test_toca_completo_usa_fecha_de_ultima_completa(tmp_path):
     """Con una completa reciente registrada no toca aunque el modelo sea viejo."""
-    monkeypatch.chdir(tmp_path)
-    Path('data').mkdir()
-    Path('data/ultima_completa.txt').write_text(datetime.now(timezone.utc).isoformat())
-    _manifest(tmp_path / 'models', datetime.now(timezone.utc) - timedelta(days=30))
-    assert toca_completo(tmp_path / 'models') is False
+    (tmp_path / 'data').mkdir()
+    (tmp_path / 'data' / 'ultima_completa.txt').write_text(datetime.now(timezone.utc).isoformat())
+    _manifest(tmp_path, datetime.now(timezone.utc) - timedelta(days=30))
+    assert toca_completo(tmp_path) is False
 
 
 def test_main_force_full_y_registra_fecha(tmp_path, monkeypatch):
@@ -68,8 +68,7 @@ def test_main_force_full_y_registra_fecha(tmp_path, monkeypatch):
 def test_main_ligero_no_registra_fecha(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     Path('data').mkdir()
-    Path('models').mkdir()
-    _manifest(Path('models'), datetime.now(timezone.utc) - timedelta(days=1))
+    _manifest(Path('.'), datetime.now(timezone.utc) - timedelta(days=1))
     llamadas = []
     monkeypatch.setattr(update_mod, 'update', lambda completo: llamadas.append(completo))
     monkeypatch.delenv('FORCE_FULL', raising=False)
@@ -145,11 +144,25 @@ def test_ligero_reentrena_si_falta_el_modelo(tmp_path, monkeypatch):
     assert any('sin_cuotas' in p or p == 'models' for p in entrenados)
 
 
-def test_toca_completo_fichero_corrupto_usa_manifest(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    Path('data').mkdir()
-    Path('data/ultima_completa.txt').write_text('no es una fecha')
-    _manifest(tmp_path / 'models', datetime.now(timezone.utc) - timedelta(days=30))
-    assert toca_completo(tmp_path / 'models') is True
-    _manifest(tmp_path / 'models', datetime.now(timezone.utc) - timedelta(days=1))
-    assert toca_completo(tmp_path / 'models') is False
+def test_toca_completo_fichero_corrupto_usa_manifest(tmp_path):
+    (tmp_path / 'data').mkdir()
+    (tmp_path / 'data' / 'ultima_completa.txt').write_text('no es una fecha')
+    _manifest(tmp_path, datetime.now(timezone.utc) - timedelta(days=30))
+    assert toca_completo(tmp_path) is True
+    _manifest(tmp_path, datetime.now(timezone.utc) - timedelta(days=1))
+    assert toca_completo(tmp_path) is False
+
+
+def test_cambios_detecta_diferencias(tmp_path):
+    from football_project.deployment.service import _cambios
+
+    nuevo, viejo = tmp_path / 'nuevo', tmp_path / 'viejo'
+    for root in (nuevo, viejo):
+        (root / 'data').mkdir(parents=True)
+        (root / 'models').mkdir()
+        (root / 'data' / 'a.csv').write_text('igual')
+    assert _cambios(nuevo, viejo) == []
+    (nuevo / 'data' / 'a.csv').write_text('distinto')
+    (nuevo / 'data' / 'nuevo.csv').write_text('nuevo')
+    cambios = _cambios(nuevo, viejo)
+    assert len(cambios) == 2
