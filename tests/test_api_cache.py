@@ -6,8 +6,10 @@ from unittest.mock import Mock
 import pandas as pd
 from fastapi.testclient import TestClient
 
-from football_project.api import cache, deps
-from football_project.api.app import create_app
+from football_project.analitica.cache import Cache
+from football_project.api import deps
+from tests.fakes import app_de_prueba
+from tests.memoria import datos_en_memoria
 
 
 def repo(tmp_path):
@@ -20,6 +22,7 @@ def repo(tmp_path):
 
 
 def test_cache_hits_and_csv_change(tmp_path, monkeypatch):
+    cache = Cache()
     repository, frame = repo(tmp_path)
     path = tmp_path / 'matches.csv'
     original = repository.get_all
@@ -35,30 +38,28 @@ def test_cache_hits_and_csv_change(tmp_path, monkeypatch):
 
 
 def test_returned_summary_is_not_mutable_cache(tmp_path):
+    cache = Cache()
     repository, _ = repo(tmp_path)
     cache.summary(repository, 'seasons')['temporadas'].clear()
     assert cache.summary(repository, 'seasons')['temporadas']
 
 
-def test_predictor_reloaded_on_model_change(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    Path('models').mkdir(parents=True); Path('data').mkdir()
-    Path('models/model.joblib').write_bytes(b'one')
-    Path('models/manifest.json').write_text('{}')
+def test_predictor_reloaded_on_model_change(monkeypatch):
+    datos = datos_en_memoria(modelos=("1x2",))
+    app = app_de_prueba(datos)
     factory = Mock(side_effect=lambda *a: object())
     monkeypatch.setattr(deps, 'cargar_predictor', factory)
-    deps.get_predictor.cache_clear()
-    one = deps.get_predictor()
-    assert deps.get_predictor() is one
-    Path('models/model.joblib').write_bytes(b'two longer')
-    two = deps.get_predictor()
+    one = deps.predictor_de(app)
+    assert deps.predictor_de(app) is one
+    datos.modelo("1x2").save({"x": list(range(50))}, {"name": "otro"})
+    two = deps.predictor_de(app)
     assert two is not one
-    assert deps.get_predictor() is two
+    assert deps.predictor_de(app) is two
     assert factory.call_count == 2
 
 
 def test_model_is_warmed_at_startup():
-    app = create_app()
+    app = app_de_prueba()
     loader = Mock(return_value=object())
     app.dependency_overrides[deps.get_predictor] = loader
     with TestClient(app) as client:

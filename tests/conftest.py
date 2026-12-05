@@ -109,10 +109,3 @@ def prediccion_goles():
     return crear
 
 
-@pytest.fixture(autouse=True)
-def _sin_datos_cacheados():
-    from football_project.api import deps
-
-    deps.get_datos.cache_clear()
-    yield
-    deps.get_datos.cache_clear()

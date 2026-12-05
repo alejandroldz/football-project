@@ -7,7 +7,7 @@ omite. Y ese equipo no debe contaminar las cotas de normalización del resto.
 import numpy as np
 import pandas as pd
 
-from football_project.api import analytics
+from football_project.analitica import analytics
 
 
 def _df_liga(filas) -> pd.DataFrame:

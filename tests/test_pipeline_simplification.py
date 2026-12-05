@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import pandas as pd
 import pytest
 
-from football_project.api import cache
+from football_project.analitica.cache import Cache
 from football_project.next_matches import next_matches_generator as next_matches
 from football_project.repositories import factory
 
@@ -18,20 +18,22 @@ def frame():
 
 
 @pytest.mark.parametrize('kind', ['metrics', 'seasons', 'overview'])
-def test_summary_with_and_without_file_is_equal(tmp_path, kind):
+def test_summary_de_archivo_y_de_memoria_es_igual(tmp_path, kind):
+    cache = Cache()
     df = frame()
     path = tmp_path / 'matches.csv'
     df.to_csv(path, index=False)
     file_repo = match_repo(path)
     memory_repo = Mock(spec=['get_all', 'stamp'])
-    memory_repo.stamp.return_value = None
+    memory_repo.stamp.return_value = 'v1'
     memory_repo.get_all.side_effect = lambda: df.copy()
     assert cache.summary(file_repo, kind) == cache.summary(memory_repo, kind)
     assert cache.summary(file_repo, kind) == cache.summary(memory_repo, kind)
-    assert memory_repo.get_all.call_count == 2
+    assert memory_repo.get_all.call_count == 1
 
 
 def test_cached_metrics_read_once_and_preserve_original_columns(tmp_path, monkeypatch):
+    cache = Cache()
     path = tmp_path / 'matches.csv'
     # prepare() can add columns; metrics must continue to report raw columns.
     df = frame().drop(columns='temporada')

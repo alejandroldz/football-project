@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from football_project.api import deps
-from football_project.api.app import create_app
+from tests.fakes import app_de_prueba
 from football_project.ml_goals.contracts.contracts import GoalsPrediction
 from football_project.ml_goals.trainers.goals_trainer import FEATURES
 
@@ -41,7 +41,7 @@ class MissingNext:
 
 @pytest.fixture
 def client(prediccion_goles):
-    app = create_app()
+    app = app_de_prueba()
     app.dependency_overrides[deps.get_goals_predictor] = lambda: FakeGoals(prediccion_goles)
     app.dependency_overrides[deps.get_next_matches_repository] = lambda: FakeNext()
     app.dependency_overrides[deps.get_predictor] = lambda: None
@@ -64,7 +64,7 @@ def test_next_matches_goals_endpoint(client):
 
 
 def test_next_matches_goals_skips_bad_rows_and_handles_missing_file(prediccion_goles):
-    app = create_app()
+    app = app_de_prueba()
     app.dependency_overrides[deps.get_goals_predictor] = lambda: FakeGoals(prediccion_goles)
     app.dependency_overrides[deps.get_predictor] = lambda: None
     app.dependency_overrides[deps.get_next_matches_repository] = lambda: FakeNext(elo=(0.5, -1, 0.1))
@@ -75,28 +75,25 @@ def test_next_matches_goals_skips_bad_rows_and_handles_missing_file(prediccion_g
 
 def test_goals_endpoints_return_503_without_model(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    deps.get_goals_predictor.cache_clear()
-    app = create_app()
+    app = app_de_prueba()
     app.dependency_overrides[deps.get_predictor] = lambda: None
     r = TestClient(app).post("/next-matches/goals")
     assert r.status_code == 503
 
 
-def test_goals_predictor_is_cached_and_reloaded_on_retrain(tmp_path, monkeypatch, partidos_goles):
+def test_goals_predictor_is_cached_and_reloaded_on_retrain(partidos_goles):
     from football_project.ml_goals.trainer import Trainer
-    from football_project.repositories.factory import create_model_repository
+    from tests.memoria import datos_en_memoria
 
-    monkeypatch.chdir(tmp_path)
-    deps.get_goals_predictor.cache_clear()
-    repo = create_model_repository('goals')
+    datos = datos_en_memoria()
+    app = app_de_prueba(datos)
+    repo = datos.modelo("goals")
     trainer = Trainer(name="goles", version="1")
-    repo_data = partidos_goles
-    trainer.save_bundle(trainer.train(repo_data), repo)
-    primero = deps.get_goals_predictor()
-    assert deps.get_goals_predictor() is primero
-    trainer.save_bundle(trainer.train(repo_data.iloc[:300]), repo)
-    assert deps.get_goals_predictor() is not primero
-    deps.get_goals_predictor.cache_clear()
+    trainer.save_bundle(trainer.train(partidos_goles), repo)
+    primero = deps.goles_de(app)
+    assert deps.goles_de(app) is primero
+    trainer.save_bundle(trainer.train(partidos_goles.iloc[:300]), repo)
+    assert deps.goles_de(app) is not primero
 
 
 def test_train_cli(monkeypatch, tmp_path):

@@ -68,7 +68,7 @@ def test_pendientes_es_calendario_menos_lo_jugado_esta_temporada():
             "equipo_visitante": ["getafe", "sevilla"],
         }
     )
-    from football_project.api import analytics
+    from football_project.analitica import analytics
 
     pendientes = partidos_pendientes(analytics.prepare(historico), calendario)
     assert pendientes["equipo_visitante"].tolist() == ["sevilla"]
