@@ -7,7 +7,8 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBRegressor
 
 from football_project.ml_goals import scoreline
-from football_project.ml_goals.contracts.contracts import FEATURES, MERCADO
+from football_project.columnas import MERCADO
+from football_project.ml_goals.contracts.contracts import FEATURES
 from football_project.ml_goals.scoreline import goles_esperados
 from football_project.repositories.interfaces.match_repository import MatchRepository
 from football_project.repositories.interfaces.model_repository import ModelRepository

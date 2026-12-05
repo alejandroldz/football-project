@@ -2,8 +2,6 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict
 
-from football_project.columnas import MERCADO  # noqa: F401  (reexportado)
-
 
 class GoalsRequest(BaseModel):
     """Features pre-partido del modelo de goles (mismas columnas `_pre` que el dataset)."""
