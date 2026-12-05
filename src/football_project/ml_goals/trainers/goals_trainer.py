@@ -62,7 +62,8 @@ def _log_loss(p, y):
 
 
 class GoalsTrainer:
-    def __init__(self, name, version, con_cuotas=True):
+    def __init__(self, name, version, con_cuotas=True, estimadores=_estimadores):
+        self.estimadores = estimadores
         self.name = name
         self.version = version
         self.features = [f for f in FEATURES if con_cuotas or f not in MERCADO]
@@ -118,7 +119,7 @@ class GoalsTrainer:
 
         def ajustar(X, y):
             return {
-                lado: [m.fit(X, y[col]) for m in _estimadores(params, random_state)]
+                lado: [m.fit(X, y[col]) for m in self.estimadores(params, random_state)]
                 for lado, col in TARGETS.items()
             }
 
