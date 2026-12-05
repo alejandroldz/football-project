@@ -226,16 +226,8 @@ def tabla_y_carrera(tabla: pd.DataFrame, season: str) -> None:
 
     evolution, ev_error = load_evolution(season)
     if evolution and evolution.get("series"):
-        section("Carrera de la clasificación", "Mueve la jornada y mira quién mandaba")
-        jornada_sel = st.slider(
-            "Jornada",
-            1,
-            int(evolution["jornadas"]),
-            int(evolution["jornadas"]),
-            key="standings_race_round",
-            label_visibility="collapsed",
-        )
-        chart_race(evolution["series"], jornada_sel, height=max(420, 24 * len(evolution["series"]) + 80))
+        section("Carrera de la clasificación", "Dale al play y mira quién mandaba en cada jornada")
+        chart_race(evolution["series"], height=max(420, 24 * len(evolution["series"]) + 80))
 
         st.write("")
         section("El gusano", "Posición jornada a jornada; arriba se está mejor")
