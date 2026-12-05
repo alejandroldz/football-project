@@ -1,5 +1,5 @@
 from football_project.repositories.factory import create_model_repository, create_repository
-from football_project.repositories.modelos import MODELO_1X2
+from football_project.repositories.ids_modelos import MODELO_1X2
 from football_project.ml_1x2.trainer import Trainer
 import argparse
 import logging

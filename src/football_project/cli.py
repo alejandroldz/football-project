@@ -6,7 +6,7 @@ from pathlib import Path
 from football_project.loader import load
 from football_project.metrics import compute_metrics
 from football_project.repositories.factory import create_datos, create_model_repository, create_repository
-from football_project.repositories.modelos import MODELO_1X2
+from football_project.repositories.ids_modelos import MODELO_1X2
 from football_project.validate import validate
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")

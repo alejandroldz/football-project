@@ -9,8 +9,8 @@ from football_project.api.app import create_app
 from football_project.ml_1x2.contracts.contracts import MatchPrediction
 from football_project.ml_1x2.predictor import Predictor
 from football_project.repositories.factory import create_medio, create_model_repository, create_repository
-from football_project.repositories.folder import FolderPredictionHistoryRepository
-from football_project.repositories.memory import MemoryPredictionHistoryRepository
+from football_project.repositories.implementations.csv import CsvPredictionHistoryRepository
+from football_project.repositories.implementations.memory import MemoryPredictionHistoryRepository
 from tests.fakes import history_repo
 
 
@@ -55,7 +55,7 @@ def test_future_prediction_is_updated_but_played_one_is_kept(tmp_path):
 
 
 def test_factory_returns_csv_repository(tmp_path):
-    assert isinstance(create_medio("csv", root=tmp_path).historial("data/history/predictions.csv"), FolderPredictionHistoryRepository)
+    assert isinstance(create_medio("csv", root=tmp_path).historial("data/history/predictions.csv"), CsvPredictionHistoryRepository)
     assert isinstance(create_medio("memory").historial("data/history/predictions.csv"), MemoryPredictionHistoryRepository)
     with pytest.raises(ValueError):
         create_repository("data/raw/laliga.csv", provider="memory")

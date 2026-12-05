@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from football_project.repositories import folder, memory, r2
+from football_project.repositories.implementations import csv, memory, r2
 from football_project.repositories.config import DatabaseConfig
 from football_project.repositories.datos import Datos
 from football_project.repositories.interfaces.match_repository import MatchRepository
@@ -17,8 +17,8 @@ from football_project.repositories.interfaces.prediction_history_repository impo
     PredictionHistoryRepository,
 )
 from football_project.repositories.interfaces.state_repository import StateRepository
-from football_project.repositories.modelos import CARPETAS
-from football_project.repositories.r2_client import R2Client
+from football_project.repositories.ids_modelos import CARPETAS
+from football_project.repositories.implementations.r2.cliente import R2Client
 from football_project.repositories.snapshot import SnapshotStore
 
 CLAVE_PROXIMOS = "data/next/next_matches.csv"
@@ -37,13 +37,13 @@ class Medio:
     modelo: Callable[..., ModelRepository]
 
 
-def _carpeta(root) -> Medio:
+def _csv(root) -> Medio:
     return Medio(
-        partidos=partial(folder.FolderMatchRepository, root=root),
-        proximos=partial(folder.FolderNextMatchesRepository, root=root),
-        historial=partial(folder.FolderPredictionHistoryRepository, root=root),
-        estado=partial(folder.FolderStateRepository, root=root),
-        modelo=partial(folder.FolderModelRepository, root=root),
+        partidos=partial(csv.CsvMatchRepository, root=root),
+        proximos=partial(csv.CsvNextMatchesRepository, root=root),
+        historial=partial(csv.CsvPredictionHistoryRepository, root=root),
+        estado=partial(csv.CsvStateRepository, root=root),
+        modelo=partial(csv.CsvModelRepository, root=root),
     )
 
 
@@ -73,7 +73,7 @@ def create_medio(provider: str | None = None, root: str | Path = ".", client=Non
     """Elige el medio según DATABASE_PROVIDER: csv (carpeta `root`), r2 o memory."""
     provider = provider or DatabaseConfig.PROVIDER
     if provider == "csv":
-        return _carpeta(root)
+        return _csv(root)
     if provider == "r2":
         return _r2(client or R2Client())
     if provider == "memory":
