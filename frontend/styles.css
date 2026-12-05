@@ -357,6 +357,19 @@ header[data-testid="stHeader"] { background: transparent !important; }
 .lali-muted { color: var(--text-2); }
 .lali-strong { color: var(--text-1); font-weight: 800; }
 
+/* --- Cabecera de partido ------------------------------------------------------------ */
+.lali-versus { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:1rem; position:relative; }
+.lali-versus-name {
+  font-family: var(--font-display); font-weight: 700; text-transform: uppercase;
+  font-size: clamp(1.05rem, 3vw, 2rem); color: var(--text-1); line-height: 1.05;
+}
+.lali-versus-date { text-align:center; color:var(--text-2); font-size:.82rem; }
+@media (max-width: 640px) {
+  .lali-versus { grid-template-columns: 1fr 1fr; }
+  .lali-versus-date { grid-column: 1 / -1; order: 3; }
+  .lali-versus .lali-crest { width: 52px !important; height: 52px !important; }
+}
+
 /* --- KPIs ----------------------------------------------------------------------------------------- */
 .lali-kpis { display: flex; gap: 0.7rem; flex-wrap: nowrap; }
 .lali-kpi {
