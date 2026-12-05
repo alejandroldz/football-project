@@ -1,0 +1,504 @@
+"""Componentes visuales del frontend de LaLiga Intelligence.
+
+Componentes HTML (hero, tarjetas, barras, KPIs, skeleton de carga), ayudas de
+formato y la regla anti-rerun de animaciones. Las páginas los importan a
+través de `common.py`, que reexporta todo.
+"""
+
+from __future__ import annotations
+
+import html
+from datetime import datetime
+from pathlib import Path
+from typing import Iterable, Sequence
+
+import streamlit as st
+
+from theme import (
+    ACCENT,
+    BLUE,
+    GRAY,
+    OUTCOME_COLORS,
+    RESULT_COLORS,
+    TEXT_2,
+    team_tint,
+)
+
+# ---------------------------------------------------------------------------
+# Carga de estilos y skeleton
+# ---------------------------------------------------------------------------
+
+_CSS_PATH = Path(__file__).with_name("styles.css")
+
+
+def inject_css() -> None:
+    """Inyecta una única vez el CSS global leído de styles.css."""
+    st.html(f"<style>{_CSS_PATH.read_text(encoding='utf-8')}</style>")
+
+
+LOADING_HTML = """
+<div class="lali-loading" role="status" aria-live="polite">
+  <div class="lali-loading-card">
+    <div class="mark">LI</div>
+    <div class="name">LaLiga <span>Intelligence</span></div>
+  </div>
+  <div class="lali-skel"></div>
+  <div class="lali-skel w60"></div>
+  <div class="lali-skel w40"></div>
+  <div class="lali-msgs">
+    <p class="lali-msg">Estamos conectando con el servidor.<br>El primer arranque puede tardar un poco.</p>
+    <p class="lali-msg">El servicio gratuito se duerme cuando nadie lo usa.<br>Ya está despertando, gracias por la paciencia.</p>
+    <p class="lali-msg">Casi listo. Estamos preparando los datos<br>y calentando los modelos.</p>
+  </div>
+</div>
+"""
+
+
+# ---------------------------------------------------------------------------
+# Regla anti-rerun: animar solo la primera visita de cada página por sesión
+# ---------------------------------------------------------------------------
+
+
+def anim_cls(page: str) -> str:
+    """Devuelve las clases de animación de entrada solo en la primera visita."""
+    seen = st.session_state.setdefault("_seen", set())
+    return "" if page in seen else "lali-in lali-anim"
+
+
+def mark_seen(page: str) -> None:
+    """Marca la página como ya vista; llamar al final de cada página."""
+    st.session_state.setdefault("_seen", set()).add(page)
+
+
+def _idx(i: int | None) -> str:
+    if i is None:
+        return ""
+    return f' style="--i:{min(max(int(i), 0), 8)}"'
+
+
+# ---------------------------------------------------------------------------
+# Formato
+# ---------------------------------------------------------------------------
+
+TEAM_NAMES = {
+    "alaves": "Alavés",
+    "almeria": "Almería",
+    "athletic bilbao": "Athletic Club",
+    "atletico madrid": "Atlético de Madrid",
+    "barcelona": "FC Barcelona",
+    "cadiz": "Cádiz",
+    "celta": "Celta de Vigo",
+    "cordoba": "Córdoba",
+    "deportivo la coruna": "Deportivo de La Coruña",
+    "eibar": "Eibar",
+    "elche": "Elche",
+    "espanyol": "Espanyol",
+    "getafe": "Getafe",
+    "girona": "Girona",
+    "granada": "Granada",
+    "huesca": "Huesca",
+    "las palmas": "Las Palmas",
+    "leganes": "Leganés",
+    "levante": "Levante",
+    "malaga": "Málaga",
+    "mallorca": "Mallorca",
+    "osasuna": "Osasuna",
+    "oviedo": "Real Oviedo",
+    "racing santander": "Racing de Santander",
+    "rayo vallecano": "Rayo Vallecano",
+    "real betis": "Real Betis",
+    "real madrid": "Real Madrid",
+    "real sociedad": "Real Sociedad",
+    "sevilla": "Sevilla",
+    "sporting gijon": "Sporting de Gijón",
+    "valencia": "Valencia",
+    "valladolid": "Real Valladolid",
+    "villarreal": "Villarreal",
+}
+
+
+def team(name: str | None) -> str:
+    key = str(name or "").strip().lower()
+    return TEAM_NAMES.get(key, " ".join(part.capitalize() for part in key.split()))
+
+
+def initials(name: str | None) -> str:
+    words = str(name or "").split()
+    if len(words) >= 2:
+        return (words[0][0] + words[1][0]).upper()
+    return str(name or "?")[:2].upper()
+
+
+def short_date(value: str | None) -> str:
+    if not value:
+        return "—"
+    try:
+        date = datetime.strptime(str(value)[:10], "%Y-%m-%d")
+    except ValueError:
+        return str(value)
+    months = [
+        "ene", "feb", "mar", "abr", "may", "jun",
+        "jul", "ago", "sep", "oct", "nov", "dic",
+    ]
+    return f"{date.day} {months[date.month - 1]} {date.year}"
+
+
+def weekday(value: str | None) -> str:
+    if not value:
+        return ""
+    try:
+        date = datetime.strptime(str(value)[:10], "%Y-%m-%d")
+    except ValueError:
+        return ""
+    return ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"][date.weekday()]
+
+
+def pct(value: float | None, digits: int = 0) -> str:
+    if value is None:
+        return "—"
+    return f"{value:.{digits}f}%"
+
+
+def num(value: float | None, digits: int = 2, suffix: str = "") -> str:
+    if value is None:
+        return "—"
+    return f"{value:.{digits}f}{suffix}"
+
+
+def signed(value: float | None, digits: int = 0) -> str:
+    if value is None:
+        return "—"
+    return f"{value:+.{digits}f}"
+
+
+def form_text(forma: Iterable[str] | None) -> str:
+    return " ".join(forma or [])
+
+
+def thousands(value: int | float | None) -> str:
+    if value is None:
+        return "—"
+    return f"{int(value):,}".replace(",", ".")
+
+
+def best_probability(item: dict | None) -> float:
+    if not item:
+        return 0.0
+    return max(
+        float(item.get("prob_local") or 0),
+        float(item.get("prob_empate") or 0),
+        float(item.get("prob_visitante") or 0),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Estructura: topbar, cabecera de página, hero, secciones
+# ---------------------------------------------------------------------------
+
+
+def _chips(items: Sequence[tuple[str, str]]) -> str:
+    return "".join(
+        f'<span class="lali-chip">{html.escape(label)} <b>{html.escape(str(value))}</b></span>'
+        for label, value in items
+    )
+
+
+def topbar(connected: bool | None = None) -> None:
+    """Barra fina superior: marca a la izquierda, estado y Actualizar a la derecha."""
+    if connected is None:
+        connected = bool(st.session_state.get("_health_ok"))
+    dot = "lali-dot-ok" if connected else "lali-dot-off"
+    label = "Servicio conectado" if connected else "Sin conexión"
+    left, right = st.columns([3, 1], vertical_alignment="center")
+    with left:
+        st.html(
+            """
+            <div class="lali-topbar" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
+              <div class="lali-brand">
+                <div class="mark">LI</div>
+                <div class="name">LaLiga <span>Intelligence</span></div>
+              </div>
+            </div>
+            """
+        )
+    with right:
+        c1, c2 = st.columns([1.4, 1], vertical_alignment="center")
+        with c1:
+            st.html(
+                f'<div class="lali-status"><i class="{dot}"></i><span class="lbl">{label}</span></div>'
+            )
+        with c2:
+            st.button(
+                "Actualizar",
+                icon=":material/refresh:",
+                key="topbar_refresh",
+                width="stretch",
+                on_click=_request_cache_clear,
+            )
+    st.html('<div style="border-bottom:1px solid var(--border-1);margin:.2rem 0 .8rem;"></div>')
+
+
+def _request_cache_clear() -> None:
+    from common import clear_cache  # import perezoso para evitar ciclos
+
+    clear_cache()
+
+
+def page_header(
+    eyebrow: str,
+    title: str,
+    accent: str = "",
+    caption: str = "",
+    chips: Sequence[tuple[str, str]] = (),
+    anim: str = "",
+) -> None:
+    """Cabecera compacta común (sustituye al hero gigante en páginas de datos)."""
+    acc = f' <span class="accent">{html.escape(accent)}</span>' if accent else ""
+    cap = f"<p>{html.escape(caption)}</p>" if caption else ""
+    chips_html = f'<div class="lali-chips">{_chips(chips)}</div>' if chips else ""
+    st.html(
+        f"""
+        <div class="lali-pagehead {anim}">
+          <div class="lali-micro">{html.escape(eyebrow)}</div>
+          <h1>{html.escape(title)}{acc}</h1>
+          {cap}
+          {chips_html}
+        </div>
+        """
+    )
+
+
+def hero(
+    eyebrow: str,
+    title: str,
+    accent: str,
+    subtitle: str,
+    chips: Sequence[tuple[str, str]] = (),
+    live: bool = False,
+    anim: str = "",
+) -> None:
+    """Cabecera grande con degradado, rejilla y chips de datos."""
+    live_chip = (
+        '<span class="lali-chip"><span class="dot"></span> Datos en vivo</span>'
+        if live
+        else ""
+    )
+    st.html(
+        f"""
+        <div class="lali-hero {anim}">
+          <div class="lali-eyebrow">{html.escape(eyebrow)}</div>
+          <h1>{html.escape(title)} <span class="accent">{html.escape(accent)}</span></h1>
+          <p>{html.escape(subtitle)}</p>
+          <div class="lali-chips">{live_chip}{_chips(chips)}</div>
+        </div>
+        """
+    )
+
+
+def section(title: str, caption: str = "") -> None:
+    st.html(
+        f'<div class="lali-section"><h3>{html.escape(title)}</h3>'
+        f"<span>{html.escape(caption)}</span></div>"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Piezas: escudos, forma, barras, KPIs, tarjetas
+# ---------------------------------------------------------------------------
+
+
+def crest(name: str | None, size: int = 46) -> str:
+    tint = team_tint(name)
+    return (
+        f'<span class="lali-crest" style="width:{size}px;height:{size}px;'
+        f"font-size:{max(11, int(size * 0.32))}px;"
+        f"background:linear-gradient(150deg,{tint}40,{tint}12);"
+        f"border:1px solid {tint}59;"
+        f'color:{tint};">{html.escape(initials(name))}</span>'
+    )
+
+
+def form_pills(forma: Iterable[str] | None) -> str:
+    items = []
+    for result in list(forma or [])[-5:]:
+        color = RESULT_COLORS.get(result, GRAY)
+        items.append(f'<span style="background:{color};">{html.escape(result)}</span>')
+    return f'<span class="lali-form">{"".join(items)}</span>'
+
+
+def prob_bars(
+    local: float | None,
+    empate: float | None,
+    visitante: float | None,
+    labels: tuple[str, str, str] = ("1", "X", "2"),
+) -> str:
+    """Tres barras en acento; la más probable al 100% y las otras al 45%."""
+    values = [float(v or 0) for v in (local, empate, visitante)]
+    winner = values.index(max(values)) if any(values) else -1
+    rows = []
+    for index, (label, value) in enumerate(zip(labels, values)):
+        share = max(0.0, min(100.0, value * 100))
+        opacity = "1" if index == winner else "0.45"
+        rows.append(
+            f'<div class="lali-prob-row"><span>{html.escape(label)}</span>'
+            f'<div class="lali-track"><i style="width:{share:.1f}%;opacity:{opacity};'
+            f'background:linear-gradient(90deg,{ACCENT}cc,{ACCENT});"></i></div>'
+            f"<b>{share:.0f}%</b></div>"
+        )
+    return f'<div class="lali-prob">{"".join(rows)}</div>'
+
+
+def tri_bar(
+    local: float | None,
+    empate: float | None,
+    visitante: float | None,
+) -> str:
+    """Barra tripartita animada con el reparto 1X2 (local / empate / visitante)."""
+    values = [max(0.0, float(v or 0) * 100) for v in (local, empate, visitante)]
+    total = sum(values) or 1.0
+    shares = [v / total * 100 for v in values]
+    segments = "".join(
+        f'<i style="width:{share:.2f}%;background:{color};"></i>'
+        for share, color in zip(shares, (OUTCOME_COLORS["H"], OUTCOME_COLORS["D"], OUTCOME_COLORS["A"]))
+    )
+    labels = "".join(
+        f"<span>{label} <b>{value:.0f}%</b></span>"
+        for label, value in zip(("1", "X", "2"), values)
+    )
+    return f'<div class="lali-tri">{segments}</div><div class="lali-tri-labels">{labels}</div>'
+
+
+def kv_list(items: Sequence[tuple[str, str]]) -> str:
+    rows = "".join(
+        f"<div><span>{html.escape(label)}</span><b>{html.escape(str(value))}</b></div>"
+        for label, value in items
+    )
+    return f'<div class="lali-kv">{rows}</div>'
+
+
+def counter(value: int | float | None, suffix: str = "") -> str:
+    """Número con contador CSS (accesible: aria-label con el valor real)."""
+    if value is None:
+        return "—"
+    target = int(round(float(value)))
+    return (
+        f'<b class="lali-count" style="--to:{target}" aria-label="{target}{html.escape(suffix)}"></b>'
+        f"{html.escape(suffix)}"
+    )
+
+
+def kpi_row(items: Sequence[tuple[str, object, str]]) -> str:
+    """Tira de KPIs con cifra grande tipo marcador: (etiqueta, valor, detalle)."""
+    cells = []
+    for label, value, sub in items:
+        if isinstance(value, (int, float)):
+            figure = counter(value)
+        else:
+            figure = f"<b>{html.escape(str(value))}</b>"
+        detail = f"<small>{html.escape(sub)}</small>" if sub else ""
+        cells.append(
+            f'<div class="lali-kpi"><span class="k">{html.escape(label)}</span>{figure}{detail}</div>'
+        )
+    return f'<div class="lali-kpis">{"".join(cells)}</div>'
+
+
+def goals_detail_html(item: dict) -> str:
+    """Detalle visual de la predicción de goles guardada en el historial."""
+    detalle = item.get("goles_detalle") or {}
+    nombre_local = team(item["local"])
+    nombre_visitante = team(item["visitante"])
+
+    def barra(label: str, mas: float) -> str:
+        mas = max(0.0, min(1.0, float(mas)))
+        return (
+            '<div style="margin:.35rem 0;">'
+            f'<div style="display:flex;justify-content:space-between;font-size:.74rem;color:{TEXT_2};">'
+            f'<span>Menos <b style="color:#F2F7F3;">{pct((1 - mas) * 100)}</b></span>'
+            f"<span>{html.escape(label)}</span>"
+            f'<span>Más <b style="color:#F2F7F3;">{pct(mas * 100)}</b></span></div>'
+            '<div style="display:flex;height:8px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06);">'
+            f'<i style="display:block;height:100%;width:{(1 - mas) * 100:.1f}%;background:{BLUE};"></i>'
+            f'<i style="display:block;height:100%;width:{mas * 100:.1f}%;background:{ACCENT};"></i>'
+            "</div></div>"
+        )
+
+    def grupo(titulo: str, datos: dict | None, prefijo: str) -> str:
+        cuerpo = "".join(barra(f"{prefijo} {linea}", p) for linea, p in (datos or {}).items())
+        return (
+            f'<div style="font-size:.8rem;font-weight:700;color:{TEXT_2};margin:.5rem 0 .1rem;">{html.escape(titulo)}</div>'
+            + cuerpo
+        )
+
+    chips = "".join(
+        f'<span style="border:1px solid rgba(163,230,53,.25);border-radius:12px;padding:.25rem .7rem;'
+        f'margin:0 .4rem .4rem 0;display:inline-block;font-size:.8rem;color:#F2F7F3;">'
+        f"<b>{html.escape(m)}</b> "
+        f'<span style="color:{TEXT_2};">{pct(p * 100, 1)}</span></span>'
+        for m, p in (detalle.get("marcadores_probables") or {}).items()
+    )
+    real = ""
+    if item.get("goles_local") is not None and item.get("goles_visitante") is not None:
+        real = (
+            f'<div style="font-size:.8rem;color:{TEXT_2};margin-top:.4rem;">Resultado real: '
+            f'<b style="color:#F2F7F3;">{int(item["goles_local"])}-{int(item["goles_visitante"])}</b></div>'
+        )
+    return (
+        '<div style="padding:.2rem .1rem;">'
+        + grupo("Total de goles", detalle.get("total_mas"), "Total")
+        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 1rem;">'
+        + f"<div>{grupo('Goles de ' + nombre_local, detalle.get('local_mas'), 'Goles')}</div>"
+        + f"<div>{grupo('Goles de ' + nombre_visitante, detalle.get('visitante_mas'), 'Goles')}</div>"
+        + "</div>"
+        + ('<div style="margin-top:.5rem;">' + chips + "</div>" if chips else "")
+        + real
+        + "</div>"
+    )
+
+
+def match_card(
+    local: str,
+    visitante: str,
+    fecha: str | None,
+    probs: tuple[float | None, float | None, float | None] | None = None,
+    meta: Sequence[tuple[str, str]] = (),
+    extra: str = "",
+    i: int | None = None,
+    anim: str = "",
+) -> str:
+    """Tarjeta visual de un partido (equipos, fecha, probabilidades y metadatos)."""
+    bars = prob_bars(*probs) if probs else ""
+    details = kv_list(meta) if meta else ""
+    return f"""
+    <div class="lali-match {anim}"{_idx(i)}>
+      <div class="lali-match-header" style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;">
+        <div class="lali-match-team" style="display:flex;align-items:center;gap:.55rem;">
+          {crest(local, 34)}
+          <div style="line-height:1.1;">
+            <div class="lali-strong" style="font-size:.95rem;">{html.escape(team(local))}</div>
+            <div class="lali-muted" style="font-size:.72rem;">local</div>
+          </div>
+        </div>
+        <div class="lali-match-date" style="text-align:center;color:{TEXT_2};font-size:.72rem;">
+          {html.escape(weekday(fecha))}<br>
+          <span class="lali-strong">{html.escape(short_date(fecha))}</span>
+        </div>
+        <div class="lali-match-team" style="display:flex;align-items:center;gap:.55rem;flex-direction:row-reverse;">
+          {crest(visitante, 34)}
+          <div style="line-height:1.1;text-align:right;">
+            <div class="lali-strong" style="font-size:.95rem;">{html.escape(team(visitante))}</div>
+            <div class="lali-muted" style="font-size:.72rem;">visitante</div>
+          </div>
+        </div>
+      </div>
+      {bars}
+      {details}
+      {extra}
+    </div>
+    """
+
+
+def error_banner(message: str | None = None) -> None:
+    st.error(
+        "No se pudieron cargar los datos. Inténtalo de nuevo en unos segundos.",
+        icon=":material/cloud_off:",
+    )

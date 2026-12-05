@@ -1,34 +1,48 @@
-"""Panel general de la liga: KPIs, goles, resultados y Elo."""
+"""Panel general de la liga: bento con próxima jornada, líder, KPIs y gráficos."""
 
 from __future__ import annotations
+
+import html
 
 import pandas as pd
 import streamlit as st
 
 from common import (
-    BLUE,
-    ORANGE,
     PRIMARY,
+    anim_cls,
     chart_donut,
     chart_evolution,
     chart_ranking,
-    chart_scatter,
     chart_season_goals,
     chart_stacked_bars,
+    crest,
     error_banner,
-    hero,
+    form_pills,
+    kpi_row,
     load_evolution,
+    load_jornada,
     load_overview,
+    load_standings,
+    mark_seen,
+    page_header,
     pct,
     section,
-    season_rates,
+    short_date,
     team,
-    thousands,
+    topbar,
+    tri_bar,
+    weekday,
 )
+
+PAGE = "liga"
+ANIM = anim_cls(PAGE)
+
+topbar()
 
 overview, error = load_overview()
 if not overview:
     error_banner(error)
+    mark_seen(PAGE)
     st.stop()
 
 kpis = overview["kpis"]
@@ -40,60 +54,114 @@ span = ""
 if kpis.get("fecha_inicio") and kpis.get("fecha_fin"):
     span = f"{kpis['fecha_inicio'][:4]} – {kpis['fecha_fin'][:4]}"
 
-hero(
+page_header(
     "Panel de liga",
     "LaLiga, en",
     "datos",
-    (
-        "Toda la historia reciente del campeonato en una sola vista: goles, "
-        "resultados, fuerza Elo y la evolución temporada a temporada. "
-        "Calculado en directo a partir del histórico de partidos."
-    ),
-    chips=[
-        ("Partidos", thousands(kpis["partidos"])),
-        ("Equipos", thousands(kpis["equipos"])),
-        ("Temporadas", thousands(kpis["temporadas"])),
-        ("Goles", thousands(kpis["goles"])),
-        ("xG total", thousands(kpis["xg_total"]) if kpis.get("xg_total") else "—"),
-    ],
-    live=True,
+    "Goles, resultados, fuerza Elo y la evolución temporada a temporada, "
+    "calculado en directo a partir del histórico completo de partidos.",
+    anim=ANIM,
 )
+
+# ---------------------------------------------------------------------------
+# Bento: próxima jornada (2/3) + líder (1/3)
+# ---------------------------------------------------------------------------
+
+jornada, _ = load_jornada()
+standings, _ = load_standings()
+
+left, right = st.columns([1.9, 1], gap="medium")
+
+with left:
+    partidos = (jornada or {}).get("partidos", [])
+    if partidos:
+        destacado = partidos[0]
+        otros = partidos[1:4]
+        otros_html = "".join(
+            f'<div style="display:flex;justify-content:space-between;gap:.6rem;font-size:.8rem;'
+            f'padding:.3rem 0;border-top:1px dashed rgba(163,230,53,.10);">'
+            f'<span class="lali-strong" style="font-weight:700;">{html.escape(team(p["local"]))} – {html.escape(team(p["visitante"]))}</span>'
+            f'<span class="lali-muted">{html.escape(short_date(p["fecha"]))}</span></div>'
+            for p in otros
+        )
+        st.html(
+            f"""
+            <div class="lali-match {ANIM}" style="--i:1;padding:1.2rem 1.3rem;height:100%;">
+              <div class="lali-micro">Próxima jornada</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin:.7rem 0 .2rem;">
+                <div style="display:flex;align-items:center;gap:.55rem;min-width:0;">
+                  {crest(destacado['local'], 40)}
+                  <span class="lali-strong" style="font-size:1.02rem;">{html.escape(team(destacado['local']))}</span>
+                </div>
+                <div style="text-align:center;color:var(--text-2);font-size:.74rem;flex:0 0 auto;">
+                  {html.escape(weekday(destacado['fecha']))}<br>
+                  <b class="lali-strong">{html.escape(short_date(destacado['fecha']))}</b>
+                </div>
+                <div style="display:flex;align-items:center;gap:.55rem;flex-direction:row-reverse;min-width:0;">
+                  {crest(destacado['visitante'], 40)}
+                  <span class="lali-strong" style="font-size:1.02rem;">{html.escape(team(destacado['visitante']))}</span>
+                </div>
+              </div>
+              {tri_bar(destacado.get('prob_local'), destacado.get('prob_empate'), destacado.get('prob_visitante'))}
+              <div style="margin-top:.8rem;">{otros_html}</div>
+            </div>
+            """
+        )
+        if st.button(
+            "Ver la jornada completa",
+            icon=":material/calendar_month:",
+            key="panel_go_jornada",
+        ):
+            st.switch_page("app_pages/jornada.py")
+    else:
+        st.html(
+            f'<div class="lali-match {ANIM}" style="--i:1;padding:1.2rem;">'
+            '<div class="lali-micro">Próxima jornada</div>'
+            '<p class="lali-muted" style="margin-top:.6rem;">No hay próximos partidos disponibles ahora mismo.</p></div>'
+        )
+
+with right:
+    tabla = pd.DataFrame((standings or {}).get("tabla", []))
+    if not tabla.empty:
+        leader = tabla.iloc[0]
+        st.html(
+            f"""
+            <div class="lali-match {ANIM}" style="--i:2;padding:1.2rem;text-align:center;height:100%;">
+              <div class="lali-micro">Líder</div>
+              <div style="display:flex;justify-content:center;margin:.8rem 0 .5rem;">{crest(leader['equipo'], 60)}</div>
+              <div class="lali-strong" style="font-size:1.05rem;">{html.escape(team(leader['equipo']))}</div>
+              <div class="lali-num" style="font-family:var(--font-display);font-size:2.2rem;font-weight:700;
+                   color:var(--accent);line-height:1.1;">{int(leader['puntos'])}</div>
+              <div class="lali-muted" style="font-size:.72rem;margin-bottom:.55rem;">puntos</div>
+              {form_pills(leader['forma'])}
+            </div>
+            """
+        )
+    else:
+        st.html(
+            f'<div class="lali-match {ANIM}" style="--i:2;padding:1.2rem;">'
+            '<div class="lali-micro">Líder</div>'
+            '<p class="lali-muted" style="margin-top:.6rem;">Clasificación no disponible.</p></div>'
+        )
 
 st.write("")
 
-c1, c2, c3, c4 = st.columns(4, gap="small")
-with c1:
-    st.metric(
-        "Partidos jugados",
-        thousands(kpis["partidos"]),
-        f"{kpis['temporadas']} temporadas",
-        border=True,
-        delta_color="off",
+# ---------------------------------------------------------------------------
+# KPIs
+# ---------------------------------------------------------------------------
+
+st.html(
+    f'<div class="{ANIM}" style="--i:3;">'
+    + kpi_row(
+        [
+            ("Partidos", kpis["partidos"], f"{kpis['temporadas']} temporadas"),
+            ("Goles", kpis["goles"], f"{kpis['media_goles']:.2f} por partido" if kpis.get("media_goles") else ""),
+            ("Victoria local", f"{kpis['pct_local']:.1f}%", f"empate {pct(kpis['pct_empate'], 1)}"),
+            ("Victoria visitante", f"{kpis['pct_visitante']:.1f}%", span),
+        ]
     )
-with c2:
-    st.metric(
-        "Goles totales",
-        thousands(kpis["goles"]),
-        f"{kpis['media_goles']:.2f} por partido" if kpis.get("media_goles") else None,
-        border=True,
-        delta_color="off",
-    )
-with c3:
-    st.metric(
-        "Victoria local",
-        pct(kpis["pct_local"], 1),
-        f"empate {pct(kpis['pct_empate'], 1)}",
-        border=True,
-        delta_color="off",
-    )
-with c4:
-    st.metric(
-        "Victoria visitante",
-        pct(kpis["pct_visitante"], 1),
-        span or None,
-        border=True,
-        delta_color="off",
-    )
+    + "</div>"
+)
 
 st.write("")
 
@@ -106,7 +174,6 @@ with right:
     chart_donut(
         ["Victoria local", "Empate", "Victoria visitante"],
         [kpis["pct_local"] or 0, kpis["pct_empate"] or 0, kpis["pct_visitante"] or 0],
-        colors=(PRIMARY, ORANGE, BLUE),
         center_label=(
             f"{kpis['media_goles']:.2f}" if kpis.get("media_goles") else "—"
         ),
@@ -152,27 +219,7 @@ with right:
 
 st.write("")
 
-section("Goles frente a goles esperados", "Por partido y temporada · ejes ampliados al rango de datos")
-left, right = st.columns(2, gap="large")
-with left:
-    scatter = season_rates(seasons) if not seasons.empty else seasons
-    if not scatter.empty:
-        chart_scatter(
-            scatter,
-            "xG por partido",
-            "Goles por partido",
-            "temporada",
-            color=BLUE,
-            height=360,
-            x_name="xG por partido",
-            y_name="Goles/partido",
-            scale=True,
-            alt="Goles por partido frente a xG por partido, por temporada",
-        )
-    else:
-        st.caption("No hay datos de xG para comparar.")
-    st.caption("Cada punto es una temporada. Goles y xG se dividen por sus partidos jugados; la temporada en curso también se compara por partido.")
-with right:
+with st.expander("Evolución de la clasificación", icon=":material/trending_up:"):
     evolution, ev_error = load_evolution()
     if evolution and evolution.get("series"):
         limit = st.segmented_control(
@@ -184,20 +231,8 @@ with right:
         )
         take = {"Top 6": 6, "Top 10": 10, "Todos": None}.get(limit or "Top 6", 6)
         series = evolution["series"][:take]
-        chart_evolution(series, evolution["jornadas"], height=330)
+        chart_evolution(series, evolution["jornadas"], height=360)
     else:
         st.caption("No se pudo cargar la evolución de la clasificación.")
 
-with st.expander("Cómo se calculan estos datos", icon=":material/info:"):
-    st.markdown(
-        """
-        - **Clasificaciones y rachas** se reconstruyen partido a partido a partir
-          del histórico de partidos, con 3 puntos por
-          victoria y 1 por empate.
-        - **Elo** es el valor previo al partido registrado en el dataset; el
-          ranking muestra el último valor conocido de cada equipo.
-        - **xG** proviene de los modelos de goles esperados del dataset y se
-          agrega por temporada.
-        """
-    )
-
+mark_seen(PAGE)

@@ -1,49 +1,84 @@
-"""Explorador de equipos: perfil, radar, splits y evolución."""
+"""Explorador de equipos: ficha, comparador radar, splits y evolución."""
 
 from __future__ import annotations
+
+import html
 
 import pandas as pd
 import streamlit as st
 
 from common import (
-    BLUE,
-    ORANGE,
+    GRAY,
     PRIMARY,
     RED,
+    anim_cls,
     chart_grouped_bars,
     chart_line,
     chart_radar,
+    crest,
     error_banner,
     form_pills,
-    hero,
+    kpi_row,
     load_team,
     load_teams,
+    mark_seen,
     num,
+    page_header,
     section,
     short_date,
     team,
     thousands,
+    topbar,
 )
+
+PAGE = "equipos"
+ANIM = anim_cls(PAGE)
+
+topbar()
 
 catalog, error = load_teams()
 if not catalog:
     error_banner(error)
+    mark_seen(PAGE)
     st.stop()
 
 equipos = sorted(catalog["equipos"], key=lambda item: item["equipo"])
 if not equipos:
     st.warning("No hay equipos en el dataset.")
+    mark_seen(PAGE)
     st.stop()
 
-left, right = st.columns([2, 1], vertical_alignment="bottom")
+page_header(
+    "Equipos",
+    "Ficha de",
+    "equipo",
+    "Perfil de la temporada, comparativa frente a otro equipo y desglose "
+    "local / visitante.",
+    anim=ANIM,
+)
+
+preseleccion = st.session_state.pop("equipos_preselect", None)
+nombres = [item["equipo"] for item in equipos]
+if preseleccion in nombres:
+    st.session_state["team_selector"] = preseleccion
+
+left, mid, right = st.columns([2, 1.4, 1], vertical_alignment="bottom")
 with left:
     selected = st.selectbox(
         "Equipo",
-        [item["equipo"] for item in equipos],
+        nombres,
         format_func=team,
         key="team_selector",
     )
 entry = next(item for item in equipos if item["equipo"] == selected)
+with mid:
+    rivales = ["Media de la liga"] + [n for n in nombres if n != selected]
+    rival = st.selectbox(
+        "Comparar con",
+        rivales,
+        format_func=lambda n: team(n) if n != "Media de la liga" else n,
+        key="team_compare",
+    )
 with right:
     temporadas = list(reversed(entry["temporadas"]))
     season = st.selectbox(
@@ -57,85 +92,80 @@ profile, error = load_team(
 )
 if not profile:
     error_banner(error)
+    mark_seen(PAGE)
     st.stop()
 
 resumen = profile["resumen"]
 radar = profile["radar"]
 splits = profile["local_visitante"]
 
-hero(
-    "Perfil de equipo",
-    team(profile["equipo"]),
-    f"· {profile['temporada']}",
-    (
-        f"{thousands(resumen['partidos'])} partidos en la temporada, "
-        f"{thousands(resumen['puntos'])} puntos y {resumen['racha']} como racha actual. "
-        "Comparativa contra la media de la liga y desglose local / visitante."
-    ),
-    chips=[
-        ("Posición", f"#{resumen['posicion']}"),
-        ("Puntos", thousands(resumen["puntos"])),
-        ("Pts/partido", num(resumen["puntos_por_partido"])),
-        ("Elo", num(resumen["elo"], 0)),
-        ("xG", num(resumen["xg_favor"])),
-    ],
+# ---------------------------------------------------------------------------
+# Ficha de cabecera
+# ---------------------------------------------------------------------------
+
+st.html(
+    f"""
+    <div class="lali-match {ANIM}" style="--i:1;padding:1.2rem 1.3rem;">
+      <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">
+        {crest(profile['equipo'], 64)}
+        <div style="min-width:0;flex:1;">
+          <div class="lali-micro">Perfil de equipo · {html.escape(str(profile['temporada']))}</div>
+          <div style="font-family:var(--font-display);font-size:clamp(1.6rem,3.5vw,2.2rem);font-weight:700;
+               text-transform:uppercase;color:var(--text-1);line-height:1.05;">
+            {html.escape(team(profile['equipo']))}
+          </div>
+          <div class="lali-muted" style="font-size:.82rem;margin:.2rem 0 .5rem;">
+            #{resumen['posicion']} en la tabla · racha {html.escape(str(resumen['racha'] or '—'))}
+          </div>
+          {form_pills(resumen['forma'])}
+        </div>
+      </div>
+    </div>
+    """
 )
 
 st.write("")
 
-m1, m2, m3, m4, m5 = st.columns(5, gap="small")
-with m1:
-    st.metric(
-        "Posición",
-        f"#{resumen['posicion']}",
-        f"{thousands(resumen['partidos'])} partidos",
-        border=True,
-        delta_color="off",
+st.html(
+    f'<div class="{ANIM}" style="--i:2;">'
+    + kpi_row(
+        [
+            ("Posición", f"#{resumen['posicion']}", f"{thousands(resumen['partidos'])} partidos"),
+            ("Puntos", resumen["puntos"], f"{num(resumen['puntos_por_partido'])} por partido"),
+            ("Balance", f"{resumen['ganados']}-{resumen['empatados']}-{resumen['perdidos']}", "V-E-D"),
+            ("Goles", f"{resumen['goles_favor']}:{resumen['goles_contra']}", f"{resumen['diferencia']:+d} diferencia"),
+            ("Elo", round(float(resumen["elo"] or 0)), "fuerza actual"),
+        ]
     )
-with m2:
-    st.metric(
-        "Puntos",
-        thousands(resumen["puntos"]),
-        f"{num(resumen['puntos_por_partido'])} por partido",
-        border=True,
-        delta_color="off",
-    )
-with m3:
-    st.metric(
-        "Balance",
-        f"{resumen['ganados']}-{resumen['empatados']}-{resumen['perdidos']}",
-        "V-E-D",
-        border=True,
-        delta_color="off",
-    )
-with m4:
-    st.metric(
-        "Goles",
-        f"{resumen['goles_favor']}:{resumen['goles_contra']}",
-        f"{resumen['diferencia']:+d} diferencia",
-        border=True,
-        delta_color="off",
-    )
-with m5:
-    st.metric(
-        "Racha",
-        resumen["racha"] or "—",
-        f"última: {' '.join(resumen['forma'])}",
-        border=True,
-        delta_color="off",
-    )
+    + "</div>"
+)
 
 st.write("")
 
-section("Rendimiento", "Radar normalizado frente a la media de la liga")
+# ---------------------------------------------------------------------------
+# Radar comparador + splits
+# ---------------------------------------------------------------------------
+
+section("Comparativa", "Radar normalizado (0-100) frente al rival elegido")
 left, right = st.columns(2, gap="large")
 with left:
+    series_radar: dict[str, list] = {team(profile["equipo"]): radar["equipo"]}
+    colors = [PRIMARY, GRAY]
+    if rival == "Media de la liga":
+        series_radar["Media de la liga"] = radar["liga"]
+    else:
+        rival_profile, rival_error = load_team(rival, None, 12)
+        if rival_profile and rival_profile.get("radar"):
+            series_radar[team(rival)] = rival_profile["radar"]["equipo"]
+        else:
+            series_radar["Media de la liga"] = radar["liga"]
+            st.caption("No se pudo cargar el rival; se compara con la media de la liga.")
     chart_radar(
         radar["etiquetas"],
-        {team(profile["equipo"]): radar["equipo"], "Media de la liga": radar["liga"]},
-        colors=(PRIMARY, BLUE),
+        series_radar,
+        colors=colors,
         height=360,
-        alt=f"Radar de rendimiento de {team(profile['equipo'])} frente a la media",
+        alt=f"Radar comparativo de {team(profile['equipo'])}",
     )
 with right:
     split_df = pd.DataFrame(
@@ -162,11 +192,6 @@ with right:
     st.caption(
         f"Pts/partido como local: **{num(splits['local']['puntos_por_partido'])}** · "
         f"como visitante: **{num(splits['visitante']['puntos_por_partido'])}**"
-    )
-    st.html(
-        f'<div style="display:flex;gap:.5rem;align-items:center;margin-top:.4rem;">'
-        f'<span class="lali-muted" style="font-size:.78rem;">Últimos 5:</span>'
-        f"{form_pills(resumen['forma'])}</div>"
     )
 
 st.write("")
@@ -196,7 +221,7 @@ with right:
             elo,
             "fecha_corta",
             ["elo"],
-            colors=(ORANGE,),
+            colors=(PRIMARY,),
             height=340,
             area=True,
             y_name="Elo",
@@ -207,44 +232,27 @@ with right:
 
 st.write("")
 
-section("Últimos partidos", "Resultados y xG de los encuentros más recientes")
+section("Últimos partidos", "Los encuentros más recientes")
 recent = pd.DataFrame(profile["partidos"])
 if not recent.empty:
-    recent["Rival"] = recent["rival"].apply(team)
-    recent["Marcador"] = recent.apply(
-        lambda row: f"{row['goles_favor']}-{row['goles_contra']}", axis=1
-    )
-    recent["Resultado"] = recent["resultado"].map(
-        {"V": "Victoria", "E": "Empate", "D": "Derrota"}
-    )
-    recent["xG"] = recent["xg_favor"]
-    recent["xGA"] = recent["xg_contra"]
-    recent["Elo"] = recent["elo"]
-    st.dataframe(
-        recent[
-            [
-                "fecha",
-                "Rival",
-                "condicion",
-                "Marcador",
-                "Resultado",
-                "xG",
-                "xGA",
-                "Elo",
-            ]
-        ].rename(
-            columns={
-                "fecha": "Fecha",
-                "condicion": "Condición",
-            }
-        ),
-        hide_index=True,
-        width="stretch",
-        column_config={
-            "xG": st.column_config.NumberColumn("xG", format="%.2f"),
-            "xGA": st.column_config.NumberColumn("xGA", format="%.2f"),
-            "Elo": st.column_config.NumberColumn(format="%d"),
-        },
+    tarjetas = []
+    for _, row in recent.iterrows():
+        resultado = row["resultado"]
+        tinte = {"V": "var(--v)", "E": "var(--e)", "D": "var(--d)"}.get(resultado, "var(--e)")
+        tarjetas.append(
+            f'<div class="lali-match" style="padding:.7rem .9rem;border-left:3px solid {tinte};">'
+            f'<div style="display:flex;justify-content:space-between;gap:.5rem;font-size:.8rem;">'
+            f'<span class="lali-strong">{html.escape(team(row["rival"]))}</span>'
+            f'<b class="lali-num">{int(row["goles_favor"])}-{int(row["goles_contra"])}</b></div>'
+            f'<div class="lali-muted" style="font-size:.72rem;margin-top:.15rem;">'
+            f'{html.escape(short_date(row["fecha"]))} · {html.escape(str(row["condicion"]))}</div></div>'
+        )
+    st.html(
+        '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.6rem;">'
+        + "".join(tarjetas)
+        + "</div>"
     )
 else:
     st.caption("No hay partidos recientes para este equipo.")
+
+mark_seen(PAGE)

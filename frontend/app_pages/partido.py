@@ -1,59 +1,79 @@
-"""Centro de partido: probabilidades, radar, H2H y análisis IA."""
+"""Centro de partido: cabecera grande, cara a cara, H2H, forma y analista IA."""
 
 from __future__ import annotations
+
+import html
 
 import pandas as pd
 import streamlit as st
 
 from common import (
     BLUE,
-    ORANGE,
     OUTCOME_LABELS,
     PRIMARY,
     analyze_match,
+    anim_cls,
     bets_match,
     chart_donut,
-    chart_gauge,
     chart_line,
     chart_radar,
     crest,
     error_banner,
     form_pills,
-    hero,
     kv_list,
+    load_goles,
     load_h2h,
     load_jornada,
     load_team,
+    mark_seen,
     num,
     pct,
     section,
     short_date,
     team,
+    topbar,
+    tri_bar,
+    weekday,
 )
+
+PAGE = "partido"
+ANIM = anim_cls(PAGE)
 
 st.session_state.setdefault("analysis", {})
 st.session_state.setdefault("bets", {})
 
+topbar()
+
 data, error = load_jornada()
 if not data:
     error_banner(error)
+    mark_seen(PAGE)
     st.stop()
 
 partidos = data["partidos"]
 if not partidos:
     st.info("No hay próximos partidos disponibles.")
+    mark_seen(PAGE)
     st.stop()
 
 options = {
     f"{team(item['local'])} vs {team(item['visitante'])} · {short_date(item['fecha'])}": item
     for item in partidos
 }
-selected = st.selectbox(
+labels = list(options)
+
+preseleccion = st.session_state.pop("match_center_preselect", None)
+if preseleccion in options:
+    st.session_state["match_center_pills"] = preseleccion
+
+selected = st.pills(
     "Partido",
-    list(options),
-    key="match_center_select",
+    labels,
+    key="match_center_pills",
     label_visibility="collapsed",
 )
+if not selected:
+    selected = labels[0]
 item = options[selected]
 
 local = item["local"]
@@ -70,38 +90,54 @@ local_profile, local_error = load_team(local, None, 12)
 visitante_profile, visitante_error = load_team(visitante, None, 12)
 h2h, h2h_error = load_h2h(local, visitante)
 
-hero(
-    "Centro de partido",
-    team(local),
-    f"vs {team(visitante)}",
-    (
-        f"{short_date(fecha)} · Pronóstico del modelo: "
-        f"{OUTCOME_LABELS.get(str(item.get('pronostico')), 'sin pronóstico')} "
-        f"con una confianza del {best * 100:.0f}%. Comparativa de perfiles, "
-        "historial directo y lectura del analista IA."
-    ),
-    chips=[
-        ("Pronóstico", OUTCOME_LABELS.get(str(item.get("pronostico")), "—")),
-        ("Confianza", pct(best * 100, 1)),
-        ("Elo local", num(item.get("elo_local"), 0)),
-        ("Elo visitante", num(item.get("elo_visitante"), 0)),
-    ],
+# ---------------------------------------------------------------------------
+# Cabecera grande
+# ---------------------------------------------------------------------------
+
+hora = f" · {html.escape(str(item['hora']))}" if item.get("hora") else ""
+st.html(
+    f"""
+    <div class="lali-hero {ANIM}" style="padding:1.8rem 2rem;">
+      <div class="lali-eyebrow">Centro de partido</div>
+      <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;position:relative;">
+        <div style="display:flex;align-items:center;gap:.8rem;min-width:0;">
+          {crest(local, 72)}
+          <div style="font-family:var(--font-display);font-weight:700;text-transform:uppercase;
+               font-size:clamp(1.3rem,3vw,2rem);color:var(--text-1);line-height:1.05;overflow-wrap:anywhere;">
+            {html.escape(team(local))}
+          </div>
+        </div>
+        <div style="text-align:center;color:var(--text-2);font-size:.82rem;">
+          {html.escape(weekday(fecha))}<br>
+          <b style="color:var(--text-1);font-size:1rem;">{html.escape(short_date(fecha))}</b>{hora}
+        </div>
+        <div style="display:flex;align-items:center;gap:.8rem;flex-direction:row-reverse;min-width:0;">
+          {crest(visitante, 72)}
+          <div style="font-family:var(--font-display);font-weight:700;text-transform:uppercase;text-align:right;
+               font-size:clamp(1.3rem,3vw,2rem);color:var(--text-1);line-height:1.05;overflow-wrap:anywhere;">
+            {html.escape(team(visitante))}
+          </div>
+        </div>
+      </div>
+      <div style="position:relative;margin-top:1rem;">
+        {tri_bar(prob_local, prob_empate, prob_visitante)}
+      </div>
+      <div class="lali-chips" style="margin-top:.9rem;">
+        <span class="lali-chip">Pronóstico <b>{html.escape(OUTCOME_LABELS.get(str(item.get('pronostico')), '—'))}</b></span>
+        <span class="lali-chip">Confianza <b>{best * 100:.0f}%</b></span>
+        <span class="lali-chip">Elo <b>{num(item.get('elo_local'), 0)} · {num(item.get('elo_visitante'), 0)}</b></span>
+      </div>
+    </div>
+    """
 )
 
 st.write("")
 
-section("Probabilidades 1X2", "Salida calibrada del modelo XGBoost")
-g1, g2, g3 = st.columns(3, gap="small")
-with g1:
-    chart_gauge(prob_local * 100, "Victoria local", PRIMARY)
-with g2:
-    chart_gauge(prob_empate * 100, "Empate", ORANGE)
-with g3:
-    chart_gauge(prob_visitante * 100, "Victoria visitante", BLUE)
+# ---------------------------------------------------------------------------
+# Cara a cara
+# ---------------------------------------------------------------------------
 
-st.write("")
-
-section("Duelo de perfiles", "Radar normalizado frente a la media de la liga")
+section("Cara a cara", "Radar comparativo y números de cada equipo")
 left, right = st.columns([1.25, 1], gap="large")
 with left:
     if (
@@ -116,41 +152,30 @@ with left:
                 team(local): local_profile["radar"]["equipo"],
                 team(visitante): visitante_profile["radar"]["equipo"],
             },
-            colors=(PRIMARY, BLUE),
+            colors=(PRIMARY, "#C9D4CC"),
             height=400,
             alt=f"Radar comparativo de {team(local)} y {team(visitante)}",
         )
     else:
         st.caption("No se pudieron cargar los perfiles de ambos equipos.")
 with right:
-    comp_local = kv_list(
-        [
-            ("Posición", f"#{local_profile['resumen']['posicion']}" if local_profile else "—"),
-            ("Puntos", local_profile["resumen"]["puntos"] if local_profile else "—"),
-            ("Pts/partido", num(local_profile["resumen"]["puntos_por_partido"]) if local_profile else "—"),
-            ("Elo", num(item.get("elo_local"), 0)),
-            ("xG (5)", num(item.get("xg_local"))),
-            ("Goles (5)", num(item.get("goles_local"))),
-            ("Racha", item.get("racha_local") or "—"),
-        ]
-    )
-    comp_visitante = kv_list(
-        [
-            ("Posición", f"#{visitante_profile['resumen']['posicion']}" if visitante_profile else "—"),
-            ("Puntos", visitante_profile["resumen"]["puntos"] if visitante_profile else "—"),
-            ("Pts/partido", num(visitante_profile["resumen"]["puntos_por_partido"]) if visitante_profile else "—"),
-            ("Elo", num(item.get("elo_visitante"), 0)),
-            ("xG (5)", num(item.get("xg_visitante"))),
-            ("Goles (5)", num(item.get("goles_visitante"))),
-            ("Racha", item.get("racha_visitante") or "—"),
-        ]
-    )
+    def comp_kv(profile, elo, racha):
+        return kv_list(
+            [
+                ("Posición", f"#{profile['resumen']['posicion']}" if profile else "—"),
+                ("Puntos", profile["resumen"]["puntos"] if profile else "—"),
+                ("Pts/partido", num(profile["resumen"]["puntos_por_partido"]) if profile else "—"),
+                ("Elo", num(elo, 0)),
+                ("Racha", racha or "—"),
+            ]
+        )
+
     c1, c2 = st.columns(2)
     with c1:
         st.html(
             f'<div class="lali-match"><div style="display:flex;align-items:center;gap:.5rem;'
             f'margin-bottom:.4rem;">{crest(local, 32)}<span class="lali-strong">'
-            f"{team(local)}</span></div>{comp_local}"
+            f"{team(local)}</span></div>{comp_kv(local_profile, item.get('elo_local'), item.get('racha_local'))}"
             + (
                 f'<div style="margin-top:.55rem;">{form_pills(local_profile["forma"])}</div>'
                 if local_profile
@@ -162,7 +187,7 @@ with right:
         st.html(
             f'<div class="lali-match"><div style="display:flex;align-items:center;gap:.5rem;'
             f'margin-bottom:.4rem;">{crest(visitante, 32)}<span class="lali-strong">'
-            f"{team(visitante)}</span></div>{comp_visitante}"
+            f"{team(visitante)}</span></div>{comp_kv(visitante_profile, item.get('elo_visitante'), item.get('racha_visitante'))}"
             + (
                 f'<div style="margin-top:.55rem;">{form_pills(visitante_profile["forma"])}</div>'
                 if visitante_profile
@@ -172,6 +197,38 @@ with right:
         )
 
 st.write("")
+
+# ---------------------------------------------------------------------------
+# Marcadores probables (del modelo de goles, si está disponible)
+# ---------------------------------------------------------------------------
+
+goles, _ = load_goles()
+marcadores = {}
+if isinstance(goles, list):
+    for g in goles:
+        if g["local"] == local and g["visitante"] == visitante:
+            marcadores = g.get("marcadores_probables") or {}
+            break
+if marcadores:
+    section("Marcadores más probables", "Según el modelo de goles")
+    chips = "".join(
+        f'<div class="lali-match" style="padding:.8rem 1rem;text-align:center;'
+        f'{"border-color:var(--border-accent);" if i == 0 else ""}">'
+        f'<div class="lali-num" style="font-family:var(--font-display);font-size:1.8rem;font-weight:700;'
+        f'color:var(--text-1);">{html.escape(m)}</div>'
+        f'<div class="lali-muted" style="font-size:.74rem;">{pct(p * 100, 1)}</div></div>'
+        for i, (m, p) in enumerate(marcadores.items())
+    )
+    st.html(
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.6rem;">'
+        + chips
+        + "</div>"
+    )
+    st.write("")
+
+# ---------------------------------------------------------------------------
+# Historial directo
+# ---------------------------------------------------------------------------
 
 section("Historial directo", "Enfrentamientos entre ambos equipos")
 if h2h and h2h.get("partidos"):
@@ -184,7 +241,6 @@ if h2h and h2h.get("partidos"):
                 h2h["empates"],
                 h2h["victorias_visitante"],
             ],
-            colors=(PRIMARY, ORANGE, BLUE),
             center_label=str(h2h["partidos"]),
             height=300,
             alt="Reparto de victorias y empates en el historial directo",
@@ -212,7 +268,7 @@ else:
 
 st.write("")
 
-section("Evolución Elo", "Trayectoria reciente de cada equipo")
+section("Forma", "Trayectoria Elo reciente de cada equipo")
 left, right = st.columns(2, gap="large")
 for column, profile, name, color in (
     (left, local_profile, local, PRIMARY),
@@ -238,7 +294,39 @@ for column, profile, name, color in (
 
 st.write("")
 
+# ---------------------------------------------------------------------------
+# Analista IA
+# ---------------------------------------------------------------------------
+
 section("Lectura del analista", "Informe táctico y estrategia de mercados")
+
+
+@st.dialog("Análisis táctico", icon=":material/insights:")
+def analysis_dialog() -> None:
+    if key not in st.session_state.analysis:
+        with st.spinner("El analista está preparando el informe…"):
+            result, failure = analyze_match(local, visitante, fecha)
+        if result:
+            st.session_state.analysis[key] = result.get("analisis", "")
+        else:
+            st.error(f"No se pudo generar el análisis: {failure}")
+            return
+    st.write(st.session_state.analysis[key])
+
+
+@st.dialog("Estrategia de apuestas", icon=":material/attach_money:")
+def bets_dialog() -> None:
+    if key not in st.session_state.bets:
+        with st.spinner("Evaluando mercados…"):
+            result, failure = bets_match(local, visitante, fecha)
+        if result:
+            st.session_state.bets[key] = result.get("analisis", "")
+        else:
+            st.error(f"No se pudo generar la estrategia: {failure}")
+            return
+    st.write(st.session_state.bets[key])
+
+
 b1, b2 = st.columns(2)
 with b1:
     if st.button(
@@ -248,12 +336,7 @@ with b1:
         width="stretch",
         icon=":material/insights:",
     ):
-        with st.spinner("El analista está preparando el informe…"):
-            result, failure = analyze_match(local, visitante, fecha)
-        if result:
-            st.session_state.analysis[key] = result.get("analisis", "")
-        else:
-            st.error(f"No se pudo generar el análisis: {failure}")
+        analysis_dialog()
 with b2:
     if st.button(
         "Generar estrategia de apuestas",
@@ -261,16 +344,6 @@ with b2:
         width="stretch",
         icon=":material/attach_money:",
     ):
-        with st.spinner("Evaluando mercados…"):
-            result, failure = bets_match(local, visitante, fecha)
-        if result:
-            st.session_state.bets[key] = result.get("analisis", "")
-        else:
-            st.error(f"No se pudo generar la estrategia: {failure}")
+        bets_dialog()
 
-if key in st.session_state.analysis:
-    with st.expander("Análisis táctico", icon=":material/insights:", expanded=True):
-        st.write(st.session_state.analysis[key])
-if key in st.session_state.bets:
-    with st.expander("Estrategia de apuestas", icon=":material/attach_money:", expanded=True):
-        st.write(st.session_state.bets[key])
+mark_seen(PAGE)

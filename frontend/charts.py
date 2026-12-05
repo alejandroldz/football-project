@@ -1,0 +1,770 @@
+"""Constructores de gráficos ECharts del frontend.
+
+Toda la estética común vive en `_base`/`_axis`: fondo transparente, Inter con
+cifras tabulares, rejillas tenues y animaciones suaves. Las páginas importan
+estas funciones a través de `common.py`.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Sequence
+
+import pandas as pd
+import streamlit as st
+
+from components import team
+from theme import (
+    ACCENT,
+    ACCENT_2,
+    BLUE,
+    GRID,
+    MUTED,
+    PALETTE,
+    PRIMARY,
+    RED,
+    TEXT,
+    team_tint,
+)
+
+_HIGHLIGHT = [ACCENT, "#F2F7F3", ACCENT_2]
+
+
+def _is_ranking(option: dict) -> bool:
+    return (
+        isinstance(option.get("yAxis"), dict)
+        and option["yAxis"].get("type") == "category"
+        and len(option.get("series", [])) == 1
+        and option["series"][0].get("type") == "bar"
+    )
+
+
+def season_rates(seasons: pd.DataFrame) -> pd.DataFrame:
+    """Compare complete and partial seasons using the same per-match unit."""
+    valid = seasons.dropna(subset=["partidos", "goles", "xg_total"])
+    valid = valid.loc[valid["partidos"] > 0].copy()
+    valid["xG por partido"] = (valid["xg_total"] / valid["partidos"]).round(3)
+    valid["Goles por partido"] = (valid["goles"] / valid["partidos"]).round(3)
+    return valid
+
+
+def _render_chart(option: dict, *, height: int, alt: str) -> None:
+    """Keep labels inside narrow chart containers without changing the data."""
+    mobile: dict[str, Any] = {}
+    if "legend" in option:
+        mobile["legend"] = {
+            "type": "scroll",
+            "top": "auto" if "bottom" in option["legend"] else 0,
+            "bottom": option["legend"].get("bottom", "auto"),
+        }
+    if "radar" in option:
+        mobile["radar"] = {
+            "radius": "50%",
+            "axisName": {"width": 64, "overflow": "break", "fontSize": 10},
+        }
+    series = option.get("series", [])
+    if not _is_ranking(option) and any(item.get("type") in ("bar", "scatter") for item in series):
+        mobile["series"] = [
+            {"label": {"show": False}, "emphasis": {"label": {"show": False}}}
+            for item in series
+        ]
+    # An empty fallback restores desktop options when the container grows again.
+    responsive = {
+        "baseOption": option,
+        "media": [{"query": {"maxWidth": 360 if _is_ranking(option) else 480}, "option": mobile}, {"option": {}}],
+    }
+    st.echarts_chart(responsive, height=height, alt=alt)
+
+
+def _base(legend: bool = True, tooltip: str = "axis") -> dict:
+    option: dict[str, Any] = {
+        "backgroundColor": "transparent",
+        "textStyle": {"color": TEXT, "fontFamily": "Inter, sans-serif"},
+        "animationDuration": 900,
+        "animationEasing": "cubicOut",
+        "animationDurationUpdate": 550,
+        "animationEasingUpdate": "cubicOut",
+        "tooltip": {"trigger": tooltip, "backgroundColor": "rgba(10,20,14,0.95)",
+                    "borderColor": "rgba(163,230,53,0.25)", "textStyle": {"color": TEXT}},
+        "grid": {"left": 8, "right": 18, "top": 46, "bottom": 8, "containLabel": True},
+    }
+    if legend:
+        option["legend"] = {
+            "top": 0,
+            "textStyle": {"color": MUTED, "fontSize": 11},
+            "itemWidth": 10,
+            "itemHeight": 10,
+            "icon": "roundRect",
+        }
+    return option
+
+
+def _axis(label_color: str = MUTED) -> dict:
+    return {
+        "axisLine": {"lineStyle": {"color": GRID}},
+        "axisTick": {"show": False},
+        "axisLabel": {
+            "color": label_color,
+            "fontSize": 11,
+            "hideOverlap": True,
+            "fontVariantNumeric": "tabular-nums",
+        },
+        "splitLine": {"lineStyle": {"color": GRID}},
+    }
+
+
+def gradient(color_from: str, color_to: str, horizontal: bool = True) -> dict:
+    return {
+        "type": "linear",
+        "x": 0,
+        "y": 0,
+        "x2": 1 if horizontal else 0,
+        "y2": 0 if horizontal else 1,
+        "colorStops": [
+            {"offset": 0, "color": color_from},
+            {"offset": 1, "color": color_to},
+        ],
+    }
+
+
+def chart_ranking(
+    df: pd.DataFrame,
+    label_col: str,
+    value_col: str,
+    *,
+    color: str = PRIMARY,
+    height: int = 380,
+    suffix: str = "",
+    alt: str = "",
+) -> None:
+    data = df[[label_col, value_col]].dropna().copy()
+    option = _base(legend=False)
+    option["grid"] = {"left": 8, "right": 42, "top": 12, "bottom": 8, "containLabel": True}
+    option["xAxis"] = {"type": "value", **_axis(), "splitLine": {"show": False}}
+    option["yAxis"] = {
+        "type": "category",
+        "inverse": True,
+        **_axis(TEXT),
+        "axisLabel": {"color": TEXT, "fontSize": 11},
+        "splitLine": {"show": False},
+    }
+    option["dataset"] = {"source": data}
+    option["series"] = [
+        {
+            "type": "bar",
+            "name": value_col,
+            "encode": {"x": value_col, "y": label_col},
+            "barWidth": "58%",
+            "itemStyle": {
+                "color": gradient(f"{color}33", color),
+                "borderRadius": [0, 8, 8, 0],
+            },
+            "label": {
+                "show": True,
+                "position": "insideRight",
+                "color": "#06120a",
+                "fontSize": 10,
+                "fontWeight": 700,
+                "formatter": f"{{@[1]}}{suffix}",
+            },
+        }
+    ]
+    _render_chart(option, height=height, alt=alt or f"{value_col} por {label_col}")
+
+
+def chart_season_goals(df: pd.DataFrame, height: int = 380) -> None:
+    option = _base(legend=True)
+    option["grid"] = {"left": 8, "right": 8, "top": 52, "bottom": 8, "containLabel": True}
+    option["dataset"] = {"source": df}
+    option["xAxis"] = {"type": "category", **_axis()}
+    option["yAxis"] = [
+        {**_axis(), "type": "value", "name": "Goles", "nameTextStyle": {"color": MUTED, "fontSize": 11}},
+        {
+            **_axis(),
+            "type": "value",
+            "name": "Media",
+            "nameTextStyle": {"color": MUTED, "fontSize": 11},
+            "splitLine": {"show": False},
+            "axisLabel": {"color": MUTED, "fontSize": 11, "formatter": "{value}"},
+        },
+    ]
+    option["series"] = [
+        {
+            "type": "bar",
+            "name": "Goles",
+            "encode": {"x": "temporada", "y": "goles"},
+            "barWidth": "52%",
+            "itemStyle": {
+                "color": gradient("#1e5c34", PRIMARY, horizontal=False),
+                "borderRadius": [8, 8, 0, 0],
+            },
+        },
+        {
+            "type": "line",
+            "name": "Media por partido",
+            "yAxisIndex": 1,
+            "encode": {"x": "temporada", "y": "media_goles"},
+            "smooth": True,
+            "symbolSize": 8,
+            "lineStyle": {"width": 3, "color": BLUE},
+            "itemStyle": {"color": BLUE},
+            "areaStyle": {"color": gradient("rgba(99,179,237,0.28)", "rgba(99,179,237,0)", horizontal=False)},
+        },
+    ]
+    _render_chart(option, height=height, alt="Goles totales y media por partido en cada temporada")
+
+
+def chart_donut(
+    labels: Sequence[str],
+    values: Sequence[float],
+    *,
+    colors: Sequence[str] = (PRIMARY, "#6B7A71", "#E07A7A"),
+    height: int = 300,
+    center_label: str = "",
+    alt: str = "",
+) -> None:
+    option = _base(legend=True, tooltip="item")
+    option["legend"] = {
+        "orient": "horizontal",
+        "bottom": 0,
+        "textStyle": {"color": MUTED, "fontSize": 11},
+        "icon": "circle",
+    }
+    option["series"] = [
+        {
+            "type": "pie",
+            "radius": ["58%", "82%"],
+            "center": ["50%", "46%"],
+            "avoidLabelOverlap": True,
+            "itemStyle": {"borderColor": "#070B08", "borderWidth": 4},
+            "label": {"show": False},
+            "emphasis": {"scale": True, "scaleSize": 6},
+            "data": [
+                {"value": round(float(value), 1), "name": label, "itemStyle": {"color": color}}
+                for label, value, color in zip(labels, values, colors)
+            ],
+        }
+    ]
+    if center_label:
+        option["graphic"] = [
+            {
+                "type": "text",
+                "left": "center",
+                "top": "38%",
+                "style": {
+                    "text": center_label,
+                    "fill": TEXT,
+                    "fontSize": 22,
+                    "fontWeight": 700,
+                    "fontFamily": "Saira Condensed, Inter",
+                },
+            }
+        ]
+    _render_chart(option, height=height, alt=alt or "Distribución")
+
+
+def chart_line(
+    df: pd.DataFrame,
+    x: str,
+    ys: Sequence[str],
+    *,
+    colors: Sequence[str] = PALETTE,
+    height: int = 320,
+    area: bool = False,
+    suffix: str = "",
+    y_name: str = "",
+    alt: str = "",
+) -> None:
+    option = _base(legend=len(ys) > 1)
+    option["dataset"] = {"source": df}
+    option["xAxis"] = {"type": "category", "boundaryGap": False, **_axis()}
+    option["yAxis"] = {
+        "type": "value",
+        "name": y_name,
+        "nameTextStyle": {"color": MUTED, "fontSize": 11},
+        **_axis(),
+    }
+    series = []
+    for index, column in enumerate(ys):
+        color = colors[index % len(colors)]
+        item: dict[str, Any] = {
+            "type": "line",
+            "name": column,
+            "encode": {"x": x, "y": column},
+            "smooth": True,
+            "showSymbol": False,
+            "lineStyle": {"width": 3, "color": color},
+            "itemStyle": {"color": color},
+            "emphasis": {"focus": "series"},
+        }
+        if area:
+            item["areaStyle"] = {
+                "color": gradient(f"{color}40", f"{color}00", horizontal=False)
+            }
+        series.append(item)
+    option["series"] = series
+    _render_chart(
+        option,
+        height=height,
+        alt=alt or f"Evolución de {', '.join(ys)}",
+    )
+
+
+def chart_gauge(value: float | None, label: str, color: str, height: int = 190) -> None:
+    share = max(0.0, min(100.0, float(value or 0)))
+    option = {
+        "backgroundColor": "transparent",
+        "animationDuration": 900,
+        "animationEasing": "cubicOut",
+        "series": [
+            {
+                "type": "gauge",
+                "startAngle": 215,
+                "endAngle": -35,
+                "min": 0,
+                "max": 100,
+                "radius": "96%",
+                "center": ["50%", "62%"],
+                "progress": {"show": True, "width": 12, "roundCap": True,
+                             "itemStyle": {"color": gradient(color, f"{color}88")}},
+                "axisLine": {"lineStyle": {"width": 12, "color": [[1, "rgba(255,255,255,0.07)"]]}},
+                "pointer": {"show": False},
+                "axisTick": {"show": False},
+                "splitLine": {"show": False},
+                "axisLabel": {"show": False},
+                "anchor": {"show": False},
+                "detail": {
+                    "valueAnimation": True,
+                    "fontSize": 30,
+                    "fontWeight": 700,
+                    "color": TEXT,
+                    "fontFamily": "Saira Condensed, Inter",
+                    "offsetCenter": [0, "-2%"],
+                    "formatter": "{value}%",
+                },
+                "title": {
+                    "offsetCenter": [0, "48%"],
+                    "color": MUTED,
+                    "fontSize": 12,
+                    "fontWeight": 600,
+                },
+                "data": [{"value": round(share, 1), "name": label}],
+            }
+        ],
+    }
+    _render_chart(option, height=height, alt=f"{label}: {share:.0f}%")
+
+
+def chart_radar(
+    labels: Sequence[str],
+    series: dict[str, Sequence[float]],
+    *,
+    colors: Sequence[str] = (PRIMARY, BLUE),
+    height: int = 360,
+    alt: str = "",
+) -> None:
+    option = {
+        "backgroundColor": "transparent",
+        "textStyle": {"color": TEXT, "fontFamily": "Inter"},
+        "animationDuration": 900,
+        "animationEasing": "cubicOut",
+        "animationDurationUpdate": 550,
+        "tooltip": {
+            "trigger": "item",
+            "backgroundColor": "rgba(10,20,14,0.95)",
+            "borderColor": "rgba(163,230,53,0.25)",
+            "textStyle": {"color": TEXT},
+        },
+        "legend": {
+            "bottom": 0,
+            "textStyle": {"color": MUTED, "fontSize": 11},
+            "icon": "circle",
+        },
+        "radar": {
+            "indicator": [{"name": label, "max": 100} for label in labels],
+            "radius": "66%",
+            "center": ["50%", "46%"],
+            "axisName": {"color": MUTED, "fontSize": 11},
+            "splitLine": {"lineStyle": {"color": "rgba(163,230,53,0.14)"}},
+            "splitArea": {
+                "areaStyle": {"color": ["rgba(163,230,53,0.03)", "rgba(163,230,53,0.06)"]}
+            },
+            "axisLine": {"lineStyle": {"color": "rgba(163,230,53,0.14)"}},
+        },
+        "series": [
+            {
+                "type": "radar",
+                "symbolSize": 5,
+                "data": [
+                    {
+                        "value": [round(float(value), 1) for value in values],
+                        "name": name,
+                        "lineStyle": {"width": 2.5, "color": colors[index % len(colors)]},
+                        "itemStyle": {"color": colors[index % len(colors)]},
+                        "areaStyle": {"color": f"{colors[index % len(colors)]}33"},
+                    }
+                    for index, (name, values) in enumerate(series.items())
+                ],
+            }
+        ],
+    }
+    _render_chart(option, height=height, alt=alt or "Comparativa radar")
+
+
+def chart_scatter(
+    df: pd.DataFrame,
+    x: str,
+    y: str,
+    label: str,
+    *,
+    color: str = PRIMARY,
+    height: int = 380,
+    x_name: str = "",
+    y_name: str = "",
+    scale: bool = False,
+    alt: str = "",
+) -> None:
+    data = df[[x, y, label]].dropna().copy()
+    option = _base(legend=False, tooltip="item")
+    option["grid"] = {"left": 8, "right": 24, "top": 34, "bottom": 36, "containLabel": True}
+    option["dataset"] = {"source": data}
+    option["xAxis"] = {
+        "type": "value",
+        "name": x_name,
+        "scale": scale,
+        "nameLocation": "middle",
+        "nameGap": 26,
+        "nameTextStyle": {"color": MUTED, "fontSize": 11, "align": "left"},
+        **_axis(),
+    }
+    option["yAxis"] = {
+        "type": "value",
+        "name": y_name,
+        "scale": scale,
+        "nameTextStyle": {"color": MUTED, "fontSize": 11, "align": "left"},
+        **_axis(),
+    }
+    option["series"] = [
+        {
+            "type": "scatter",
+            "encode": {"x": x, "y": y, "tooltip": [label, x, y]},
+            "symbolSize": 14,
+            "itemStyle": {
+                "color": color,
+                "shadowBlur": 12,
+                "shadowColor": f"{color}66",
+                "borderColor": "#04120a",
+                "borderWidth": 2,
+            },
+            "label": {
+                "show": True,
+                "position": "top",
+                "color": MUTED,
+                "fontSize": 10,
+                "formatter": "{@[2]}",
+            },
+        }
+    ]
+    _render_chart(option, height=height, alt=alt or f"{y} frente a {x}")
+
+
+def chart_grouped_bars(
+    df: pd.DataFrame,
+    x: str,
+    ys: Sequence[str],
+    *,
+    colors: Sequence[str] = (PRIMARY, RED),
+    height: int = 320,
+    suffix: str = "",
+    labels: bool = True,
+    alt: str = "",
+) -> None:
+    option = _base(legend=len(ys) > 1)
+    option["dataset"] = {"source": df}
+    option["xAxis"] = {"type": "category", **_axis()}
+    option["yAxis"] = {"type": "value", **_axis()}
+    option["series"] = [
+        {
+            "type": "bar",
+            "name": column,
+            "encode": {"x": x, "y": column},
+            "barGap": "12%",
+            "itemStyle": {
+                "color": gradient(f"{colors[index % len(colors)]}55", colors[index % len(colors)], horizontal=False),
+                "borderRadius": [7, 7, 0, 0],
+            },
+            "label": {
+                "show": labels,
+                "position": "top",
+                "color": MUTED,
+                "fontSize": 10,
+                "formatter": f"{{@{column}}}{suffix}",
+            },
+        }
+        for index, column in enumerate(ys)
+    ]
+    _render_chart(option, height=height, alt=alt or f"{', '.join(ys)} por {x}")
+
+
+def chart_stacked_bars(
+    df: pd.DataFrame,
+    x: str,
+    ys: Sequence[str],
+    *,
+    colors: Sequence[str] = (PRIMARY, "#6B7A71", "#E07A7A"),
+    height: int = 320,
+    suffix: str = "%",
+    alt: str = "",
+) -> None:
+    """Barras 100% apiladas (porcentajes por categoría)."""
+    option = _base(legend=True)
+    data = df.copy()
+    for index, column in enumerate(ys):
+        data[f"label_{index}"] = data[column].round(0)
+    option["dataset"] = {"source": data}
+    option["xAxis"] = {"type": "category", **_axis()}
+    option["yAxis"] = {
+        "type": "value",
+        "max": 100,
+        "axisLabel": {"color": MUTED, "fontSize": 11, "formatter": "{value}%"},
+        **_axis(),
+    }
+    option["series"] = [
+        {
+            "type": "bar",
+            "name": column,
+            "stack": "total",
+            "encode": {"x": x, "y": column},
+            "barWidth": "54%",
+            "itemStyle": {
+                "color": colors[index % len(colors)],
+                "borderColor": "#070B08",
+                "borderWidth": 1,
+            },
+            "label": {
+                "show": True,
+                "color": "#06120a",
+                "fontSize": 10,
+                "fontWeight": 700,
+                "formatter": f"{{@label_{index}}}{suffix}",
+            },
+            "emphasis": {"focus": "series"},
+        }
+        for index, column in enumerate(ys)
+    ]
+    _render_chart(
+        option, height=height, alt=alt or f"Composición porcentual de {', '.join(ys)}"
+    )
+
+
+def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> None:
+    """Bump chart: todas las líneas grises y el top-3 actual destacado.
+
+    Eje Y invertido (1 arriba), bandas de Champions y descenso, sin leyenda y
+    etiquetas al final solo para los tres primeros.
+    """
+    if not series:
+        st.caption("Sin datos de evolución.")
+        return
+
+    def last_position(item: dict) -> float:
+        for pos in reversed(item["posiciones"]):
+            if pos:
+                return float(pos)
+        return 99.0
+
+    ordered = sorted(series, key=last_position)
+    leaders = {item["equipo"] for item in ordered[:3]}
+
+    lineas = []
+    for item in series:
+        nombre = team(item["equipo"])
+        destacado = item["equipo"] in leaders
+        rank = ordered.index(item) if destacado else -1
+        color = _HIGHLIGHT[rank] if destacado else "rgba(154,164,178,0.55)"
+        linea: dict[str, Any] = {
+            "type": "line",
+            "name": nombre,
+            "data": item["posiciones"],
+            "smooth": True,
+            "showSymbol": False,
+            "lineStyle": {"width": 3 if destacado else 1.5, "color": color},
+            "itemStyle": {"color": color},
+            "emphasis": {"focus": "series", "lineStyle": {"width": 4}},
+            "z": 3 if destacado else 1,
+        }
+        if destacado:
+            linea["endLabel"] = {
+                "show": True,
+                "formatter": nombre,
+                "color": color,
+                "fontSize": 11,
+                "fontWeight": 700,
+                "distance": 6,
+            }
+            linea["lineStyle"]["width"] = 3
+        lineas.append(linea)
+
+    total = max(len(series), 2)
+    option = {
+        "backgroundColor": "transparent",
+        "textStyle": {"color": TEXT, "fontFamily": "Inter"},
+        "animationDuration": 900,
+        "animationEasing": "cubicOut",
+        "animationDurationUpdate": 550,
+        "tooltip": {
+            "trigger": "axis",
+            "backgroundColor": "rgba(10,20,14,0.95)",
+            "borderColor": "rgba(163,230,53,0.25)",
+            "textStyle": {"color": TEXT},
+        },
+        "grid": {"left": 8, "right": 90, "top": 20, "bottom": 8, "containLabel": True},
+        "xAxis": {
+            "type": "category",
+            "data": [str(i) for i in range(1, jornadas + 1)],
+            "boundaryGap": False,
+            **_axis(),
+        },
+        "yAxis": {
+            "type": "value",
+            "inverse": True,
+            "min": 1,
+            "max": total,
+            "name": "Posición",
+            "nameTextStyle": {"color": MUTED, "fontSize": 11},
+            **_axis(),
+        },
+        "series": lineas
+        + [
+            {
+                "type": "line",
+                "data": [],
+                "markArea": {
+                    "silent": True,
+                    "itemStyle": {"color": "rgba(99,179,237,0.06)"},
+                    "label": {"show": False},
+                    "data": [[{"yAxis": 1}, {"yAxis": 4}]],
+                },
+            },
+            {
+                "type": "line",
+                "data": [],
+                "markArea": {
+                    "silent": True,
+                    "itemStyle": {"color": "rgba(248,113,113,0.07)"},
+                    "label": {"show": False},
+                    "data": [[{"yAxis": total - 2}, {"yAxis": total}]],
+                },
+            },
+        ],
+    }
+    _render_chart(option, height=height, alt="Evolución de la posición de cada equipo por jornada")
+
+
+def chart_race(series: list[dict], jornada: int, height: int = 520) -> None:
+    """Carrera de barras: clasificación en una jornada concreta.
+
+    Como la API de evolución solo expone posiciones, la barra vale
+    (equipos + 1 - posición): cuanto más larga, mejor clasificado.
+    """
+    if not series:
+        st.caption("Sin datos de evolución para esta temporada.")
+        return
+    total = len(series)
+    index = min(max(jornada - 1, 0), max(len(s["posiciones"]) for s in series) - 1)
+    filas = []
+    for item in series:
+        posiciones = item["posiciones"]
+        if index >= len(posiciones) or not posiciones[index]:
+            continue
+        pos = int(posiciones[index])
+        filas.append((team(item["equipo"]), pos, total + 1 - pos, team_tint(item["equipo"])))
+    if not filas:
+        st.caption("No hay datos para esa jornada.")
+        return
+    filas.sort(key=lambda fila: fila[1])
+    option = _base(legend=False, tooltip="item")
+    option["grid"] = {"left": 8, "right": 44, "top": 12, "bottom": 8, "containLabel": True}
+    option["animationDurationUpdate"] = 600
+    option["xAxis"] = {"type": "value", "show": False, "max": total + 1}
+    option["yAxis"] = {
+        "type": "category",
+        "inverse": True,
+        "data": [f"{pos}. {nombre}" for nombre, pos, _, _ in filas],
+        **_axis(TEXT),
+        "axisLabel": {"color": TEXT, "fontSize": 11},
+        "splitLine": {"show": False},
+    }
+    option["series"] = [
+        {
+            "type": "bar",
+            "realtimeSort": False,
+            "barWidth": "60%",
+            "data": [
+                {
+                    "value": valor,
+                    "itemStyle": {
+                        "color": gradient(f"{tint}55", tint),
+                        "borderRadius": [0, 8, 8, 0],
+                    },
+                }
+                for nombre, pos, valor, tint in filas
+            ],
+            "label": {
+                "show": True,
+                "position": "insideRight",
+                "color": "#06120a",
+                "fontSize": 10,
+                "fontWeight": 700,
+                "formatter": "{@[0]}",
+            },
+        }
+    ]
+    _render_chart(option, height=height, alt=f"Clasificación en la jornada {jornada}")
+
+
+def chart_probabilities(
+    df: pd.DataFrame,
+    label: str,
+    columns: Sequence[str] = ("Local", "Empate", "Visitante"),
+    *,
+    colors: Sequence[str] = (PRIMARY, "#6B7A71", "#E07A7A"),
+    height: int = 380,
+    alt: str = "",
+) -> None:
+    """Barras horizontales apiladas al 100% para probabilidades 1X2."""
+    option = _base(legend=True, tooltip="axis")
+    option["grid"] = {"left": 8, "right": 28, "top": 44, "bottom": 8, "containLabel": True}
+    option["dataset"] = {"source": df}
+    option["xAxis"] = {
+        "type": "value",
+        "max": 100,
+        "axisLabel": {"color": MUTED, "fontSize": 11, "formatter": "{value}%"},
+        **_axis(),
+    }
+    option["yAxis"] = {
+        "type": "category",
+        "inverse": True,
+        "axisLabel": {"color": TEXT, "fontSize": 11},
+        "axisLine": {"lineStyle": {"color": GRID}},
+        "axisTick": {"show": False},
+        "splitLine": {"show": False},
+    }
+    option["series"] = [
+        {
+            "type": "bar",
+            "name": column,
+            "stack": "prob",
+            "encode": {"x": column, "y": label},
+            "barWidth": "56%",
+            "itemStyle": {
+                "color": colors[index % len(colors)],
+                "borderColor": "#070B08",
+                "borderWidth": 1,
+            },
+            "emphasis": {"focus": "series"},
+        }
+        for index, column in enumerate(columns)
+    ]
+    _render_chart(
+        option, height=height, alt=alt or "Probabilidades 1X2 por partido"
+    )

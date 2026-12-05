@@ -8,7 +8,6 @@ import streamlit as st
 
 from common import (
     BLUE,
-    GRID,
     MUTED,
     PRIMARY,
     RED,
@@ -17,15 +16,23 @@ from common import (
     _axis,
     _base,
     _render_chart,
+    anim_cls,
     crest,
     error_banner,
-    hero,
     load_simulacion,
+    mark_seen,
+    page_header,
     pct,
     section,
     team,
     thousands,
+    topbar,
 )
+
+PAGE = "simulador"
+ANIM = anim_cls(PAGE)
+
+topbar()
 
 NEUTRO = "rgba(255,255,255,0.14)"
 ZONAS = [("Título", YELLOW), ("Champions", PRIMARY), ("Europa", BLUE), ("Zona media", NEUTRO), ("Descenso", RED)]
@@ -34,31 +41,31 @@ CSS = """
 <style>
 .sm-cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:.8rem; }
 .sm-card { position:relative; overflow:hidden; border-radius:20px; padding:1.1rem 1.2rem;
-  border:1px solid rgba(163,217,158,0.16);
-  background: linear-gradient(160deg, rgba(18,35,26,0.9), rgba(8,16,11,0.95)); }
+  border:1px solid var(--border-accent);
+  background: linear-gradient(160deg, rgba(18,28,21,0.9), rgba(9,14,10,0.95)); }
 .sm-card::before { content:""; position:absolute; inset:0 0 auto 0; height:3px; background:var(--c); }
-.sm-card .k { min-height:2.3em; font-size:.7rem; letter-spacing:.14em; text-transform:uppercase; color:#94a89a; font-weight:700; }
+.sm-card .k { min-height:2.3em; font-size:.7rem; letter-spacing:.14em; text-transform:uppercase; color:var(--text-2); font-weight:700; }
 .sm-card .who { display:flex; align-items:center; gap:.7rem; margin:.7rem 0 .5rem; }
-.sm-card .nm { font-weight:800; color:#f3faf4; font-size:1.02rem; line-height:1.15; overflow-wrap:anywhere; }
+.sm-card .nm { font-weight:800; color:var(--text-1); font-size:1.02rem; line-height:1.15; overflow-wrap:anywhere; }
 .sm-card .big { font-size:2.3rem; font-weight:800; line-height:1; color:var(--c); }
-.sm-card .sub { font-size:.78rem; color:#94a89a; margin-top:.35rem; }
-.sm-legend { display:flex; flex-wrap:wrap; gap:.9rem; margin:.2rem 0 .8rem; font-size:.78rem; color:#b9c9bd; }
+.sm-card .sub { font-size:.78rem; color:var(--text-2); margin-top:.35rem; }
+.sm-legend { display:flex; flex-wrap:wrap; gap:.9rem; margin:.2rem 0 .8rem; font-size:.78rem; color:var(--text-2); }
 .sm-legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:.4rem; }
 .sm-table { display:grid; gap:.35rem; }
 .sm-row { display:grid; grid-template-columns: 1.6rem minmax(150px,1.3fr) 4.2rem minmax(200px,3fr) repeat(4, 3.7rem);
   align-items:center; gap:.7rem; padding:.5rem .8rem; border-radius:14px;
-  border:1px solid rgba(163,217,158,0.08); background:rgba(13,22,17,0.7); font-size:.82rem; color:#b9c9bd; }
-.sm-row.head { background:none; border:none; font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; color:#94a89a; font-weight:700; padding-bottom:0; }
-.sm-pos { font-weight:800; color:#94a89a; text-align:center; }
-.sm-team { display:flex; align-items:center; gap:.6rem; min-width:0; font-weight:700; color:#f3faf4; }
+  border:1px solid var(--border-1); background:rgba(13,21,16,0.7); font-size:.82rem; color:var(--text-2); }
+.sm-row.head { background:none; border:none; font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; color:var(--text-2); font-weight:700; padding-bottom:0; }
+.sm-pos { font-weight:800; color:var(--text-2); text-align:center; }
+.sm-team { display:flex; align-items:center; gap:.6rem; min-width:0; font-weight:700; color:var(--text-1); }
 .sm-team span:last-child { overflow-wrap:anywhere; }
-.sm-pts b { color:#f3faf4; font-size:.95rem; }
-.sm-pts small { color:#94a89a; display:block; font-size:.68rem; }
+.sm-pts b { color:var(--text-1); font-size:.95rem; }
+.sm-pts small { color:var(--text-2); display:block; font-size:.68rem; }
 .sm-bar { display:flex; height:12px; border-radius:999px; overflow:hidden; background:rgba(255,255,255,.05); }
 .sm-bar i { display:block; height:100%; }
-.sm-n { text-align:right; font-variant-numeric:tabular-nums; color:#7f9486; }
-.sm-n.on { color:#f3faf4; font-weight:800; }
-.sm-n.t.on { color:#f6e05e; } .sm-n.c.on { color:#a3d99e; } .sm-n.e.on { color:#63b3ed; } .sm-n.d.on { color:#fc8181; }
+.sm-n { text-align:right; font-variant-numeric:tabular-nums; color:var(--text-3); }
+.sm-n.on { color:var(--text-1); font-weight:800; }
+.sm-n.t.on { color:#F6E05E; } .sm-n.c.on { color:var(--accent); } .sm-n.e.on { color:#63B3ED; } .sm-n.d.on { color:#F87171; }
 @media (max-width: 760px) {
   .sm-row { grid-template-columns: 1.4rem 1fr 3.4rem; }
   .sm-row .sm-bar, .sm-row .sm-n { display:none; }
@@ -79,19 +86,18 @@ if not data:
 equipos = data["equipos"]
 total = len(equipos)
 
-hero(
+page_header(
     "Simulador",
     "El resto de la",
     data["temporada"],
-    (
-        "Se juegan miles de veces los partidos que quedan, con el calendario real y los goles "
-        "esperados del modelo, y se cuenta cuántas veces acaba cada equipo en cada puesto."
-    ),
+    "Se juegan miles de veces los partidos que quedan, con el calendario real y los goles "
+    "esperados del modelo, y se cuenta cuántas veces acaba cada equipo en cada puesto.",
     chips=[
         ("Simulaciones", thousands(data["simulaciones"])),
         ("Partidos por jugar", thousands(data["partidos_restantes"])),
         ("Equipos", thousands(total)),
     ],
+    anim=ANIM,
 )
 
 st.write("")
@@ -236,3 +242,5 @@ st.caption(
     "Es una estimación: la fuerza de cada equipo se mantiene fija durante lo que queda de liga y el desempate "
     "no tiene en cuenta el enfrentamiento directo. Cómo funciona y cómo ha acertado en temporadas pasadas: pestaña Modelo."
 )
+
+mark_seen(PAGE)

@@ -8,121 +8,153 @@ import streamlit as st
 
 from common import (
     OUTCOME_LABELS,
+    anim_cls,
     error_banner,
     goals_detail_html,
-    hero,
+    kpi_row,
     load_history,
+    mark_seen,
     match_card,
-    section,
+    page_header,
     team,
+    topbar,
 )
+
+PAGE = "historial"
+ANIM = anim_cls(PAGE)
+
+GOLES_LABELS = {"MAS_2_5": "Más de 2.5", "MENOS_2_5": "Menos de 2.5"}
+PAGE_SIZE = 30
+
+topbar()
 
 data, error = load_history()
 if not data:
     error_banner(error)
+    mark_seen(PAGE)
     st.stop()
 
 partidos = data["partidos"]
 resumen = data["resumen"]
 
-if not partidos:
-    st.info("Todavía no hay predicciones guardadas.")
-    st.stop()
-
-hero(
+page_header(
     "Historial",
     "Las predicciones,",
     "partido a partido",
     "Cada predicción 1X2 queda guardada y se completa con el resultado real "
     "en cuanto se juega el partido.",
-    chips=[
-        ("Predicciones", resumen["total"]),
-        ("Jugados", resumen["resueltos"]),
-        ("Pendientes", resumen["pendientes"]),
-    ],
+    anim=ANIM,
 )
+
+st.html(
+    f'<div class="{ANIM}" style="--i:1;">'
+    + kpi_row(
+        [
+            ("Predicciones", resumen["total"], "guardadas"),
+            ("Jugados", resumen["resueltos"], "con resultado real"),
+            ("Pendientes", resumen["pendientes"], "por jugarse"),
+        ]
+    )
+    + "</div>"
+)
+
+if not partidos:
+    st.info("Todavía no hay predicciones guardadas.")
+    mark_seen(PAGE)
+    st.stop()
 
 st.write("")
 
 
-section("Partidos", "Predicción y resultado real")
-
-with st.container(horizontal=True, vertical_alignment="bottom"):
-    search = st.text_input(
-        "Buscar equipo", placeholder="Buscar equipo…",
-        label_visibility="collapsed", key="historial_search",
-    )
-    estado = st.selectbox(
-        "Estado", ["Todos", "Acertados", "Fallados", "Pendientes"],
-        label_visibility="collapsed", key="historial_estado",
-    )
-
-
-def visible(item: dict) -> bool:
-    texto = f"{item['local']} {item['visitante']} {team(item['local'])} {team(item['visitante'])}".lower()
-    if search and search.lower() not in texto:
-        return False
-    return {
-        "Todos": True,
-        "Acertados": item["acierto"] is True,
-        "Fallados": item["acierto"] is False,
-        "Pendientes": item["acierto"] is None,
-    }[estado]
-
-
-filtrados = [item for item in partidos if visible(item)]
-if not filtrados:
-    st.info("No hay partidos que coincidan con los filtros.")
-    st.stop()
-
-
-def insignia(item: dict) -> str:
-    if item["acierto"] is None:
-        lineas = [("Pendiente", "#94a89a")]
-    elif item["acierto"]:
-        lineas = [("✔ Acierto", "#a3d99e")]
-    else:
-        lineas = [("✘ Fallo", "#fc8181")]
-    if item.get("acierto_goles") is not None:
-        lineas.append(
-            ("Goles ✔", "#a3d99e") if item["acierto_goles"] else ("Goles ✘", "#fc8181")
+@st.fragment
+def lista_partidos() -> None:
+    with st.container(horizontal=True, vertical_alignment="bottom"):
+        search = st.text_input(
+            "Buscar equipo", placeholder="Buscar equipo…",
+            label_visibility="collapsed", key="historial_search",
         )
-    filas = "".join(
-        f'<div style="color:{color};">{html.escape(texto)}</div>' for texto, color in lineas
-    )
-    return f'<div style="margin-top:.6rem;text-align:right;font-weight:700;">{filas}</div>'
+        estado = st.pills(
+            "Estado", ["Todos", "Acertados", "Fallados", "Pendientes"],
+            default="Todos",
+            label_visibility="collapsed", key="historial_estado",
+        )
 
+    def visible(item: dict) -> bool:
+        texto = f"{item['local']} {item['visitante']} {team(item['local'])} {team(item['visitante'])}".lower()
+        if search and search.lower() not in texto:
+            return False
+        return {
+            "Todos": True,
+            "Acertados": item["acierto"] is True,
+            "Fallados": item["acierto"] is False,
+            "Pendientes": item["acierto"] is None,
+            None: True,
+        }[estado]
 
-GOLES_LABELS = {"MAS_2_5": "Más de 2.5", "MENOS_2_5": "Menos de 2.5"}
+    filtrados = [item for item in partidos if visible(item)]
+    if not filtrados:
+        st.info("No hay partidos que coincidan con los filtros.")
+        return
 
+    st.caption(f"{len(filtrados)} partidos")
 
-columnas = st.columns(2, gap="small")
-for indice, item in enumerate(filtrados):
-    real = (
-        f"{OUTCOME_LABELS[item['resultado']]} "
-        f"({int(item['goles_local'])}-{int(item['goles_visitante'])})"
-        if item["resultado"] and item["goles_local"] is not None
-        else "—"
-    )
-    meta = [("Predicción", OUTCOME_LABELS[item["prediction"]]), ("Resultado", real)]
-    if item.get("prediction_goles"):
-        esperados = ""
-        gl, gv = item.get("goles_esperados_local"), item.get("goles_esperados_visitante")
-        if gl is not None and gv is not None:
-            esperados = f" · esperados {gl:.1f}-{gv:.1f}"
-        meta.append(("Goles", GOLES_LABELS.get(item["prediction_goles"], item["prediction_goles"]) + esperados))
-    with columnas[indice % 2]:
-        st.html(
-            match_card(
-                item["local"],
-                item["visitante"],
-                item["fecha"],
-                probs=(item["probabilidad_local"], item["probabilidad_empate"], item["probabilidad_visitante"]),
-                meta=meta,
-                extra=insignia(item),
+    mostrar = st.session_state.get("historial_mostrar", PAGE_SIZE)
+    vista = filtrados[:mostrar]
+
+    def insignia(item: dict) -> str:
+        if item["acierto"] is None:
+            lineas = [("Pendiente", "#9AA4B2")]
+        elif item["acierto"]:
+            lineas = [("✔ Acierto", "#4ADE80")]
+        else:
+            lineas = [("✘ Fallo", "#F87171")]
+        if item.get("acierto_goles") is not None:
+            lineas.append(
+                ("Goles ✔", "#4ADE80") if item["acierto_goles"] else ("Goles ✘", "#F87171")
             )
+        filas = "".join(
+            f'<div style="color:{color};">{html.escape(texto)}</div>' for texto, color in lineas
         )
-        if item.get("goles_detalle"):
-            titulo = GOLES_LABELS.get(item.get("prediction_goles"), "Predicción de goles")
-            with st.expander(f"Goles: {titulo}"):
-                st.html(goals_detail_html(item))
+        return f'<div style="margin-top:.6rem;text-align:right;font-weight:700;">{filas}</div>'
+
+    columnas = st.columns(2, gap="small")
+    for indice, item in enumerate(vista):
+        real = (
+            f"{OUTCOME_LABELS[item['resultado']]} "
+            f"({int(item['goles_local'])}-{int(item['goles_visitante'])})"
+            if item["resultado"] and item["goles_local"] is not None
+            else "—"
+        )
+        meta = [("Predicción", OUTCOME_LABELS[item["prediction"]]), ("Resultado", real)]
+        if item.get("prediction_goles"):
+            meta.append(("Goles", GOLES_LABELS.get(item["prediction_goles"], item["prediction_goles"])))
+        with columnas[indice % 2]:
+            st.html(
+                match_card(
+                    item["local"],
+                    item["visitante"],
+                    item["fecha"],
+                    probs=(item["probabilidad_local"], item["probabilidad_empate"], item["probabilidad_visitante"]),
+                    meta=meta,
+                    extra=insignia(item),
+                )
+            )
+            if item.get("goles_detalle"):
+                titulo = GOLES_LABELS.get(item.get("prediction_goles"), "Predicción de goles")
+                with st.expander(f"Goles: {titulo}"):
+                    st.html(goals_detail_html(item))
+
+    if len(filtrados) > mostrar:
+        if st.button(
+            f"Mostrar más ({len(filtrados) - mostrar} restantes)",
+            icon=":material/expand_more:",
+            key="historial_mas",
+            width="stretch",
+        ):
+            st.session_state["historial_mostrar"] = mostrar + PAGE_SIZE
+            st.rerun(scope="fragment")
+
+
+lista_partidos()
+
+mark_seen(PAGE)
