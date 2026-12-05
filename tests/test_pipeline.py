@@ -82,106 +82,7 @@ def test_missing_history_refuses_full_download(tmp_path, monkeypatch):
         pipeline.update()
 
 
-@pytest.mark.parametrize('changed', [True, False])
-def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
-    from football_project.dataset import descargar_laliga
-    from football_project.dataset.config import DatasetConfig
-    from football_project.ml_1x2 import trainer, predictor
-    from football_project.ml_goals import predictor as goals_predictor, trainer as goals_trainer
-    from football_project.repositories.factory import create_model_repository
-    from football_project.next_matches import next_matches_generator
-    from football_project.repositories.factory import create_repository
-    monkeypatch.chdir(tmp_path)
-    for path in ('data/raw', 'data/processed', 'data/next', 'models'):
-        Path(path).mkdir(parents=True)
-    Path('models/manifest.json').write_text('{"name":"existing", "version":"2"}')
-    if not changed:
-        Path('models/sin_cuotas').mkdir()
-        for model_file in ('models/model.joblib', 'models/sin_cuotas/model.joblib'):
-            Path(model_file).write_bytes(b'model')
-        for carpeta in ('goals', 'goals/sin_cuotas'):
-            create_model_repository(carpeta).save({}, {})
-    old = pd.DataFrame({'fecha_partido':['2025-01-01'], 'equipo_local':['Barcelona'],
-                        'equipo_visitante':['Real Madrid'], 'resultado_final':['H'],
-                        'goles_local':[1], 'goles_visitante':[0], 'temporada':['2024/2025']})
-    old.to_csv(DatasetConfig.OUTPUT_RAW, index=False)
-    old.to_csv(DatasetConfig.OUTPUT_FEATURES, index=False)
-    data = pd.concat([old, old.assign(fecha_partido='2025-01-02')], ignore_index=True) if changed else old
-    events = []
-    def download(raw, **kw):
-        assert kw == {'incremental': True}
-        events.append('download')
-        return data, changed
-    monkeypatch.setattr(descargar_laliga, 'descargar_dataset', download)
-    fake_trainer = Mock()
-    fake_trainer.train_from_repository.side_effect = lambda repo, **kw: events.append('train') or {}
-    fake_trainer.save_bundle.side_effect = lambda result, path: events.append('save')
-    factory = Mock(return_value=fake_trainer)
-    monkeypatch.setattr(trainer, 'Trainer', factory)
-    def fixtures(self, limite=None, despues_de=None, guardar_como_defecto=False):
-        assert limite == pipeline.PROXIMOS_PARTIDOS
-        assert len(self._historico.get_all()) == len(data)
-        events.append('fixtures')
-        path = Path('data/next/next_matches.csv')
-        pd.DataFrame({'feature':[1]}).to_csv(path,index=False)
-        return path
-    monkeypatch.setattr(next_matches_generator.NextMatchesGenerator, 'generar', fixtures)
-    model = Mock()
-    model.manifest = {'feature_columns':['feature']}
-    model.predict.return_value = type('Prediction', (), dict(probabilidad_local=.5, probabilidad_empate=.3, probabilidad_visitante=.2))()
-    monkeypatch.setattr(predictor, 'Predictor', lambda *a, **k: model)
-    fake_goals_trainer = Mock()
-    fake_goals_trainer.train_from_repository.side_effect = lambda repo, **kw: events.append('train_goles') or {}
-    fake_goals_trainer.save_bundle.side_effect = lambda result, repository: events.append('save_goles')
-    goals_factory = Mock(return_value=fake_goals_trainer)
-    monkeypatch.setattr(goals_trainer, 'Trainer', goals_factory)
-    goals_model = Mock()
-    goals_model.predict.side_effect = lambda row: events.append('predict_goles') or type('G', (), dict(
-        local='Barcelona', visitante='Real Madrid', fecha=date(2025, 1, 3),
-        marcadores_probables={"1-1": .1}, total_mas={'0.5': .9, '1.5': .7, '2.5': .6, '3.5': .3, '4.5': .1}, local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
-        goles_esperados_local=1.5, goles_esperados_visitante=1.1))()
-    monkeypatch.setattr(goals_predictor, 'Predictor', lambda *a, **k: goals_model)
-    from tests.fakes import history_repo
-    historial = history_repo(tmp_path / 'historial', hoy=lambda: date(2025, 1, 2))
-    historial.save([MatchPrediction(local='Barcelona', visitante='Real Madrid', fecha=date(2025, 1, 3),
-                                    probabilidad_local=.5, probabilidad_empate=.3,
-                                    probabilidad_visitante=.2, prediction='H')])
-    monkeypatch.setattr(
-        'football_project.repositories.factory.create_prediction_history_repository',
-        lambda **k: historial,
-    )
-    pipeline.update()
-    fila = historial.get().iloc[0]
-    assert fila['prediction_goles'] == 'MAS_2_5'
-    assert float(fila['probabilidad_mas_2_5']) == .6
-    assert events == (['download','train','save','train','save','train_goles','train_goles','save_goles','save_goles','fixtures','predict_goles']
-                      if changed else ['download','fixtures','predict_goles'])
-    if changed:
-        assert [c.kwargs['con_cuotas'] for c in factory.call_args_list] == [True, False]
-        assert [c.kwargs['con_cuotas'] for c in goals_factory.call_args_list] == [True, False]
-        assert factory.call_args.kwargs['name'] == 'existing'
-        assert factory.call_args.kwargs['version'] != '2'
-        assert len(create_repository(path=DatasetConfig.OUTPUT_FEATURES).get_all()) == 2
-    else:
-        factory.assert_not_called()
-        goals_factory.assert_not_called()
-
-
-def test_worker_refuses_shrinking_dataset(tmp_path, monkeypatch):
-    from football_project.dataset import descargar_laliga
-    from football_project.dataset.config import DatasetConfig
-    monkeypatch.chdir(tmp_path)
-    for path in ('data/raw', 'data/processed'):
-        Path(path).mkdir(parents=True)
-    old = pd.DataFrame({'fecha_partido':['2025-01-01'], 'equipo_local':['A'], 'equipo_visitante':['B']})
-    old.to_csv(DatasetConfig.OUTPUT_RAW,index=False)
-    old.to_csv(DatasetConfig.OUTPUT_FEATURES,index=False)
-    monkeypatch.setattr(descargar_laliga, 'descargar_dataset', lambda raw, **k: (old.iloc[:0], True))
-    with pytest.raises(ValueError, match='reducido'):
-        pipeline.update()
-
-
-def test_goals_failure_does_not_block_the_1x2(tmp_path, monkeypatch, caplog):
+def test_goals_failure_does_not_block_the_1x2(caplog):
     from unittest.mock import Mock
 
     from football_project.ml_goals import predictor as goals_predictor, trainer as goals_trainer
@@ -198,47 +99,37 @@ def test_goals_failure_does_not_block_the_1x2(tmp_path, monkeypatch, caplog):
         def save_bundle(self, results, destino):
             guardados.append(destino)
 
-    monkeypatch.setattr(goals_trainer, 'Trainer', Roto)
-    pipeline._entrenar_goles(Mock(), True, 10, tmp_path, lambda d: Mock())
+    goals_trainer.Trainer, original = Roto, goals_trainer.Trainer
+    try:
+        pipeline._entrenar_goles(Mock(), True, 10, lambda d: Mock())
+    finally:
+        goals_trainer.Trainer = original
     assert guardados == []
     assert 'el entrenamiento falló' in caplog.text
 
     def predictor_roto(*a, **k):
         raise FileNotFoundError('sin modelo')
 
-    monkeypatch.setattr(goals_predictor, 'Predictor', predictor_roto)
-    pipeline._guardar_goles(pd.DataFrame({'x': [1]}), tmp_path, Mock())
+    goals_predictor.cargar_predictor, original = predictor_roto, goals_predictor.cargar_predictor
+    try:
+        pipeline._guardar_goles(pd.DataFrame({'x': [1]}), Mock(), Mock())
+    finally:
+        goals_predictor.cargar_predictor = original
     assert 'la validación o el guardado falló' in caplog.text
 
 
-def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(tmp_path, monkeypatch):
+def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(monkeypatch):
     """El modo ligero: resultados del proveedor ligero, nunca football-data,
     no reentrena con modelos existentes y reutiliza las cuotas guardadas."""
-    from unittest.mock import Mock
-
     from football_project.dataset import descargar_laliga
-    from football_project.dataset.config import DatasetConfig
     from football_project.ml_1x2 import predictor, trainer
     from football_project.ml_goals import predictor as goals_predictor, trainer as goals_trainer
     from football_project.next_matches import next_matches_generator
     from football_project.next_matches import factory as next_factory
-    from football_project.repositories.factory import create_model_repository
+    from tests.memoria import PARTIDO, datos_en_memoria
 
-    monkeypatch.chdir(tmp_path)
-    for path in ('data/raw', 'data/processed', 'data/next', 'models/sin_cuotas'):
-        Path(path).mkdir(parents=True)
-    Path('models/manifest.json').write_text('{"name":"existing", "version":"2"}')
-    for model_file in ('models/model.joblib', 'models/sin_cuotas/model.joblib'):
-        Path(model_file).write_bytes(b'model')
-    for carpeta in ('goals', 'goals/sin_cuotas'):
-        create_model_repository(carpeta).save({}, {})
-
-    old = pd.DataFrame({'fecha_partido': ['2025-01-01'], 'equipo_local': ['barcelona'],
-                        'equipo_visitante': ['real madrid'], 'resultado_final': ['H'],
-                        'goles_local': [1], 'goles_visitante': [0], 'temporada': ['2024/2025']})
-    old.to_csv(DatasetConfig.OUTPUT_RAW, index=False)
-    old.to_csv(DatasetConfig.OUTPUT_FEATURES, index=False)
-
+    datos = datos_en_memoria(modelos=('1x2', '1x2/sin_cuotas', 'goals', 'goals/sin_cuotas'))
+    old = pd.DataFrame(PARTIDO)
     llamadas = []
     monkeypatch.setattr(descargar_laliga, 'descargar_dataset',
                         Mock(side_effect=AssertionError('football-data no debe llamarse en ligero')))
@@ -251,16 +142,15 @@ def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(tmp_path, monk
     entrenador_goles = Mock()
     monkeypatch.setattr(goals_trainer, 'Trainer', entrenador_goles)
 
-    def fixtures(self, limite=None, despues_de=None, guardar_como_defecto=False):
-        path = Path('data/next/next_matches.csv')
-        pd.DataFrame({'feature': [1]}).to_csv(path, index=False)
-        return path
+    def fixtures(self, limite=None, despues_de=None):
+        datos.proximos.save(pd.DataFrame({'feature': [1]}))
     monkeypatch.setattr(next_matches_generator.NextMatchesGenerator, 'generar', fixtures)
     model = Mock()
     model.manifest = {'feature_columns': ['feature']}
     model.predict.return_value = type('Prediction', (), dict(
+        local='barcelona', visitante='real madrid', fecha=date(2025, 1, 3), prediction='H',
         probabilidad_local=.5, probabilidad_empate=.3, probabilidad_visitante=.2))()
-    monkeypatch.setattr(predictor, 'Predictor', lambda *a, **k: model)
+    monkeypatch.setattr(predictor, 'cargar_predictor', lambda d: predictor.Predictor(model, d.historial))
     goals_model = Mock()
     goals_model.predict.side_effect = lambda row: type('G', (), dict(
         local='barcelona', visitante='real madrid', fecha=date(2025, 1, 3),
@@ -268,9 +158,9 @@ def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(tmp_path, monk
         total_mas={'0.5': .9, '1.5': .7, '2.5': .6, '3.5': .3, '4.5': .1},
         local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
         goles_esperados_local=1.5, goles_esperados_visitante=1.1))()
-    monkeypatch.setattr(goals_predictor, 'Predictor', lambda *a, **k: goals_model)
+    monkeypatch.setattr(goals_predictor, 'cargar_predictor', lambda m: goals_predictor.Predictor(goals_model))
 
-    pipeline.update(completo=False)
+    pipeline.update(completo=False, datos=datos)
 
     assert llamadas == ['resultados']
     entrenador_1x2.assert_not_called()

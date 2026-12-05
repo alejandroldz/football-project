@@ -5,9 +5,7 @@ def test_predict_run(monkeypatch, tmp_path):
     called = {}
 
     class FakePredictor:
-        def __init__(self, model_path, manifest_path):
-            self.model_path = model_path
-            self.manifest_path = manifest_path
+        def __init__(self):
             self.manifest = {"feature_columns": ["a"], "class_labels": ["A", "H"]}
 
         def predict(self, row, guardar=False):
@@ -39,7 +37,7 @@ def test_predict_run(monkeypatch, tmp_path):
                 }
             )
 
-    monkeypatch.setattr("football_project.ml_1x2.predict.Predictor", FakePredictor)
+    monkeypatch.setattr("football_project.ml_1x2.predict.cargar_predictor", lambda datos: FakePredictor())
     monkeypatch.setattr(
         "football_project.ml_1x2.predict.create_datos",
         lambda: __import__("types").SimpleNamespace(proximos=FakeRepo()),

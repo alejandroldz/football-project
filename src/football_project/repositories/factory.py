@@ -102,7 +102,7 @@ def _ruta(ruta: str) -> Path:
     return ruta
 
 
-def create_datos(provider: str | None = None, root: str | Path = ".") -> Datos:
+def create_datos(provider: str | None = None, root: str | Path = ".", store: BlobStore | None = None) -> Datos:
     """Único punto donde se eligen los repositorios de datos.
 
     `root` (solo CSV) es la carpeta de trabajo que contiene data/ y models/.
@@ -110,7 +110,7 @@ def create_datos(provider: str | None = None, root: str | Path = ".") -> Datos:
     """
     from football_project.dataset.config import DatasetConfig
 
-    store = create_store(provider, root)
+    store = store or create_store(provider, root)
     return Datos(
         raw=create_repository(path=_ruta(DatasetConfig.OUTPUT_RAW), store=store),
         elo=create_repository(path=_ruta(DatasetConfig.OUTPUT_ELO), store=store),
