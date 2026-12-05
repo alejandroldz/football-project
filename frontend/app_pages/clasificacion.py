@@ -202,7 +202,7 @@ def tabla_y_carrera(tabla: pd.DataFrame, season: str) -> None:
 
         def celda(clave: str, valor) -> str:
             if clave in ("xg_favor", "xg_contra"):
-                return f"{float(valor):.2f}"
+                return "—" if pd.isna(valor) else f"{float(valor):.2f}"
             return str(int(valor))
 
         head = (

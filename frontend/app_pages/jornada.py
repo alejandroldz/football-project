@@ -295,10 +295,12 @@ with st.expander("Vista de la jornada", icon=":material/bar_chart:"):
     xg_rows = [
         {
             "partido": f"{initials(item['local'])}–{initials(item['visitante'])}",
-            "xG local": item.get("xg_local") or 0,
-            "xG visitante": item.get("xg_visitante") or 0,
+            "xG local": item["xg_local"],
+            "xG visitante": item["xg_visitante"],
         }
         for item in partidos
+        # Sin xG no se dibuja nada: un hueco no es un 0.
+        if item.get("xg_local") is not None and item.get("xg_visitante") is not None
     ]
     if xg_rows:
         section("xG de la jornada", "Goles esperados (últimos 5) de local y visitante")
