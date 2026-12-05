@@ -14,7 +14,9 @@ class LocalStore:
     def write(self, key, data):
         path = self.root / key
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
+        temporal = path.with_name(path.name + ".tmp")
+        temporal.write_bytes(data)
+        temporal.replace(path)  # escritura atómica: cada versión es un fichero nuevo
 
     def stamp(self, key):
         path = self.root / key
