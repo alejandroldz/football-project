@@ -84,7 +84,7 @@ def _base(legend: bool = True, tooltip: str = "axis") -> dict:
         "animationDurationUpdate": 550,
         "animationEasingUpdate": "cubicOut",
         "tooltip": {"trigger": tooltip, "backgroundColor": "rgba(10,20,14,0.95)",
-                    "borderColor": "rgba(163,230,53,0.25)", "textStyle": {"color": TEXT}},
+                    "borderColor": "rgba(163,217,158,0.25)", "textStyle": {"color": TEXT}},
         "grid": {"left": 8, "right": 18, "top": 46, "bottom": 8, "containLabel": True},
     }
     if legend:
@@ -376,7 +376,7 @@ def chart_radar(
         "tooltip": {
             "trigger": "item",
             "backgroundColor": "rgba(10,20,14,0.95)",
-            "borderColor": "rgba(163,230,53,0.25)",
+            "borderColor": "rgba(163,217,158,0.25)",
             "textStyle": {"color": TEXT},
         },
         "legend": {
@@ -389,11 +389,11 @@ def chart_radar(
             "radius": "66%",
             "center": ["50%", "46%"],
             "axisName": {"color": MUTED, "fontSize": 11},
-            "splitLine": {"lineStyle": {"color": "rgba(163,230,53,0.14)"}},
+            "splitLine": {"lineStyle": {"color": "rgba(163,217,158,0.14)"}},
             "splitArea": {
-                "areaStyle": {"color": ["rgba(163,230,53,0.03)", "rgba(163,230,53,0.06)"]}
+                "areaStyle": {"color": ["rgba(163,217,158,0.03)", "rgba(163,217,158,0.06)"]}
             },
-            "axisLine": {"lineStyle": {"color": "rgba(163,230,53,0.14)"}},
+            "axisLine": {"lineStyle": {"color": "rgba(163,217,158,0.14)"}},
         },
         "series": [
             {
@@ -619,7 +619,7 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
         "tooltip": {
             "trigger": "axis",
             "backgroundColor": "rgba(10,20,14,0.95)",
-            "borderColor": "rgba(163,230,53,0.25)",
+            "borderColor": "rgba(163,217,158,0.25)",
             "textStyle": {"color": TEXT},
         },
         "grid": {"left": 8, "right": 90, "top": 20, "bottom": 8, "containLabel": True},

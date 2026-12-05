@@ -1,11 +1,11 @@
 [theme]
 base = "dark"
-primaryColor = "#A3E635"
+primaryColor = "#A3D99E"
 backgroundColor = "#060b08"
 secondaryBackgroundColor = "#0d1611"
 textColor = "#f3faf4"
-linkColor = "#A3E635"
-borderColor = "rgba(163, 230, 53, 0.16)"
+linkColor = "#A3D99E"
+borderColor = "rgba(163, 217, 158, 0.16)"
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
 headingFont = "Saira Condensed:https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&display=swap"
 codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
@@ -20,13 +20,13 @@ metricValueFontWeight = 800
 headingFontSizes = ["34px", "26px", "21px", "17px", "15px", "13px"]
 headingFontWeights = [800, 800, 700, 600, 600, 600]
 linkUnderline = false
-greenColor = "#A3E635"
+greenColor = "#A3D99E"
 blueColor = "#63b3ed"
 violetColor = "#b794f4"
 orangeColor = "#f6ad55"
 redColor = "#f87171"
 chartCategoricalColors = [
-  "#A3E635",
+  "#A3D99E",
   "#63b3ed",
   "#f6ad55",
   "#f87171",
@@ -44,7 +44,7 @@ chartSequentialColors = [
   "#57a163",
   "#74b87a",
   "#9ed97a",
-  "#A3E635",
+  "#A3D99E",
 ]
 chartDivergingColors = [
   "#5b1f1f",
@@ -58,7 +58,7 @@ chartDivergingColors = [
   "#2f7f52",
   "#1b5c3a",
 ]
-dataframeBorderColor = "rgba(163, 230, 53, 0.14)"
+dataframeBorderColor = "rgba(163, 217, 158, 0.14)"
 dataframeHeaderBackgroundColor = "#12231a"
 dataframeHeaderTextColor = "#eaf7ec"
 
@@ -66,8 +66,8 @@ dataframeHeaderTextColor = "#eaf7ec"
 backgroundColor = "#060b08"
 secondaryBackgroundColor = "#0d1611"
 textColor = "#f3faf4"
-borderColor = "rgba(163, 230, 53, 0.16)"
-primaryColor = "#A3E635"
-linkColor = "#A3E635"
+borderColor = "rgba(163, 217, 158, 0.16)"
+primaryColor = "#A3D99E"
+linkColor = "#A3D99E"
 paddingTop = "1rem"
 paddingBottom = "1.5rem"
