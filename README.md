@@ -29,7 +29,8 @@ El despliegue se actualiza solo cada día en dos modos:
   guardadas. No descarga de Football-Data ni reentrena.
 - **Completa** (semanal): cuando el modelo cumple 7 días, descarga la
   temporada actual de Football-Data (estadísticas y xG incluidos), reentrena
-  los modelos y renueva las cuotas. Se fuerza con `FORCE_FULL=true`.
+  los modelos y renueva las cuotas. Cadencia configurable con
+  `DIAS_REENTRENO` (7 por defecto) y forzable con `FORCE_FULL=true`.
 
 Los datos nuevos nunca pisan los guardados: un partido existente solo rellena
 valores vacíos; si el marcador difiere, gana Football-Data en la descarga

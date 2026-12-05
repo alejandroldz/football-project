@@ -14,7 +14,7 @@ from uuid import uuid4
 from football_project.cache_config import CACHE_VERSION_PATH
 from football_project.pipeline import update
 
-DIAS_REENTRENO = 7
+DIAS_REENTRENO = int(os.getenv("DIAS_REENTRENO", "7"))
 
 
 def toca_completo(model_dir: Path = Path("models"), ahora: datetime | None = None) -> bool:
