@@ -6,7 +6,7 @@ import math
 import pandas as pd
 
 from football_project.ml_goals.scoreline import marcadores_probables, matriz, mercados
-from football_project.repositories.providers.csv_prediction_history_repository import (
+from football_project.repositories.interfaces.prediction_history_repository import (
     COLUMNAS_GOLES,
     LINEA_GOLES,
     PREDICCION_MAS,

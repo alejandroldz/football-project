@@ -6,6 +6,17 @@ import pandas as pd
 from football_project.ml_1x2.contracts.contracts import MatchPrediction
 from football_project.ml_goals.contracts.contracts import GoalsPrediction
 
+# Predicción de goles guardada junto al 1X2: la línea principal es el más/menos 2.5.
+LINEA_GOLES = 2.5
+PREDICCION_MAS = "MAS_2_5"
+PREDICCION_MENOS = "MENOS_2_5"
+COLUMNAS_GOLES = [
+    "goles_esperados_local",
+    "goles_esperados_visitante",
+    "probabilidad_mas_2_5",
+    "prediction_goles",
+]
+
 
 class PredictionHistoryRepository(Protocol):
     """Lee y guarda el historial de predicciones (una fila por partido)."""

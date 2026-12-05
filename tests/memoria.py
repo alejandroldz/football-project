@@ -5,9 +5,7 @@ from datetime import date
 import pandas as pd
 
 from football_project.repositories.factory import create_datos
-from football_project.repositories.providers.csv_prediction_history_repository import (
-    CsvPredictionHistoryRepository,
-)
+from football_project.repositories.memory import MemoryPredictionHistoryRepository
 from football_project.repositories.stores.memory import MemoryStore
 
 PARTIDO = {
@@ -19,8 +17,8 @@ PARTIDO = {
 def datos_en_memoria(hoy=date(2025, 1, 2), historico=None, modelos=()):
     """Datos con un histórico sembrado y los modelos indicados (ids) ya guardados."""
     store = MemoryStore()
-    datos = create_datos(store=store)
-    datos = replace(datos, historial=CsvPredictionHistoryRepository(store, "data/history/predictions.csv", hoy=lambda: hoy))
+    datos = create_datos("memory", memoria=store)
+    datos = replace(datos, historial=MemoryPredictionHistoryRepository("data/history/predictions.csv", store, hoy=lambda: hoy))
     frame = pd.DataFrame(PARTIDO) if historico is None else historico
     datos.raw.save(frame)
     datos.features.save(frame)

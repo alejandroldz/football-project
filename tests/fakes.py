@@ -3,37 +3,37 @@ import hashlib
 import io
 from pathlib import Path
 
-from football_project.repositories.providers.csv_next_matches_repository import (
-    CsvNextMatchesRepository,
+from football_project.repositories.base.next_matches_repository import (
+    BaseNextMatchesRepository,
 )
-from football_project.repositories.providers.csv_prediction_history_repository import (
-    CsvPredictionHistoryRepository,
+from football_project.repositories.base.prediction_history_repository import (
+    BasePredictionHistoryRepository,
 )
-from football_project.repositories.providers.csv_repository import CsvMatchRepository
-from football_project.repositories.providers.store_model_repository import (
-    StoreModelRepository,
+from football_project.repositories.base.match_repository import BaseMatchRepository
+from football_project.repositories.base.model_repository import (
+    BaseModelRepository,
 )
-from football_project.repositories.providers.store_state_repository import (
-    StoreStateRepository,
+from football_project.repositories.base.state_repository import (
+    BaseStateRepository,
 )
 from football_project.repositories.stores.local import LocalStore
 
 
 def match_repo(path):
     path = Path(path)
-    return CsvMatchRepository(LocalStore(path.parent), path.name)
+    return BaseMatchRepository(LocalStore(path.parent), path.name)
 
 
 def next_repo(folder):
-    return CsvNextMatchesRepository(LocalStore(folder), "next_matches.csv")
+    return BaseNextMatchesRepository(LocalStore(folder), "next_matches.csv")
 
 
 def history_repo(folder, **kwargs):
-    return CsvPredictionHistoryRepository(LocalStore(folder), "predictions.csv", **kwargs)
+    return BasePredictionHistoryRepository(LocalStore(folder), "predictions.csv", **kwargs)
 
 
 def model_repo(folder, prefix="m"):
-    return StoreModelRepository(LocalStore(folder), prefix)
+    return BaseModelRepository(LocalStore(folder), prefix)
 
 
 def datos_modelos(folder, historial=None):
@@ -45,7 +45,7 @@ def datos_modelos(folder, historial=None):
 
 
 def state_repo(folder):
-    return StoreStateRepository(LocalStore(folder), ".")
+    return BaseStateRepository(LocalStore(folder), ".")
 
 
 class FakeR2:

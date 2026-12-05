@@ -8,9 +8,9 @@ from football_project.api import deps, history
 from football_project.api.app import create_app
 from football_project.ml_1x2.contracts.contracts import MatchPrediction
 from football_project.ml_1x2.predictor import Predictor
-from football_project.repositories.factory import create_prediction_history_repository
-from football_project.repositories.providers.csv_prediction_history_repository import (
-    CsvPredictionHistoryRepository,
+from football_project.repositories.factory import create_medio
+from football_project.repositories.base.prediction_history_repository import (
+    BasePredictionHistoryRepository,
 )
 from tests.fakes import history_repo
 
@@ -56,9 +56,10 @@ def test_future_prediction_is_updated_but_played_one_is_kept(tmp_path):
 
 
 def test_factory_returns_csv_repository(tmp_path):
-    assert isinstance(create_prediction_history_repository(base_dir=tmp_path), CsvPredictionHistoryRepository)
+    assert isinstance(create_medio("csv", root=tmp_path).historial("data/history/predictions.csv"), BasePredictionHistoryRepository)
+    assert isinstance(create_medio("memory").historial("data/history/predictions.csv"), BasePredictionHistoryRepository)
     with pytest.raises(ValueError):
-        create_prediction_history_repository("otro")
+        create_medio("otro")
 
 
 class FakeInner:
@@ -131,7 +132,6 @@ class FakeMatches:
 
 
 def client(tmp_path):
-    deps.get_repository.cache_clear()
     app = create_app()
     app.dependency_overrides[deps.get_repository] = lambda: FakeMatches()
     app.dependency_overrides[deps.get_prediction_history_repository] = lambda: historial(tmp_path)

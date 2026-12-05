@@ -9,38 +9,8 @@ from football_project.genai.client import LLMClient
 from football_project.genai.football_analyst import FootballAnalyst
 from football_project.ml_1x2.predictor import cargar_predictor
 from football_project.ml_goals.predictor import cargar_predictor as cargar_predictor_goles
-from football_project.repositories.factory import (
-    create_raw_repository,
-    create_datos,
-    create_next_matches_repository,
-    create_prediction_history_repository,
-    create_repository,
-)
+from football_project.repositories.factory import create_datos
 from football_project.repositories.modelos import MODELO_1X2, MODELO_GOLES
-
-
-@lru_cache(maxsize=1)
-def get_repository():
-    """Repositorio de partidos históricos (CSV por defecto)."""
-    return create_repository()
-
-
-@lru_cache(maxsize=1)
-def get_raw_repository():
-    """Repositorio del histórico crudo."""
-    return create_raw_repository()
-
-
-@lru_cache(maxsize=1)
-def get_next_matches_repository():
-    """Repositorio de próximos partidos (data/next/)."""
-    return create_next_matches_repository()
-
-
-@lru_cache(maxsize=1)
-def get_prediction_history_repository():
-    """Repositorio del historial de predicciones (data/history/)."""
-    return create_prediction_history_repository()
 
 
 @lru_cache(maxsize=1)
@@ -57,6 +27,24 @@ def get_hoy():
 def get_datos():
     """Repositorios de datos y modelos."""
     return create_datos()
+
+
+def get_repository():
+    """Partidos con sus características."""
+    return get_datos().features
+
+
+def get_raw_repository():
+    """Histórico crudo."""
+    return get_datos().raw
+
+
+def get_next_matches_repository():
+    return get_datos().proximos
+
+
+def get_prediction_history_repository():
+    return get_datos().historial
 
 
 def get_predictor():

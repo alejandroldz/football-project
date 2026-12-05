@@ -9,6 +9,10 @@ from football_project.ml_1x2.contracts.contracts import MatchPrediction
 from football_project.ml_goals.contracts.contracts import GoalsPrediction
 from football_project.repositories.interfaces.blob_store import BlobStore
 from football_project.repositories.interfaces.prediction_history_repository import (
+    COLUMNAS_GOLES,
+    LINEA_GOLES,
+    PREDICCION_MAS,
+    PREDICCION_MENOS,
     PredictionHistoryRepository,
 )
 
@@ -23,20 +27,9 @@ COLUMNAS = [
     "predicted_at",
 ]
 
-# Predicción de goles guardada junto al 1X2: la línea principal es el más/menos 2.5.
-LINEA_GOLES = 2.5
-PREDICCION_MAS = "MAS_2_5"
-PREDICCION_MENOS = "MENOS_2_5"
-COLUMNAS_GOLES = [
-    "goles_esperados_local",
-    "goles_esperados_visitante",
-    "probabilidad_mas_2_5",
-    "prediction_goles",
-]
 
-
-class CsvPredictionHistoryRepository(PredictionHistoryRepository):
-    """Guarda las predicciones en data/history/predictions.csv.
+class BasePredictionHistoryRepository(PredictionHistoryRepository):
+    """Toda la lógica del historial de predicciones (CSV sobre un almacén).
 
     La clave es (fecha, local, visitante). Mientras el partido no se ha jugado la
     predicción se actualiza si cambia; una vez pasada su fecha, o si no cambia, se
@@ -46,7 +39,7 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
     def __init__(
         self,
         store: BlobStore,
-        key: str = "data/history/predictions.csv",
+        key: str,
         hoy: Callable[[], date] = lambda: datetime.now(ZoneInfo("Europe/Madrid")).date(),
     ) -> None:
         self.store = store
