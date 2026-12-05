@@ -17,12 +17,15 @@ from theme import (
     ACCENT,
     ACCENT_2,
     BLUE,
+    BORDER_1,
+    GRAY,
     GRID,
     MUTED,
     PALETTE,
     PRIMARY,
     RED,
     TEXT,
+    TEXT_2,
     team_tint,
 )
 
@@ -660,67 +663,84 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
     _render_chart(option, height=height, alt="Evolución de la posición de cada equipo por jornada")
 
 
-def chart_race(series: list[dict], jornada: int, height: int = 520) -> None:
-    """Carrera de barras: clasificación en una jornada concreta.
+def chart_race(series: list[dict], height: int = 520) -> None:
+    """Carrera de barras animada: la clasificación jornada a jornada.
 
-    Como la API de evolución solo expone posiciones, la barra vale
-    (equipos + 1 - posición): cuanto más larga, mejor clasificado.
+    Timeline ECharts con autoplay: cada paso es una jornada. Como la API
+    de evolución solo expone posiciones, la barra vale (equipos + 1 -
+    posición): cuanto más larga, mejor clasificado.
     """
     if not series:
         st.caption("Sin datos de evolución para esta temporada.")
         return
     total = len(series)
-    index = min(max(jornada - 1, 0), max(len(s["posiciones"]) for s in series) - 1)
-    filas = []
-    for item in series:
-        posiciones = item["posiciones"]
-        if index >= len(posiciones) or not posiciones[index]:
-            continue
-        pos = int(posiciones[index])
-        filas.append((team(item["equipo"]), pos, total + 1 - pos, team_tint(item["equipo"])))
-    if not filas:
-        st.caption("No hay datos para esa jornada.")
-        return
-    filas.sort(key=lambda fila: fila[1])
-    option = _base(legend=False, tooltip="item")
-    option["grid"] = {"left": 8, "right": 44, "top": 12, "bottom": 8, "containLabel": True}
-    option["animationDurationUpdate"] = 600
-    option["xAxis"] = {"type": "value", "show": False, "max": total + 1}
-    option["yAxis"] = {
+    n_jornadas = max(len(s["posiciones"]) for s in series)
+    base = _base(legend=False, tooltip="item")
+    base["grid"] = {"left": 8, "right": 24, "top": 16, "bottom": 64, "containLabel": True}
+    base["xAxis"] = {"type": "value", "show": False, "max": total + 1}
+    base["yAxis"] = {
         "type": "category",
         "inverse": True,
-        "data": [f"{pos}. {nombre}" for nombre, pos, _, _ in filas],
         **_axis(TEXT),
         "axisLabel": {"color": TEXT, "fontSize": 11},
         "splitLine": {"show": False},
     }
-    option["series"] = [
-        {
-            "type": "bar",
-            "realtimeSort": False,
-            "barWidth": "60%",
-            "data": [
-                {
-                    "value": valor,
-                    "itemStyle": {
-                        "color": gradient(f"{tint}55", tint),
-                        "borderRadius": [0, 8, 8, 0],
-                    },
-                }
-                for nombre, pos, valor, tint in filas
-            ],
-            "label": {
-                "show": True,
-                "position": "insideRight",
-                "color": "#06120a",
-                "fontSize": 10,
-                "fontWeight": 700,
-                "formatter": "{@[0]}",
-            },
-        }
-    ]
-    _render_chart(option, height=height, alt=f"Clasificación en la jornada {jornada}")
-
+    base["series"] = [{"type": "bar", "barWidth": "60%", "label": {"show": False}}]
+    base["timeline"] = {
+        "axisType": "category",
+        "data": [f"J{i}" for i in range(1, n_jornadas + 1)],
+        "autoPlay": True,
+        "playInterval": 1300,
+        "loop": False,
+        "currentIndex": 0,
+        "bottom": 8,
+        "left": 24,
+        "right": 24,
+        "label": {"color": TEXT_2, "fontSize": 10},
+        "lineStyle": {"color": BORDER_1},
+        "itemStyle": {"color": GRAY},
+        "checkpointStyle": {"color": ACCENT, "borderColor": ACCENT},
+        "controlStyle": {"color": ACCENT, "borderColor": ACCENT},
+        "progress": {"lineStyle": {"color": ACCENT}, "itemStyle": {"color": ACCENT}, "label": {"color": ACCENT}},
+        "emphasis": {"label": {"color": ACCENT}},
+    }
+    pasos = []
+    for idx in range(n_jornadas):
+        filas = []
+        for item in series:
+            posiciones = item["posiciones"]
+            if idx >= len(posiciones) or not posiciones[idx]:
+                continue
+            pos = int(posiciones[idx])
+            filas.append((team(item["equipo"]), pos, total + 1 - pos, team_tint(item["equipo"])))
+        filas.sort(key=lambda fila: fila[1])
+        pasos.append(
+            {
+                "title": {"text": f"Jornada {idx + 1}", "textStyle": {"color": TEXT_2, "fontSize": 12}},
+                "yAxis": {"data": [f"{pos}. {nombre}" for nombre, pos, _, _ in filas]},
+                "series": [
+                    {
+                        "data": [
+                            {
+                                "value": valor,
+                                "itemStyle": {
+                                    "color": gradient(f"{tint}55", tint),
+                                    "borderRadius": [0, 8, 8, 0],
+                                },
+                            }
+                            for nombre, pos, valor, tint in filas
+                        ]
+                    }
+                ],
+            }
+        )
+    # Timeline: baseOption + options no puede pasar por _render_chart (que
+    # envuelve en su propio baseOption para el modo responsive).
+    st.echarts_chart(
+        {"baseOption": base, "options": pasos},
+        height=height,
+        alt="Carrera de la clasificación jornada a jornada",
+    )
 
 def chart_probabilities(
     df: pd.DataFrame,
