@@ -34,7 +34,7 @@ class SnapshotStore:
         prefix = f"football/versions/{uuid4().hex}/"
         for folder in ("data", "models"):
             for path in sorted((target / folder).rglob("*")):
-                if path.is_file():
+                if path.is_file() and not path.name.startswith(".escribiendo-"):
                     self.repository.upload(prefix + path.relative_to(target).as_posix(), path, None)
         response = self.repository.put(
             CURRENT, prefix.encode(), info, Metadata={"prefix": prefix}

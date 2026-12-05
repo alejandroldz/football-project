@@ -18,9 +18,8 @@ from football_project.repositories.interfaces.prediction_history_repository impo
 )
 from football_project.repositories.interfaces.state_repository import StateRepository
 from football_project.repositories.modelos import CARPETAS
+from football_project.repositories.r2_client import R2Client
 from football_project.repositories.snapshot import SnapshotStore
-from football_project.repositories.stores.memory import MemoryStore
-from football_project.repositories.stores.r2_client import R2Client
 
 CLAVE_PROXIMOS = "data/next/next_matches.csv"
 CLAVE_HISTORIAL = "data/history/predictions.csv"
@@ -58,17 +57,19 @@ def _r2(client) -> Medio:
     )
 
 
-def _memoria(store) -> Medio:
+def _memoria() -> Medio:
+    """Solo para tests: los cinco repositorios comparten un dict clave -> bytes."""
+    objetos = {}
     return Medio(
-        partidos=partial(memory.MemoryMatchRepository, store=store),
-        proximos=partial(memory.MemoryNextMatchesRepository, store=store),
-        historial=partial(memory.MemoryPredictionHistoryRepository, store=store),
-        estado=partial(memory.MemoryStateRepository, store=store),
-        modelo=partial(memory.MemoryModelRepository, store=store),
+        partidos=partial(memory.MemoryMatchRepository, objetos=objetos),
+        proximos=partial(memory.MemoryNextMatchesRepository, objetos=objetos),
+        historial=partial(memory.MemoryPredictionHistoryRepository, objetos=objetos),
+        estado=partial(memory.MemoryStateRepository, objetos=objetos),
+        modelo=partial(memory.MemoryModelRepository, objetos=objetos),
     )
 
 
-def create_medio(provider: str | None = None, root: str | Path = ".", client=None, memoria=None) -> Medio:
+def create_medio(provider: str | None = None, root: str | Path = ".", client=None) -> Medio:
     """Elige el medio según DATABASE_PROVIDER: csv (carpeta `root`), r2 o memory."""
     provider = provider or DatabaseConfig.PROVIDER
     if provider == "csv":
@@ -76,7 +77,7 @@ def create_medio(provider: str | None = None, root: str | Path = ".", client=Non
     if provider == "r2":
         return _r2(client or R2Client())
     if provider == "memory":
-        return _memoria(memoria if memoria is not None else MemoryStore())
+        return _memoria()
     raise ValueError(f"Unsupported provider: {provider}")
 
 
@@ -95,23 +96,30 @@ def _ruta(ruta: str) -> str:
     return ruta.as_posix()
 
 
+def _medio_real(provider: str | None, **medio) -> Medio:
+    """El medio de producción: la memoria es solo de tests y no se pide suelta."""
+    if (provider or DatabaseConfig.PROVIDER) == "memory":
+        raise ValueError("El medio memory solo se usa a través de create_datos")
+    return create_medio(provider, **medio)
+
+
 def create_repository(path: str | Path | None = None, provider: str | None = None, **medio) -> MatchRepository:
-    return create_medio(provider, **medio).partidos(str(path or DatabaseConfig.PATH))
+    return _medio_real(provider, **medio).partidos(str(path or DatabaseConfig.PATH))
 
 
 def create_model_repository(modelo: str, provider: str | None = None, **medio) -> ModelRepository:
-    """Repositorio de un modelo entrenado, por identificador (ver `repositories.modelos`)."""
-    return create_medio(provider, **medio).modelo(CARPETAS[modelo])
+    """Repositorio de un modelo entrenado, por identificador (ver `repositories.modelo`)."""
+    return _medio_real(provider, **medio).modelo(CARPETAS[modelo])
 
 
-def create_datos(provider: str | None = None, root: str | Path = ".", client=None, memoria=None) -> Datos:
+def create_datos(provider: str | None = None, root: str | Path = ".", client=None) -> Datos:
     """Todos los repositorios de datos, del mismo medio y el mismo cliente.
 
-    `root` (carpeta) contiene data/ y models/; `client` es el cliente R2; `memoria` el almacén en memoria.
+    `root` (carpeta) contiene data/ y models/; `client` es el cliente R2.
     """
     from football_project.dataset.config import DatasetConfig
 
-    medio = create_medio(provider, root, client, memoria)
+    medio = create_medio(provider, root, client)
     return Datos(
         raw=medio.partidos(_ruta(DatasetConfig.OUTPUT_RAW)),
         elo=medio.partidos(_ruta(DatasetConfig.OUTPUT_ELO)),
@@ -119,5 +127,5 @@ def create_datos(provider: str | None = None, root: str | Path = ".", client=Non
         proximos=medio.proximos(CLAVE_PROXIMOS),
         estado=medio.estado(CARPETA_ESTADO),
         historial=medio.historial(CLAVE_HISTORIAL),
-        modelos=lambda modelo: medio.modelo(CARPETAS[modelo]),
+        modelo=lambda id: medio.modelo(CARPETAS[id]),
     )

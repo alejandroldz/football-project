@@ -197,7 +197,7 @@ def main():
                         if now >= proxima_actualizacion:
                             completa_en_curso = (
                                 os.getenv("FORCE_FULL", "").lower() == "true"
-                                or toca_completo(_datos(current).estado, _datos(current).modelos(MODELO_1X2))
+                                or toca_completo(_datos(current).estado, _datos(current).modelo(MODELO_1X2))
                             )
                             if not _hay_que_actualizar(current, completa_en_curso):
                                 proxima_actualizacion = now + intervalo_ligero
