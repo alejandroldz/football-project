@@ -21,17 +21,17 @@ URL = "https://api.football-data.org/v4/competitions/PD/matches"
 class FootballDataOrgResultsProvider:
     """Partidos jugados de LaLiga (competición PD) en el esquema canónico.
 
-    Requiere la clave del plan gratis en FOOTBALL_DATA_ORG_API_KEY; sin clave
+    Requiere la clave del plan gratis en FOOTBALL_DATA_API_KEY; sin clave
     este proveedor no está disponible.
     """
 
     def __init__(self, sesion: requests.Session | None = None, clave: str | None = None):
         self._sesion = sesion or requests.Session()
-        self._clave = clave if clave is not None else os.getenv("FOOTBALL_DATA_ORG_API_KEY", "")
+        self._clave = clave if clave is not None else os.getenv("FOOTBALL_DATA_API_KEY", "")
 
     def resultados(self) -> pd.DataFrame:
         if not self._clave:
-            raise RuntimeError("football-data.org sin clave (FOOTBALL_DATA_ORG_API_KEY)")
+            raise RuntimeError("football-data.org sin clave (FOOTBALL_DATA_API_KEY)")
 
         respuesta = self._sesion.get(
             URL,
