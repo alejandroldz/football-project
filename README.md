@@ -111,7 +111,7 @@ con `LLM_PROVIDER`.
 Descargar datos, calcular Elo y generar métricas:
 
 ```bash
-uv run python -m football_project.dataset.main --output data/processed/laliga_features.csv 
+uv run python -m football_project.dataset.main
 ```
 
 Limpiar y validar un CSV:
@@ -142,7 +142,7 @@ uv run python -m football_project.next_matches.main --limite 10
 uv run python -m football_project.ml_1x2.predict --limit 10
 ```
 
-El CLI de validación también predice con el calendario por defecto (`data/next/next_matches.csv`) cuando se usa `--train` o `--model-dir`. Para actualizar ese calendario, ejecuta `next_matches.main` sin `--limite`.
+El CLI de validación también predice con el calendario por defecto (`data/next/next_matches.csv`) cuando se usa `--train` o `--predict`. Para actualizar ese calendario, ejecuta `next_matches.main` sin `--limite`.
 
 El analista se usa desde la página de partido o desde `POST /next-matches/analyze`. Envía `local`, `visitante` y `fecha` de un partido devuelto por `GET /next-matches`. La respuesta incluye la predicción 1X2 y su análisis. `mock` funciona sin credenciales. Para usar un proveedor real, configura `LLM_PROVIDER` y su clave en `.env`.
 
@@ -305,7 +305,7 @@ modelos) pasa por repositorios.
 
 Los `.joblib` de goles no se versionan en la rama: tras fusionar hay que lanzar
 el pipeline (o `uv run python -m football_project.ml_goals.train`
-y `--sin_cuotas --output models/goals/sin_cuotas`) para generarlos. Hasta
+y con `--sin_cuotas`, que guarda en `models/goals/sin_cuotas`) para generarlos. Hasta
 entonces la API responde 503 en los endpoints de goles y la ventana Goles
 muestra un aviso. Entrenar los dos modelos de goles tarda unos 2 segundos.
 Si el entrenamiento o la validación de goles falla, el pipeline lo registra y

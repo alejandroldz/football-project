@@ -10,7 +10,9 @@ from football_project.ml_goals.contracts.contracts import GoalsPrediction, Goals
 from football_project.ml_goals.predictor import Predictor
 from football_project.ml_goals.predictors.goals_predictor import GoalsPredictor
 from football_project.ml_goals.trainer import Trainer
-from football_project.ml_goals.trainers.goals_trainer import FEATURES, MERCADO, GoalsTrainer
+from football_project.columnas import MERCADO
+from football_project.ml_goals.contracts.contracts import FEATURES
+from football_project.ml_goals.trainers.goals_trainer import GoalsTrainer
 from football_project.ml_goals.predictor import cargar_predictor
 from tests.fakes import model_repo
 
