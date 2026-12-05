@@ -127,7 +127,11 @@ def lista_partidos() -> None:
         )
         meta = [("Predicción", OUTCOME_LABELS[item["prediction"]]), ("Resultado", real)]
         if item.get("prediction_goles"):
-            meta.append(("Goles", GOLES_LABELS.get(item["prediction_goles"], item["prediction_goles"])))
+            esperados = ""
+            gl, gv = item.get("goles_esperados_local"), item.get("goles_esperados_visitante")
+            if gl is not None and gv is not None:
+                esperados = f" · esperados {gl:.1f}-{gv:.1f}"
+            meta.append(("Goles", GOLES_LABELS.get(item["prediction_goles"], item["prediction_goles"]) + esperados))
         with columnas[indice % 2]:
             st.html(
                 match_card(

@@ -183,6 +183,8 @@ if vista == "Completa":
             "GF": tabla["goles_favor"],
             "GC": tabla["goles_contra"],
             "DG": tabla["diferencia"],
+            "xG": tabla["xg_favor"],
+            "xGA": tabla["xg_contra"],
             "Pts": tabla["puntos"],
             "Elo": tabla["elo"],
         }
@@ -195,6 +197,8 @@ if vista == "Completa":
         column_config={
             "Pos": st.column_config.NumberColumn(width="small"),
             "Equipo": st.column_config.TextColumn(width="medium"),
+            "xG": st.column_config.NumberColumn(format="%.2f"),
+            "xGA": st.column_config.NumberColumn(format="%.2f"),
             "Elo": st.column_config.NumberColumn(format="%d"),
         },
     )

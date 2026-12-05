@@ -13,9 +13,11 @@ from common import (
     chart_donut,
     chart_evolution,
     chart_ranking,
+    chart_scatter,
     chart_season_goals,
     chart_stacked_bars,
     crest,
+    crest_bg,
     error_banner,
     form_pills,
     kpi_row,
@@ -27,10 +29,12 @@ from common import (
     page_header,
     pct,
     section,
+    season_rates,
     short_date,
     team,
     topbar,
     tri_bar,
+    thousands,
     weekday,
 )
 
@@ -127,6 +131,7 @@ with right:
         st.html(
             f"""
             <div class="lali-match {ANIM}" style="--i:2;padding:1.2rem;text-align:center;height:100%;">
+              {crest_bg(leader['equipo'], 300)}
               <div class="lali-micro">Líder</div>
               <div style="display:flex;justify-content:center;margin:.8rem 0 .5rem;">{crest(leader['equipo'], 60)}</div>
               <div class="lali-strong" style="font-size:1.05rem;">{html.escape(team(leader['equipo']))}</div>
@@ -158,6 +163,7 @@ st.html(
             ("Goles", kpis["goles"], f"{kpis['media_goles']:.2f} por partido" if kpis.get("media_goles") else ""),
             ("Victoria local", f"{kpis['pct_local']:.1f}%", f"empate {pct(kpis['pct_empate'], 1)}"),
             ("Victoria visitante", f"{kpis['pct_visitante']:.1f}%", span),
+            ("xG total", thousands(kpis["xg_total"]) if kpis.get("xg_total") else "—", "goles esperados"),
         ]
     )
     + "</div>"
@@ -181,6 +187,31 @@ with right:
         alt="Reparto porcentual de resultados y media de goles",
     )
     st.caption("Media de goles por partido en el centro · reparto 1X2 en el anillo.")
+
+st.write("")
+
+section("Goles frente a goles esperados", "Por partido y temporada")
+if not seasons.empty:
+    scatter = season_rates(seasons)
+    if not scatter.empty:
+        chart_scatter(
+            scatter,
+            "xG por partido",
+            "Goles por partido",
+            "temporada",
+            color=PRIMARY,
+            height=340,
+            x_name="xG por partido",
+            y_name="Goles/partido",
+            scale=True,
+            alt="Goles por partido frente a xG por partido, por temporada",
+        )
+    else:
+        st.caption("No hay datos de xG para comparar.")
+    st.caption(
+        "Cada punto es una temporada. Goles y xG se dividen por sus partidos "
+        "jugados; la temporada en curso también se compara por partido."
+    )
 
 st.write("")
 

@@ -16,6 +16,7 @@ from common import (
     chart_line,
     chart_radar,
     crest,
+    crest_bg,
     error_banner,
     form_pills,
     kpi_row,
@@ -106,6 +107,7 @@ splits = profile["local_visitante"]
 st.html(
     f"""
     <div class="lali-match {ANIM}" style="--i:1;padding:1.2rem 1.3rem;">
+      {crest_bg(profile['equipo'], 300)}
       <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">
         {crest(profile['equipo'], 64)}
         <div style="min-width:0;flex:1;">
@@ -135,6 +137,7 @@ st.html(
             ("Balance", f"{resumen['ganados']}-{resumen['empatados']}-{resumen['perdidos']}", "V-E-D"),
             ("Goles", f"{resumen['goles_favor']}:{resumen['goles_contra']}", f"{resumen['diferencia']:+d} diferencia"),
             ("Elo", round(float(resumen["elo"] or 0)), "fuerza actual"),
+            ("xG", num(resumen.get("xg_favor")), "goles esperados"),
         ]
     )
     + "</div>"
@@ -245,7 +248,13 @@ if not recent.empty:
             f'<span class="lali-strong">{html.escape(team(row["rival"]))}</span>'
             f'<b class="lali-num">{int(row["goles_favor"])}-{int(row["goles_contra"])}</b></div>'
             f'<div class="lali-muted" style="font-size:.72rem;margin-top:.15rem;">'
-            f'{html.escape(short_date(row["fecha"]))} · {html.escape(str(row["condicion"]))}</div></div>'
+            f'{html.escape(short_date(row["fecha"]))} · {html.escape(str(row["condicion"]))}'
+            + (
+                f' · xG {num(row["xg_favor"])}:{num(row["xg_contra"])}'
+                if pd.notna(row.get("xg_favor")) and pd.notna(row.get("xg_contra"))
+                else ""
+            )
+            + "</div></div>"
         )
     st.html(
         '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.6rem;">'

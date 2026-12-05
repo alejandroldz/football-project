@@ -53,6 +53,7 @@ from components import (  # noqa: F401,E402
     best_probability,
     counter,
     crest,
+    crest_bg,
     error_banner,
     form_pills,
     form_text,
