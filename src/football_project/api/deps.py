@@ -9,7 +9,7 @@ from football_project.ml_1x2.predictor import Predictor
 from football_project.ml_goals.config import MODELS_DIR as GOALS_DIR
 from football_project.ml_goals.predictor import Predictor as GoalsPredictor
 from football_project.repositories.factory import (
-    create_datos,
+    create_raw_repository,
     create_model_repository,
     create_next_matches_repository,
     create_prediction_history_repository,
@@ -26,7 +26,7 @@ def get_repository():
 @lru_cache(maxsize=1)
 def get_raw_repository():
     """Repositorio del histórico crudo."""
-    return create_datos().raw
+    return create_raw_repository()
 
 
 @lru_cache(maxsize=1)

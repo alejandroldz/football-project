@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from football_project.loader import DataLoadError, load
+from tests.fakes import match_repo
 
 
 def test_load_reads_csv_with_utf8_bom(tmp_path: Path) -> None:
@@ -14,7 +15,7 @@ def test_load_reads_csv_with_utf8_bom(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    result = load(path)
+    result = load(match_repo(path))
 
     assert isinstance(result, pd.DataFrame)
     assert list(result.columns) == [
@@ -27,4 +28,4 @@ def test_load_reads_csv_with_utf8_bom(tmp_path: Path) -> None:
 
 def test_load_raises_when_file_does_not_exist(tmp_path: Path) -> None:
     with pytest.raises(DataLoadError, match="no existe"):
-        load(tmp_path / "inexistente.csv")
+        load(match_repo(tmp_path / "inexistente.csv"))

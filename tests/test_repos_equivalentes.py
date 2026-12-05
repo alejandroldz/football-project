@@ -1,6 +1,6 @@
-"""La lógica por encima de los repositorios es la misma con CSV que en memoria."""
+"""Contrato: la lógica es la misma con cualquier almacén (carpeta, R2 o memoria)."""
 import io
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 import pytest
@@ -10,12 +10,20 @@ from football_project.deployment.update import ULTIMA_COMPLETA, toca_completo
 from football_project.next_matches.next_matches_generator import generar_next_matches
 from football_project.pipeline import actualizar_datos
 from football_project.repositories.datos import Datos
-from football_project.repositories.factory import create_datos
-from tests.fakes import (
-    MemoryMatchRepository,
-    MemoryNextMatchesRepository,
-    MemoryStateRepository,
+from football_project.repositories.providers.csv_next_matches_repository import (
+    CsvNextMatchesRepository,
 )
+from football_project.repositories.providers.csv_prediction_history_repository import (
+    CsvPredictionHistoryRepository,
+)
+from football_project.repositories.providers.csv_repository import CsvMatchRepository
+from football_project.repositories.providers.store_state_repository import (
+    StoreStateRepository,
+)
+from football_project.repositories.stores.local import LocalStore
+from football_project.repositories.stores.memory import MemoryStore
+from football_project.repositories.stores.r2 import R2Store
+from tests.fakes import FakeR2
 
 REAL = pd.read_csv("data/raw/laliga.csv").tail(1500).reset_index(drop=True)
 COLUMNAS_RESULTADOS = [
@@ -40,42 +48,17 @@ class Proximos:
         })
 
 
-def _datos_csv(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("DATABASE_PROVIDER", "csv")
-    from football_project.repositories import config
-
-    monkeypatch.setattr(config.DatabaseConfig, "PROVIDER", "csv")
-    return create_datos()
-
-
-def _datos_memoria():
-    return Datos(
-        raw=MemoryMatchRepository(),
-        elo=MemoryMatchRepository(),
-        features=MemoryMatchRepository(),
-        proximos=MemoryNextMatchesRepository(),
-        estado=MemoryStateRepository(),
-    )
-
-
-def _ejecutar(datos, monkeypatch):
-    previo = REAL.iloc[:-5]
-    datos.raw.save(previo)
-    datos.features.save(previo)
-    monkeypatch.setattr(descargar_laliga, "create_results_provider", lambda: Resultados())
-    data, features, changed = actualizar_datos(datos, completo=False)
-    generar_next_matches(Proximos(), 2, datos.proximos, datos.raw, guardar_como_defecto=True)
-    ahora = datetime.now(timezone.utc)
-    datos.estado.write(ULTIMA_COMPLETA, (ahora - timedelta(days=8)).isoformat())
+def _almacenes(tmp_path):
     return {
-        "changed": changed,
-        "raw": datos.raw.get_all(),
-        "elo": datos.elo.get_all(),
-        "features": datos.features.get_all(),
-        "proximos": datos.proximos.get(),
-        "toca": toca_completo(datos.estado, _SinModelo(), ahora),
+        "carpeta": lambda: LocalStore(tmp_path),
+        "r2": lambda: R2Store(FakeR2()),
+        "memoria": MemoryStore,
     }
+
+
+@pytest.fixture(params=["carpeta", "r2", "memoria"])
+def store(request, tmp_path):
+    return _almacenes(tmp_path)[request.param]()
 
 
 class _SinModelo:
@@ -83,49 +66,91 @@ class _SinModelo:
         raise FileNotFoundError
 
 
+def _datos(store):
+    return Datos(
+        raw=CsvMatchRepository(store, "data/raw/laliga.csv"),
+        elo=CsvMatchRepository(store, "data/raw/laliga_elo.csv"),
+        features=CsvMatchRepository(store, "data/processed/laliga_features.csv"),
+        proximos=CsvNextMatchesRepository(store, "data/next/next_matches.csv"),
+        estado=StoreStateRepository(store, "data"),
+        historial=CsvPredictionHistoryRepository(store, "data/history/predictions.csv"),
+        modelos=lambda carpeta: _SinModelo(),
+    )
+
+
 def _normal(df):
-    """Lo que cambia entre repos es el soporte (texto o memoria), no los datos."""
+    """Lo que cambia entre almacenes es el soporte, no los datos."""
     return pd.read_csv(io.StringIO(df.to_csv(index=False)))
 
 
-def test_misma_logica_con_csv_y_en_memoria(tmp_path, monkeypatch):
-    memoria = _ejecutar(_datos_memoria(), monkeypatch)
-    csv = _ejecutar(_datos_csv(tmp_path, monkeypatch), monkeypatch)
-    assert memoria["changed"] is True
-    assert len(memoria["raw"]) == len(REAL) and memoria["toca"] is True
-    for nombre in ("raw", "elo", "features", "proximos"):
-        pd.testing.assert_frame_equal(
-            _normal(csv[nombre]), _normal(memoria[nombre]), check_dtype=False, rtol=1e-9, obj=nombre
-        )
-    assert (csv["changed"], csv["toca"]) == (memoria["changed"], memoria["toca"])
+def _ejecutar(datos, monkeypatch):
+    previo = REAL.iloc[:-5]
+    datos.raw.save(previo)
+    datos.features.save(previo)
+    monkeypatch.setattr(descargar_laliga, "create_results_provider", lambda: Resultados())
+    _, _, changed = actualizar_datos(datos, completo=False)
+    generar_next_matches(Proximos(), 2, datos.proximos, datos.raw)
+    ahora = datetime.now(timezone.utc)
+    datos.estado.write(ULTIMA_COMPLETA, (ahora - timedelta(days=8)).isoformat())
+    return {
+        "changed": changed,
+        "raw": _normal(datos.raw.get_all()),
+        "elo": _normal(datos.elo.get_all()),
+        "features": _normal(datos.features.get_all()),
+        "proximos": _normal(datos.proximos.get()),
+        "toca": toca_completo(datos.estado, _SinModelo(), ahora),
+    }
 
 
-class _Almacen:
-    """R2 de mentira: head/get/put con ETag."""
-
-    def __init__(self):
-        self.objetos = {}
-
-    def head(self, key):
-        return {"ETag": str(hash(self.objetos[key]))} if key in self.objetos else None
-
-    def get(self, key, etag):
-        import io
-
-        return io.BytesIO(self.objetos[key])
-
-    def put(self, key, body, info):
-        self.objetos[key] = body
+def test_misma_logica_en_todos_los_almacenes(tmp_path, monkeypatch):
+    resultados = {nombre: _ejecutar(_datos(crear()), monkeypatch) for nombre, crear in _almacenes(tmp_path).items()}
+    base = resultados["memoria"]
+    assert base["changed"] is True and base["toca"] is True
+    assert len(base["raw"]) == len(REAL)
+    for nombre, otro in resultados.items():
+        for clave in ("raw", "elo", "features", "proximos"):
+            pd.testing.assert_frame_equal(otro[clave], base[clave], check_dtype=False, rtol=1e-9, obj=f"{nombre}:{clave}")
+        assert (otro["changed"], otro["toca"]) == (base["changed"], base["toca"])
 
 
-def test_estado_r2_y_csv_se_comportan_igual(tmp_path):
-    from football_project.repositories.providers.csv_state_repository import CsvStateRepository
-    from football_project.repositories.providers.r2_state_repository import R2StateRepository
+def test_contrato_de_repositorios_de_partidos(store):
+    frame = pd.DataFrame({
+        "fecha_partido": ["2026-12-05"], "equipo_local": ["A"], "equipo_visitante": ["B"],
+    })
+    repo = CsvMatchRepository(store, "data/matches.csv")
+    with pytest.raises(FileNotFoundError):
+        repo.get_all()
+    assert repo.stamp()[1] is None
+    repo.save(frame)
+    antes = repo.stamp()
+    pd.testing.assert_frame_equal(repo.get_all(), frame)
+    assert repo.get_match("A", "B", "2026-12-05")["equipo_local"] == "A"
+    repo.save(frame.assign(equipo_local="C"))
+    assert repo.stamp() != antes
 
-    for estado in (CsvStateRepository(tmp_path), R2StateRepository("data", _Almacen()), MemoryStateRepository()):
-        assert estado.read("a.txt") is None and estado.stamp("a.txt") is None
-        estado.write("a.txt", "uno")
-        primero = estado.stamp("a.txt")
-        assert estado.read("a.txt") == "uno" and primero is not None
-        estado.write("a.txt", "dos distinto")
-        assert estado.read("a.txt") == "dos distinto" and estado.stamp("a.txt") != primero
+
+def test_contrato_de_proximos_historial_y_estado(store):
+    frame = pd.DataFrame({
+        "fecha_partido": ["2026-12-05", "2026-12-06"], "equipo_local": ["A", "C"], "equipo_visitante": ["B", "D"],
+    })
+    proximos = CsvNextMatchesRepository(store, "data/next/next_matches.csv")
+    assert not proximos.exists()
+    proximos.save(frame)
+    assert proximos.exists()
+    pd.testing.assert_frame_equal(proximos.get(), frame)
+    assert len(proximos.get(1)) == 1
+
+    historial = CsvPredictionHistoryRepository(store, "data/history/predictions.csv", hoy=lambda: date(2026, 12, 5))
+    assert historial.get().empty and not historial.exists()
+    historial.save_goals([])
+    assert not historial.exists()
+    historial.save([])
+    assert historial.exists() and historial.get().empty
+
+    estado = StoreStateRepository(store, "data")
+    assert estado.read("a.txt") is None and estado.stamp("a.txt") is None
+    estado.write("a.txt", "uno")
+    primero = estado.stamp("a.txt")
+    assert estado.read("a.txt") == "uno"
+    estado.write("a.txt", "dos distinto")
+    assert estado.read("a.txt") == "dos distinto" and estado.stamp("a.txt") != primero

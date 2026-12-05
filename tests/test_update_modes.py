@@ -8,12 +8,12 @@ import pytest
 from football_project.deployment import update as update_mod
 from football_project.deployment.update import toca_completo
 from football_project.repositories.factory import create_model_repository
-from football_project.repositories.providers.csv_state_repository import CsvStateRepository
+from tests.fakes import state_repo
 
 
 def _toca(root):
     return toca_completo(
-        CsvStateRepository(Path(root) / "data"),
+        state_repo(Path(root) / "data"),
         create_model_repository(Path(root) / "models"),
     )
 
@@ -142,7 +142,7 @@ def test_ligero_reentrena_si_falta_el_modelo(tmp_path, monkeypatch):
     monkeypatch.setattr(goals_trainer, 'Trainer', Mock())
     model = Mock()
     model.manifest = {'feature_columns': ['x']}
-    monkeypatch.setattr(predictor, 'Predictor', lambda *a: model)
+    monkeypatch.setattr(predictor, 'Predictor', lambda *a, **k: model)
     monkeypatch.setattr(goals_predictor, 'Predictor', Mock(side_effect=FileNotFoundError))
     monkeypatch.setattr(next_matches_generator.NextMatchesGenerator, 'generar',
                         lambda self, **kw: Path('data/next/next_matches.csv').write_text('x\n') or Path('data/next/next_matches.csv'))

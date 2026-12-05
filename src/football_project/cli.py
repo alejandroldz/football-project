@@ -5,7 +5,7 @@ from pathlib import Path
 
 from football_project.loader import load
 from football_project.metrics import compute_metrics
-from football_project.repositories.factory import create_repository
+from football_project.repositories.factory import create_datos, create_repository
 from football_project.validate import validate
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
@@ -62,7 +62,7 @@ def main() -> None:
     model_dir = args.model_dir or Path("models")
 
     repository = create_repository(path=args.input)
-    data = load(args.input, repository)
+    data = load(repository)
     validos, errores = validate(data)
     metrics = compute_metrics(validos)
 
@@ -75,7 +75,7 @@ def main() -> None:
         metrics["goles_por_equipo"].head(3).to_string(index=False),
     )
 
-    repository.save(validos, args.output)
+    create_repository(path=args.output).save(validos)
     logger.info("Archivo limpio guardado en: %s", args.output)
 
     save_quality_report(args.output, data, validos, errores, metrics)
@@ -87,6 +87,7 @@ def main() -> None:
         from football_project.ml_1x2.predict import predict_upcoming_matches
 
         predict_upcoming_matches(
+            create_datos().proximos,
             model_dir / "model.joblib", model_dir / "manifest.json"
         )
 

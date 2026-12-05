@@ -1,11 +1,11 @@
 import urllib.request
 
 from football_project.deployment import maintenance
-from football_project.repositories.providers.csv_state_repository import CsvStateRepository
+from tests.fakes import state_repo
 
 
 def test_duration_is_saved_and_read(tmp_path):
-    estado = CsvStateRepository(tmp_path)
+    estado = state_repo(tmp_path)
     assert maintenance.read_duration(estado) is None
     maintenance.write_duration(estado, 123.4)
     assert maintenance.read_duration(estado) == 123.4

@@ -1,3 +1,4 @@
+from tests.fakes import match_repo
 from copy import deepcopy
 
 import pytest
@@ -21,15 +22,14 @@ def test_agent_init_defaults():
 
 
 def test_agent_init_with_repository_and_predictor(tmp_path, monkeypatch):
-    from football_project.repositories.providers.csv_repository import CsvMatchRepository
-
+    
     csv_path = tmp_path / "m.csv"
     csv_path.write_text(
         "equipo_local,equipo_visitante,fecha_partido,temporada,resultado_final,goles_local,goles_visitante\n"
         "A,B,2024-08-01,2024/2025,H,2,1\n",
         encoding="utf-8",
     )
-    repo = CsvMatchRepository(csv_path)
+    repo = match_repo(csv_path)
     mock = MockProvider()
     agent = FootballAgent(provider=mock, repository=repo)
     assert agent.data_tools is not None

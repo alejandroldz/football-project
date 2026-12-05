@@ -16,9 +16,7 @@ from football_project.dataset.config import DatasetConfig
 from football_project.dataset.descargar_laliga import hay_resultados_nuevos
 from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
 from football_project.deployment.update import toca_completo
-from football_project.repositories.factory import create_model_repository
-from football_project.repositories.providers.csv_repository import CsvMatchRepository
-from football_project.repositories.providers.csv_state_repository import CsvStateRepository
+from football_project.repositories.factory import create_datos
 from football_project.repositories.providers.r2 import R2Repository
 from football_project.repositories.snapshot import SnapshotStore
 
@@ -34,9 +32,9 @@ def start(*args, cwd=APP, env=None):
     return subprocess.Popen([sys.executable, "-m", *args], cwd=cwd, env=env)
 
 
-def _estado(root: Path):
-    """Estado de una copia de trabajo local del servicio."""
-    return CsvStateRepository(root / "data")
+def _datos(root: Path):
+    """Repositorios (CSV) de una copia de trabajo local del servicio."""
+    return create_datos("csv", root)
 
 
 def _cambios(nuevo: Path, viejo: Path) -> list:
@@ -66,7 +64,7 @@ def _hay_que_actualizar(root: Path, completa: bool) -> bool:
     if completa:
         return True
     try:
-        return hay_resultados_nuevos(CsvMatchRepository(root / DatasetConfig.OUTPUT_RAW))
+        return hay_resultados_nuevos(_datos(root).raw)
     except Exception:
         logger.exception("No se pudo comprobar si hay resultados nuevos")
         return False
@@ -162,7 +160,7 @@ def main():
                             if result != 0:
                                 raise RuntimeError(f"El pipeline terminó con código {result}")
                             if completa_en_curso:
-                                write_duration(_estado(staging), now - started)
+                                write_duration(_datos(staging).estado, now - started)
                             cambios = _cambios(staging, current)
                             if cambios:
                                 etag, prefix = store.publish(staging, base)
@@ -199,7 +197,7 @@ def main():
                         if now >= proxima_actualizacion:
                             completa_en_curso = (
                                 os.getenv("FORCE_FULL", "").lower() == "true"
-                                or toca_completo(_estado(current), create_model_repository(current / "models"))
+                                or toca_completo(_datos(current).estado, _datos(current).modelos("models"))
                             )
                             if not _hay_que_actualizar(current, completa_en_curso):
                                 proxima_actualizacion = now + intervalo_ligero
@@ -209,7 +207,7 @@ def main():
                             if completa_en_curso:
                                 # Solo la completa (reentrena) libera la web y sirve el aviso.
                                 stop_web()
-                                maintenance = Maintenance(port, read_duration(_estado(current)))
+                                maintenance = Maintenance(port, read_duration(_datos(current).estado))
                             else:
                                 # Ligera: Streamlit sigue vivo; se para solo la
                                 # API para que el worker quepa en los 512 MB.

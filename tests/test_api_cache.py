@@ -1,3 +1,4 @@
+from tests.fakes import match_repo
 import os
 from pathlib import Path
 from unittest.mock import Mock
@@ -7,7 +8,6 @@ from fastapi.testclient import TestClient
 
 from football_project.api import cache, deps
 from football_project.api.app import create_app
-from football_project.repositories.providers.csv_repository import CsvMatchRepository
 
 
 def repo(tmp_path):
@@ -16,11 +16,12 @@ def repo(tmp_path):
                           'equipo_local':['A'], 'equipo_visitante':['B'],
                           'goles_local':[1], 'goles_visitante':[0], 'resultado_final':['H']})
     frame.to_csv(path, index=False)
-    return CsvMatchRepository(path), frame
+    return match_repo(path), frame
 
 
 def test_cache_hits_and_csv_change(tmp_path, monkeypatch):
     repository, frame = repo(tmp_path)
+    path = tmp_path / 'matches.csv'
     original = repository.get_all
     counter = Mock(wraps=original)
     monkeypatch.setattr(repository, 'get_all', counter)
@@ -28,7 +29,7 @@ def test_cache_hits_and_csv_change(tmp_path, monkeypatch):
     assert cache.summary(repository, 'seasons') == first
     assert counter.call_count == 1
     frame = pd.concat([frame, frame.assign(fecha_partido='2025-01-02')])
-    frame.to_csv(repository.path, index=False)
+    frame.to_csv(path, index=False)
     assert cache.summary(repository, 'seasons') != first
     assert counter.call_count == 2
 

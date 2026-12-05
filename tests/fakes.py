@@ -1,47 +1,59 @@
-"""Repositorios en memoria con el mismo contrato que los de CSV y R2."""
+"""Construye repositorios sobre carpetas locales para los tests."""
+import hashlib
+import io
 from pathlib import Path
 
-import pandas as pd
+from football_project.repositories.providers.csv_next_matches_repository import (
+    CsvNextMatchesRepository,
+)
+from football_project.repositories.providers.csv_prediction_history_repository import (
+    CsvPredictionHistoryRepository,
+)
+from football_project.repositories.providers.csv_repository import CsvMatchRepository
+from football_project.repositories.providers.store_state_repository import (
+    StoreStateRepository,
+)
+from football_project.repositories.stores.local import LocalStore
 
 
-class MemoryMatchRepository:
-    def __init__(self, df=None):
-        self.df = df
-
-    def get_all(self):
-        if self.df is None:
-            raise FileNotFoundError("sin datos")
-        return self.df.copy()
-
-    def save(self, df, ruta=None):
-        self.df = df.copy()
-        return Path("memoria")
+def match_repo(path):
+    path = Path(path)
+    return CsvMatchRepository(LocalStore(path.parent), path.name)
 
 
-class MemoryNextMatchesRepository:
+def next_repo(folder):
+    return CsvNextMatchesRepository(LocalStore(folder), "next_matches.csv")
+
+
+def history_repo(folder, **kwargs):
+    return CsvPredictionHistoryRepository(LocalStore(folder), "predictions.csv", **kwargs)
+
+
+def state_repo(folder):
+    return StoreStateRepository(LocalStore(folder), ".")
+
+
+class FakeR2:
+    """R2 de mentira: ETag por contenido y escritura condicional (IfMatch/IfNoneMatch)."""
+
     def __init__(self):
-        self.guardado = {}
+        self.objects = {}
 
-    def save(self, df, limite=None):
-        self.guardado[limite] = df.copy()
-        return Path("memoria")
+    def head(self, key):
+        if key not in self.objects:
+            return None
+        return {"ETag": hashlib.md5(self.objects[key]).hexdigest()}
 
-    def get(self, limite=None):
-        return self.guardado[limite].copy()
+    def get(self, key, etag):
+        info = self.head(key)
+        if info is None or info["ETag"] != etag:
+            raise RuntimeError("PreconditionFailed")
+        return io.BytesIO(self.objects[key])
 
-    def exist(self, limite=None):
-        return limite in self.guardado
-
-
-class MemoryStateRepository:
-    def __init__(self):
-        self.docs = {}
-
-    def read(self, name):
-        return self.docs.get(name)
-
-    def write(self, name, text):
-        self.docs[name] = text
-
-    def stamp(self, name):
-        return self.docs.get(name)
+    def put(self, key, body, info, **options):
+        actual = self.head(key)
+        if info is None and actual is not None:
+            raise RuntimeError("PreconditionFailed: IfNoneMatch")
+        if info is not None and (actual is None or actual["ETag"] != info["ETag"]):
+            raise RuntimeError("PreconditionFailed: IfMatch")
+        self.objects[key] = bytes(body)

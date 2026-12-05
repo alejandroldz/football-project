@@ -1,42 +1,27 @@
-from pathlib import Path
+from io import BytesIO
 
 import pandas as pd
 
-from football_project.repositories.interfaces.next_matches_repository import (
-    NextMatchesRepository,
-)
+from football_project.repositories.interfaces.blob_store import BlobStore
 
 
-class CsvNextMatchesRepository(NextMatchesRepository):
-    """Guarda/lee próximos partidos en data/next/next_matches_l{n}.csv o next_matches.csv."""
+class CsvNextMatchesRepository:
+    """Próximos partidos en un CSV guardado en cualquier almacén."""
 
-    def __init__(self, base_dir: str | Path = "data/next") -> None:
-        self.base_dir = Path(base_dir)
+    def __init__(self, store: BlobStore, key: str = "data/next/next_matches.csv") -> None:
+        self.store = store
+        self.key = str(key)
 
-    def _ruta(self, limite: int | None) -> Path:
-        if limite is not None:
-            return self.base_dir / f"next_matches_l{limite}.csv"
-        return self.base_dir / "next_matches.csv"
-
-    def save(self, df: pd.DataFrame, limite: int | None = None) -> Path:
-        self.base_dir.mkdir(parents=True, exist_ok=True)
-        ruta = self._ruta(limite)
-        df.to_csv(
-            ruta,
-            index=False,
-            encoding="utf-8-sig",
-            date_format="%Y-%m-%d",
-        )
-        print(f"Archivo generado: {ruta} ({len(df)} partidos)")
-        return ruta
+    def save(self, df: pd.DataFrame) -> None:
+        csv = df.to_csv(index=False, date_format="%Y-%m-%d")
+        self.store.write(self.key, csv.encode("utf-8-sig"))
 
     def get(self, limite: int | None = None) -> pd.DataFrame:
-        ruta = self._ruta(limite)
-        if not ruta.is_file():
-            raise FileNotFoundError(
-                f"No hay próximos partidos guardados para límite={limite} en {ruta}"
-            )
-        return pd.read_csv(ruta, encoding="utf-8-sig")
+        data = self.store.read(self.key)
+        if data is None:
+            raise FileNotFoundError(f"No hay próximos partidos guardados en {self.key}")
+        df = pd.read_csv(BytesIO(data), encoding="utf-8-sig")
+        return df if limite is None else df.head(int(limite))
 
-    def exists(self, limite: int | None = None) -> bool:
-        return self._ruta(limite).is_file()
+    def exists(self) -> bool:
+        return self.store.stamp(self.key) is not None

@@ -1,5 +1,4 @@
 from datetime import date
-from pathlib import Path
 from typing import Protocol, Sequence
 
 import pandas as pd
@@ -11,11 +10,11 @@ from football_project.ml_goals.contracts.contracts import GoalsPrediction
 class PredictionHistoryRepository(Protocol):
     """Lee y guarda el historial de predicciones (una fila por partido)."""
 
-    def save(self, predictions: Sequence[MatchPrediction]) -> Path:
+    def save(self, predictions: Sequence[MatchPrediction]) -> None:
         """Añade o actualiza predicciones. Un partido ya jugado no se reescribe."""
         ...
 
-    def save_goals(self, predictions: Sequence[GoalsPrediction]) -> Path:
+    def save_goals(self, predictions: Sequence[GoalsPrediction]) -> None:
         """Añade la predicción de goles a filas ya guardadas (misma clave).
 
         No crea filas nuevas ni toca partidos ya jugados: el 1X2 manda.
