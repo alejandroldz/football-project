@@ -75,3 +75,130 @@ def test_los_20_equipos_coinciden_con_football_data():
     football-data: sin correspondencia, sus partidos se perderían al combinar."""
     normalizados = {normalizar_equipo(nombre) for nombre in NOMBRES_FIXTUREDOWNLOAD}
     assert normalizados == NOMBRES_FOOTBALL_DATA
+
+
+# --- Cadena fija: fixturedownload y, si falla, football-data.org ---
+
+from football_project.dataset.providers.resultados import ResultadosLaLigaProvider
+from football_project.dataset.providers.football_data_org import (
+    FootballDataOrgResultsProvider,
+)
+
+
+class _Fallo:
+    def resultados(self):
+        raise RuntimeError("caido")
+
+
+class _Exito:
+    def __init__(self, df):
+        self._df = df
+
+    def resultados(self):
+        return self._df
+
+
+def test_cadena_usa_el_primero_si_funciona():
+    df = pd.DataFrame({"x": [1]})
+    cadena = ResultadosLaLigaProvider([_Exito(df), _Fallo()])
+    assert cadena.resultados() is df
+
+
+def test_cadena_cae_en_la_reserva_si_el_primero_falla():
+    df = pd.DataFrame({"x": [2]})
+    cadena = ResultadosLaLigaProvider([_Fallo(), _Exito(df)])
+    assert cadena.resultados() is df
+
+
+def test_cadena_falla_si_fallan_todos():
+    import pytest
+
+    cadena = ResultadosLaLigaProvider([_Fallo(), _Fallo()])
+    with pytest.raises(RuntimeError, match="caido"):
+        cadena.resultados()
+
+
+# --- football-data.org: respuesta grabada con la forma real de la API v4 ---
+
+RESPUESTA_FDO = {
+    "matches": [
+        {
+            "utcDate": "2026-08-15T17:30:00Z",
+            "status": "FINISHED",
+            "homeTeam": {"name": "Deportivo Alavés"},
+            "awayTeam": {"name": "Getafe CF"},
+            "score": {"winner": "HOME_TEAM", "fullTime": {"home": 3, "away": 0}},
+            "season": {"startDate": "2026-08-01", "endDate": "2027-06-30"},
+        },
+        {
+            "utcDate": "2026-08-16T15:00:00Z",
+            "status": "FINISHED",
+            "homeTeam": {"name": "Club Atlético de Madrid"},
+            "awayTeam": {"name": "Rayo Vallecano de Madrid"},
+            "score": {"winner": "AWAY_TEAM", "fullTime": {"home": 1, "away": 2}},
+            "season": {"startDate": "2026-08-01", "endDate": "2027-06-30"},
+        },
+        {
+            "utcDate": "2026-12-09T19:00:00Z",
+            "status": "TIMED",
+            "homeTeam": {"name": "Real Madrid CF"},
+            "awayTeam": {"name": "FC Barcelona"},
+            "score": {"winner": None, "fullTime": {"home": None, "away": None}},
+            "season": {"startDate": "2026-08-01", "endDate": "2027-06-30"},
+        },
+    ]
+}
+
+
+class _RespuestaFDO:
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return RESPUESTA_FDO
+
+
+class _SesionFDO:
+    def get(self, url, headers=None, params=None, timeout=None):
+        assert headers["X-Auth-Token"] == "clave"
+        assert params["status"] == "FINISHED"
+        return _RespuestaFDO()
+
+
+def test_fdo_sin_clave_no_disponible():
+    import pytest
+
+    with pytest.raises(RuntimeError, match="sin clave"):
+        FootballDataOrgResultsProvider(clave="").resultados()
+
+
+def test_fdo_resultados_canonicos():
+    proveedor = FootballDataOrgResultsProvider(sesion=_SesionFDO(), clave="clave")
+    df = proveedor.resultados()
+    assert list(df.columns) == [
+        "temporada", "fecha_partido", "hora_inicio",
+        "equipo_local", "equipo_visitante",
+        "goles_local", "goles_visitante", "resultado_final",
+    ]
+    assert len(df) == 2  # el partido sin jugar no es resultado
+    alaves = df[df["equipo_local"] == "alaves"].iloc[0]
+    assert (alaves["goles_local"], alaves["goles_visitante"], alaves["resultado_final"]) == (3, 0, "H")
+    atleti = df[df["equipo_local"] == "atletico madrid"].iloc[0]
+    assert atleti["equipo_visitante"] == "rayo vallecano"
+    assert atleti["resultado_final"] == "A"
+    assert set(df["temporada"]) == {"2026/2027"}
+
+
+def test_fdo_los_20_equipos_tienen_correspondencia():
+    """Nombres documentados de la API v4 de football-data.org para LaLiga:
+    cada uno normaliza a un equipo canónico de football-data."""
+    nombres_fdo = [
+        "Deportivo Alavés", "Athletic Club", "Club Atlético de Madrid",
+        "FC Barcelona", "Real Betis Balompié", "RC Celta de Vigo", "Elche CF",
+        "RCD Espanyol de Barcelona", "Getafe CF", "Levante UD", "Málaga CF",
+        "CA Osasuna", "Racing de Santander", "Rayo Vallecano de Madrid",
+        "Real Madrid CF", "Real Sociedad de Fútbol", "RC Deportivo de La Coruña",
+        "Sevilla FC", "Valencia CF", "Villarreal CF",
+    ]
+    normalizados = {normalizar_equipo(nombre) for nombre in nombres_fdo}
+    assert normalizados == NOMBRES_FOOTBALL_DATA

@@ -296,6 +296,8 @@ def vista_modelo() -> None:
 
 vista_modelo()
 
+st.caption("Football data provided by the Football-Data.org API")
+
 footer()
 
 mark_seen(PAGE)

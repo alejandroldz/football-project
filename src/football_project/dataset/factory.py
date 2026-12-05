@@ -3,10 +3,7 @@ import requests
 from football_project.dataset.config import DatasetConfig
 from football_project.dataset.interfaces.match_data_provider import MatchDataProvider
 from football_project.dataset.providers.football_data import FootballDataMatchProvider
-from football_project.dataset.providers.mock import (
-    MockMatchDataProvider,
-    MockResultsDataProvider,
-)
+from football_project.dataset.providers.mock import MockMatchDataProvider
 from football_project.dataset.providers.understat import UnderstatMatchProvider
 
 
@@ -33,19 +30,20 @@ def create_match_dataset_provider(
     return provider
 
 
-def create_results_provider(proveedor: str | None = None):
-    """Devuelve el proveedor de resultados (marcadores) para la actualización
-    ligera: fixturedownload por defecto, mock en tests."""
-    nombre = proveedor or DatasetConfig.RESULTS_PROVIDER
+def create_results_provider():
+    """Cadena fija de resultados: fixturedownload y, si hay clave,
+    football-data.org de reserva. Sin variable de entorno que elija."""
+    import os
 
-    if nombre == "fixture_download":
-        from football_project.next_matches.providers.fixture_download import (
-            FixtureDownloadNextMatchesProvider,
-        )
+    from football_project.dataset.providers.football_data_org import (
+        FootballDataOrgResultsProvider,
+    )
+    from football_project.dataset.providers.resultados import ResultadosLaLigaProvider
+    from football_project.next_matches.providers.fixture_download import (
+        FixtureDownloadNextMatchesProvider,
+    )
 
-        return FixtureDownloadNextMatchesProvider()
-
-    if nombre == "mock":
-        return MockResultsDataProvider()
-
-    raise ValueError(f"Proveedor de resultados no soportado: {nombre}")
+    proveedores = [FixtureDownloadNextMatchesProvider()]
+    if os.getenv("FOOTBALL_DATA_ORG_API_KEY"):
+        proveedores.append(FootballDataOrgResultsProvider())
+    return ResultadosLaLigaProvider(proveedores)

@@ -13,6 +13,7 @@ EQUIVALENCIAS = {
     "ath madrid": "atletico madrid",
     "atletico": "atletico madrid",
     "atletico de madrid": "atletico madrid",
+    "club atletico de madrid": "atletico madrid",
     "atletico madrid": "atletico madrid",
     "atleti": "atletico madrid",
     # Barcelona
@@ -141,6 +142,8 @@ EQUIVALENCIAS = {
     "real racing club": "racing santander",
     "r racing club": "racing santander",
     "real racing club de santander": "racing santander",
+    "racing club de santander": "racing santander",
+    "racing de santander": "racing santander",
     # Rayo Vallecano
     "rayo": "rayo vallecano",
     "rayo vallecano": "rayo vallecano",
