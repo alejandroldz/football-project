@@ -437,6 +437,23 @@ with b2:
     ):
         bets_dialog()
 
+# Auto-refresh: solo si hoy hay partido (en curso o por empezar), cada 2 min.
+from datetime import date as _date
+
+_hoy = _date.today().isoformat()
+_hay_partido_hoy = False
+for _p in (data or {}).get("partidos", []):
+    if str(_p.get("fecha")) == _hoy:
+        _hay_partido_hoy = True
+        break
+if _hay_partido_hoy:
+
+    @st.fragment(run_every=120)
+    def _tick():
+        st.caption("Hay fútbol hoy: la página se actualiza sola cada 2 minutos.")
+
+    _tick()
+
 footer()
 
 mark_seen(PAGE)
