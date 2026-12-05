@@ -7,6 +7,7 @@ import html
 import streamlit as st
 
 from common import (
+    footer,
     BLUE,
     MUTED,
     PRIMARY,
@@ -249,5 +250,7 @@ st.caption(
     "Es una estimación: la fuerza de cada equipo se mantiene fija durante lo que queda de liga y el desempate "
     "no tiene en cuenta el enfrentamiento directo. Cómo funciona y cómo ha acertado en temporadas pasadas: pestaña Modelo."
 )
+
+footer()
 
 mark_seen(PAGE)

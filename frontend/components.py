@@ -620,16 +620,24 @@ def counter(value: int | float | None, suffix: str = "") -> str:
 
 
 def kpi_row(items: Sequence[tuple[str, object, str]]) -> str:
-    """Tira de KPIs con cifra grande tipo marcador: (etiqueta, valor, detalle)."""
+    """Tira de KPIs con cifra grande tipo marcador: (etiqueta, valor, detalle).
+
+    Una tupla puede llevar un 4.º elemento con un texto de ayuda que se
+    muestra al pasar el ratón (atributo title).
+    """
     cells = []
-    for label, value, sub in items:
+    for item in items:
+        label, value = item[0], item[1]
+        sub = item[2] if len(item) > 2 else ""
+        tip = item[3] if len(item) > 3 else ""
         if isinstance(value, (int, float)):
             figure = counter(value)
         else:
             figure = f"<b>{html.escape(str(value))}</b>"
         detail = f"<small>{html.escape(sub)}</small>" if sub else ""
+        ayuda = f' title="{html.escape(tip)}"' if tip else ""
         cells.append(
-            f'<div class="lali-kpi"><span class="k">{html.escape(label)}</span>{figure}{detail}</div>'
+            f'<div class="lali-kpi"{ayuda}><span class="k">{html.escape(label)}</span>{figure}{detail}</div>'
         )
     return f'<div class="lali-kpis">{"".join(cells)}</div>'
 

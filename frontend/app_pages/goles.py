@@ -7,6 +7,7 @@ import html
 import streamlit as st
 
 from common import (
+    footer,
     ACCENT,
     BLUE,
     MUTED,
@@ -255,5 +256,7 @@ with a:
     st.html(card(f"Goles de {team(local)}", lineas(elegido.get("local_mas"), "Goles")))
 with b:
     st.html(card(f"Goles de {team(visitante)}", lineas(elegido.get("visitante_mas"), "Goles")))
+
+footer()
 
 mark_seen(PAGE)

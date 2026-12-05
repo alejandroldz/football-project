@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from common import (
+    footer,
     PRIMARY,
     anim_cls,
     chart_donut,
@@ -273,5 +274,7 @@ with st.expander("Evolución de la clasificación", icon=":material/trending_up:
         chart_leader_bands(evolution["series"], height=340)
     else:
         st.caption("No se pudo cargar la evolución de la clasificación.")
+
+footer()
 
 mark_seen(PAGE)

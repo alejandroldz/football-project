@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from common import (
+    footer,
     GRAY,
     PRIMARY,
     RED,
@@ -156,8 +157,10 @@ def ficha(equipos: list, nombres: list) -> None:
                 ("Puntos", resumen["puntos"], f"{num(resumen['puntos_por_partido'])} por partido"),
                 ("Balance", f"{resumen['ganados']}-{resumen['empatados']}-{resumen['perdidos']}", "V-E-D"),
                 ("Goles", f"{resumen['goles_favor']}:{resumen['goles_contra']}", f"{resumen['diferencia']:+d} diferencia"),
-                ("Elo", round(float(resumen["elo"] or 0)), "fuerza actual"),
-                ("xG", num(resumen.get("xg_favor")), "goles esperados"),
+                ("Elo", round(float(resumen["elo"] or 0)), "fuerza actual",
+                 "Sistema Elo: mide la fuerza del equipo por resultados y nivel de los rivales"),
+                ("xG", num(resumen.get("xg_favor")), "goles esperados",
+                 "Goles esperados por partido: calidad media de las ocasiones creadas"),
             ]
         )
         + "</div>"
@@ -286,5 +289,7 @@ def ficha(equipos: list, nombres: list) -> None:
 
 
 ficha(equipos, nombres)
+
+footer()
 
 mark_seen(PAGE)

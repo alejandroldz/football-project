@@ -433,6 +433,16 @@ def error_banner(message: str | None = None) -> None:
         st.rerun()
 
 
+def footer() -> None:
+    """Pie de marca con la fecha de corte de los datos."""
+    overview, _ = load_overview()
+    fecha = short_date((overview or {}).get("kpis", {}).get("fecha_fin"))
+    st.html(
+        '<div class="lali-footer"><span><b>LaLiga Intelligence</b></span>'
+        f"<span>Datos hasta el {fecha}</span></div>"
+    )
+
+
 def analyze_match(local: str, visitante: str, fecha: str):
     return _call(
         "/next-matches/analyze",

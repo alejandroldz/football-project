@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from common import (
+    footer,
     BLUE,
     OUTCOME_LABELS,
     PRIMARY,
@@ -391,5 +392,7 @@ with b2:
         icon=":material/attach_money:",
     ):
         bets_dialog()
+
+footer()
 
 mark_seen(PAGE)

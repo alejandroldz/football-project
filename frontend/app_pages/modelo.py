@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from common import (
+    footer,
     PRIMARY,
     VIOLET,
     anim_cls,
@@ -295,5 +296,7 @@ def vista_modelo() -> None:
 
 
 vista_modelo()
+
+footer()
 
 mark_seen(PAGE)
