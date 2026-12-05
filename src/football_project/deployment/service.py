@@ -17,6 +17,7 @@ from football_project.dataset.descargar_laliga import hay_resultados_nuevos
 from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
 from football_project.deployment.update import toca_completo
 from football_project.repositories.factory import create_datos
+from football_project.repositories.modelos import MODELO_1X2
 from football_project.repositories.providers.r2 import R2Repository
 from football_project.repositories.snapshot import SnapshotStore
 
@@ -195,7 +196,7 @@ def main():
                         if now >= proxima_actualizacion:
                             completa_en_curso = (
                                 os.getenv("FORCE_FULL", "").lower() == "true"
-                                or toca_completo(_datos(current).estado, _datos(current).modelos("models"))
+                                or toca_completo(_datos(current).estado, _datos(current).modelos(MODELO_1X2))
                             )
                             if not _hay_que_actualizar(current, completa_en_curso):
                                 proxima_actualizacion = now + intervalo_ligero

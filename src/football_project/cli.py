@@ -5,7 +5,8 @@ from pathlib import Path
 
 from football_project.loader import load
 from football_project.metrics import compute_metrics
-from football_project.repositories.factory import create_datos, create_repository
+from football_project.repositories.factory import create_datos, create_model_repository, create_repository
+from football_project.repositories.modelos import MODELO_1X2
 from football_project.validate import validate
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
@@ -19,9 +20,9 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument(
-        "--model-dir",
-        type=Path,
-        help="Directorio del modelo para predecir los próximos partidos.",
+        "--predict",
+        action="store_true",
+        help="Predice los próximos partidos con el modelo guardado.",
     )
     parser.add_argument(
         "--train",
@@ -48,18 +49,17 @@ def save_quality_report(output: Path, data, validos, errores, metrics) -> None:
     logger.info("Métricas de calidad guardadas en: %s", quality_path)
 
 
-def train_model(validos, model_dir: Path) -> None:
+def train_model(validos) -> None:
     from football_project.ml_1x2.trainer import Trainer
 
     trainer = Trainer(name="XGB", version="1.0.0")
     results = trainer.train(validos)
-    trainer.save_bundle(results, model_dir)
-    logger.info("Modelo guardado en: %s", model_dir)
+    trainer.save_bundle(results, create_model_repository(MODELO_1X2))
+    logger.info("Modelo guardado")
 
 
 def main() -> None:
     args = create_parser().parse_args()
-    model_dir = args.model_dir or Path("models")
 
     repository = create_repository(path=args.input)
     data = load(repository)
@@ -81,15 +81,12 @@ def main() -> None:
     save_quality_report(args.output, data, validos, errores, metrics)
 
     if args.train:
-        train_model(validos, model_dir)
+        train_model(validos)
 
-    if args.model_dir or args.train:
+    if args.predict or args.train:
         from football_project.ml_1x2.predict import predict_upcoming_matches
 
-        predict_upcoming_matches(
-            create_datos().proximos,
-            model_dir / "model.joblib", model_dir / "manifest.json"
-        )
+        predict_upcoming_matches(create_datos())
 
 
 if __name__ == "__main__":

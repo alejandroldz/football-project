@@ -1,4 +1,5 @@
 import pandas as pd
+from tests.fakes import model_repo
 import pytest
 
 from football_project.ml_1x2.trainers.match_trainer import MatchTrainer
@@ -116,7 +117,7 @@ def test_save_bundle(tmp_path):
     t = MatchTrainer(name="XGB", version="1.0.0")
     results = t.train(_make_df(40))
     out_dir = tmp_path / "modelo"
-    t.save_bundle(results, out_dir)
+    t.save_bundle(results, model_repo(tmp_path, "modelo"))
     assert (out_dir / "model.joblib").is_file()
     assert (out_dir / "manifest.json").is_file()
 
@@ -124,7 +125,7 @@ def test_save_bundle(tmp_path):
 def test_create_manifest_structure(tmp_path):
     t = MatchTrainer(name="XGB", version="1.0.0")
     results = t.train(_make_df(40))
-    manifest = t.create_manifest(results, tmp_path / "modelo")
+    manifest = t.create_manifest(results, "models/model.joblib")
     assert manifest["name"] == "XGB"
     assert manifest["version"] == "1.0.0"
     assert manifest["target"] == "resultado_final"

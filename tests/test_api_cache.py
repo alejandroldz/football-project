@@ -46,7 +46,7 @@ def test_predictor_reloaded_on_model_change(tmp_path, monkeypatch):
     Path('models/model.joblib').write_bytes(b'one')
     Path('models/manifest.json').write_text('{}')
     factory = Mock(side_effect=lambda *a: object())
-    monkeypatch.setattr(deps, 'Predictor', factory)
+    monkeypatch.setattr(deps, 'cargar_predictor', factory)
     deps.get_predictor.cache_clear()
     one = deps.get_predictor()
     assert deps.get_predictor() is one

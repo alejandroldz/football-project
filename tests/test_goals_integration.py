@@ -74,7 +74,8 @@ def test_next_matches_goals_skips_bad_rows_and_handles_missing_file(prediccion_g
 
 
 def test_goals_endpoints_return_503_without_model(tmp_path, monkeypatch):
-    monkeypatch.setattr(deps, "GOALS_DIR", tmp_path / "vacio")
+    monkeypatch.chdir(tmp_path)
+    deps.get_goals_predictor.cache_clear()
     app = create_app()
     app.dependency_overrides[deps.get_predictor] = lambda: None
     r = TestClient(app).post("/next-matches/goals")
@@ -85,9 +86,9 @@ def test_goals_predictor_is_cached_and_reloaded_on_retrain(tmp_path, monkeypatch
     from football_project.ml_goals.trainer import Trainer
     from football_project.repositories.factory import create_model_repository
 
-    monkeypatch.setattr(deps, "GOALS_DIR", tmp_path)
+    monkeypatch.chdir(tmp_path)
     deps.get_goals_predictor.cache_clear()
-    repo = create_model_repository(tmp_path)
+    repo = create_model_repository('goals')
     trainer = Trainer(name="goles", version="1")
     repo_data = partidos_goles
     trainer.save_bundle(trainer.train(repo_data), repo)
@@ -115,18 +116,16 @@ def test_train_cli(monkeypatch, tmp_path):
 
     monkeypatch.setattr(train, "Trainer", FakeTrainer)
     monkeypatch.setattr(train, "create_repository", lambda path=None: object())
-    monkeypatch.setattr(sys, "argv", ["train", "--output", str(tmp_path), "--sin_cuotas"])
+    monkeypatch.setattr(train, "create_model_repository", lambda modelo: modelo)
+    monkeypatch.setattr(sys, "argv", ["train", "--sin_cuotas"])
     train.run()
-    assert guardado["con_cuotas"] is False and guardado["repo"].model_path.parent == tmp_path
+    assert guardado["con_cuotas"] is False and guardado["repo"] == "goals/sin_cuotas"
 
 
 def test_predict_cli(monkeypatch, prediccion_goles):
     from football_project.ml_goals import predict
 
     class FakePredictor:
-        def __init__(self, model_dir):
-            pass
-
         def predict(self, row):
             return prediccion_goles()
 
@@ -134,8 +133,8 @@ def test_predict_cli(monkeypatch, prediccion_goles):
         def get(self, limite=None):
             return pd.DataFrame({"a": [1]})
 
-    monkeypatch.setattr(predict, "Predictor", FakePredictor)
-    monkeypatch.setattr(predict, "create_datos", lambda: SimpleNamespace(proximos=FakeRepo()))
+    monkeypatch.setattr(predict, "cargar_predictor", lambda modelos: FakePredictor())
+    monkeypatch.setattr(predict, "create_datos", lambda: SimpleNamespace(proximos=FakeRepo(), modelos=None))
     monkeypatch.setattr(sys, "argv", ["predict", "--limit", "1"])
     predict.run()
 

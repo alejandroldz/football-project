@@ -5,16 +5,15 @@ from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.model_selection import GridSearchCV
 from sklearn.preprocessing import LabelEncoder
-from pathlib import Path
 from xgboost import XGBClassifier
 from sklearn.metrics import accuracy_score, log_loss
 from sklearn.model_selection import TimeSeriesSplit
 
-from football_project.repositories.factory import create_model_repository
 from football_project.repositories.interfaces.match_repository import MatchRepository
+from football_project.repositories.interfaces.model_repository import ModelRepository
 
 
-MERCADO = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
+from football_project.columnas import MERCADO
 
 DEFAULT_PARAM_GRID = {
     "classifier__n_estimators": [120],
@@ -29,8 +28,21 @@ DEFAULT_PARAM_GRID = {
 }
 
 
+def crear_pipeline(numerical, categorical, random_state):
+    """Estimador por defecto: preprocesado + XGBoost. Se puede sustituir al construir el trainer."""
+    preprocessor = ColumnTransformer([
+        ("numerical", StandardScaler(), numerical),
+        ("categorical", Pipeline([("onehot", OneHotEncoder(handle_unknown="ignore"))]), categorical),
+    ])
+    return Pipeline([
+        ("preprocessor", preprocessor),
+        ("classifier", XGBClassifier(random_state=random_state)),
+    ])
+
+
 class MatchTrainer:
-    def __init__(self, name, version, con_cuotas=True):
+    def __init__(self, name, version, con_cuotas=True, fabrica=crear_pipeline):
+        self.fabrica = fabrica
         self.name = name
         self.version = version
         self.DROP_COLUMS = [
@@ -129,18 +141,8 @@ class MatchTrainer:
         categorical = [c for c in X_train.columns if c not in X_train.select_dtypes(include=["number"]).columns]
         numerical = [c for c in X_train.columns if c not in categorical]
         
-        if modelo == "xgb":
-            preprocessor_xgb = ColumnTransformer([
-                ("numerical", StandardScaler(), numerical),
-                ("categorical", Pipeline([
-                    ("onehot", OneHotEncoder(handle_unknown="ignore"))
-                ]), categorical),
-            ])
-            pipeline = Pipeline([
-                ("preprocessor", preprocessor_xgb),
-                ("classifier", XGBClassifier(random_state=random_state))
-            ])
-            grid_search = GridSearchCV(pipeline, param_grid, cv=TimeSeriesSplit(n_splits=5), scoring="accuracy", n_jobs=1)
+        pipeline = self.fabrica(numerical, categorical, random_state)
+        grid_search = GridSearchCV(pipeline, param_grid, cv=TimeSeriesSplit(n_splits=5), scoring="accuracy", n_jobs=1)
         grid_search.fit(X_train, y_train)
         
         preds = grid_search.predict(X_test)
@@ -171,16 +173,10 @@ class MatchTrainer:
         }
         return results
 
-    def save_bundle(self, results, output_path: Path):
-        repository = create_model_repository(output_path)
-        repository.save(results["model"], self.create_manifest(results, output_path))
+    def save_bundle(self, results, repository: ModelRepository):
+        repository.save(results["model"], self.create_manifest(results, repository.artifact))
 
-    def create_manifest(self, results, output_path: Path):
-        model_path = (output_path / "model.joblib").resolve()
-        try:
-            artifact = str(model_path.relative_to(Path.cwd().resolve()))
-        except ValueError:
-            artifact = str(model_path)
+    def create_manifest(self, results, artifact: str):
 
         manifest = {
             "name": results["Name"],

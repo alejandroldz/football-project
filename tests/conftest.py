@@ -82,11 +82,11 @@ def partidos_goles(_partidos_goles_base):
 def goles_entrenado(_partidos_goles_base, tmp_path_factory):
     """Modelo de goles entrenado una vez: (resultados, repositorio de modelos)."""
     from football_project.ml_goals.trainers.goals_trainer import GoalsTrainer
-    from football_project.repositories.factory import create_model_repository
+    from tests.fakes import model_repo
 
     trainer = GoalsTrainer("goles", "1", con_cuotas=True)
     results = trainer.train(_partidos_goles_base)
-    repo = create_model_repository(tmp_path_factory.mktemp("goles"))
+    repo = model_repo(tmp_path_factory.mktemp("goles"))
     trainer.save_bundle(results, repo)
     return results, repo
 
@@ -107,3 +107,12 @@ def prediccion_goles():
         )
 
     return crear
+
+
+@pytest.fixture(autouse=True)
+def _sin_datos_cacheados():
+    from football_project.api import deps
+
+    deps.get_datos.cache_clear()
+    yield
+    deps.get_datos.cache_clear()
