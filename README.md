@@ -19,6 +19,22 @@ Los datos de xG pueden completarse con [Understat](https://understat.com/).
 
 Si ya existen datos, el dataset se descarga de manera incremental por defecto. (DATASET_INCREMENTAL=true en .env)
 
+### Actualización diaria
+
+El despliegue se actualiza solo cada día en dos modos:
+
+- **Ligera** (a diario): solo añade los resultados con marcador del proveedor
+  de resultados (`DATASET_RESULTS_PROVIDER`, `fixture_download` por defecto),
+  recalcula Elo y predicciones con los modelos ya entrenados y las cuotas
+  guardadas. No descarga de Football-Data ni reentrena.
+- **Completa** (semanal): cuando el modelo cumple 7 días, descarga la
+  temporada actual de Football-Data (estadísticas y xG incluidos), reentrena
+  los modelos y renueva las cuotas. Se fuerza con `FORCE_FULL=true`.
+
+Los datos nuevos nunca pisan los guardados: un partido existente solo rellena
+valores vacíos; si el marcador difiere, gana Football-Data en la descarga
+completa y el cambio queda registrado en el log.
+
 El pipeline calcula:
 
 1. Datos de partidos y estadísticas básicas.
