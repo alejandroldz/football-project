@@ -5,7 +5,6 @@ import pandas as pd
 import requests
 
 from football_project.dataset.scripts.equipos import normalizar_equipo
-from football_project.dataset.interfaces.match_data_provider import MatchDataProvider
 
 COLUMNAS = [
     "Date", "Time", "HomeTeam", "AwayTeam",
@@ -23,9 +22,64 @@ OBLIGATORIAS = [
     "FTHG", "FTAG", "FTR",
 ]
 
+# Esquema canónico del proyecto: cada provider devuelve estos nombres.
+RENOMBRE = {
+    "Date": "fecha_partido",
+    "Time": "hora_inicio",
+    "HomeTeam": "equipo_local",
+    "AwayTeam": "equipo_visitante",
+    "FTHG": "goles_local",
+    "FTAG": "goles_visitante",
+    "FTR": "resultado_final",
+    "HTHG": "goles_local_descanso",
+    "HTAG": "goles_visitante_descanso",
+    "HTR": "resultado_descanso",
+    "HxG": "goles_esperados_local",
+    "AxG": "goles_esperados_visitante",
+    "HS": "tiros_local",
+    "AS": "tiros_visitante",
+    "HST": "tiros_a_puerta_local",
+    "AST": "tiros_a_puerta_visitante",
+    "HF": "faltas_cometidas_local",
+    "AF": "faltas_cometidas_visitante",
+    "HC": "corners_local",
+    "AC": "corners_visitante",
+    "HY": "tarjetas_amarillas_local",
+    "AY": "tarjetas_amarillas_visitante",
+    "HR": "tarjetas_rojas_local",
+    "AR": "tarjetas_rojas_visitante",
+    "B365H": "cuota_local",
+    "B365D": "cuota_empate",
+    "B365A": "cuota_visitante",
+}
+
+ENTERAS = [
+    "goles_local", "goles_visitante",
+    "goles_local_descanso", "goles_visitante_descanso",
+    "tiros_local", "tiros_visitante",
+    "tiros_a_puerta_local", "tiros_a_puerta_visitante",
+    "faltas_cometidas_local", "faltas_cometidas_visitante",
+    "corners_local", "corners_visitante",
+    "tarjetas_amarillas_local", "tarjetas_amarillas_visitante",
+    "tarjetas_rojas_local", "tarjetas_rojas_visitante",
+]
+
+
+def canonico(df: pd.DataFrame) -> pd.DataFrame:
+    """Renombra al esquema canónico y fija los tipos (fechas y enteros)."""
+    df = df.rename(columns={k: v for k, v in RENOMBRE.items() if k in df.columns})
+    for columna in ENTERAS:
+        if columna in df.columns:
+            df[columna] = df[columna].astype("Int64")
+    return df
+
 
 class FootballDataMatchProvider:
-    """Dataset completo de partidos de LaLiga desde football-data.co.uk."""
+    """Dataset de partidos de LaLiga desde football-data.co.uk.
+
+    Devuelve el esquema canónico en español (fecha_partido, equipo_local, ...)
+    con los equipos ya normalizados.
+    """
 
     def __init__(self, sesion: requests.Session | None = None, anio_inicio: int = 2014):
         self._sesion = sesion or requests.Session()
@@ -42,7 +96,9 @@ class FootballDataMatchProvider:
             return pd.DataFrame()
 
         df = pd.concat(datasets, ignore_index=True)
-        df = df.sort_values(["Date", "HomeTeam", "AwayTeam"]).reset_index(drop=True)
+        df = df.sort_values(
+            ["fecha_partido", "equipo_local", "equipo_visitante"]
+        ).reset_index(drop=True)
         return df
 
     def _descargar_temporada(self, anio: int) -> pd.DataFrame:
@@ -98,4 +154,4 @@ class FootballDataMatchProvider:
         df["HomeTeam"] = df["HomeTeam"].map(normalizar_equipo)
         df["AwayTeam"] = df["AwayTeam"].map(normalizar_equipo)
 
-        return df
+        return canonico(df)
