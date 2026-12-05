@@ -1,7 +1,7 @@
 """Une calendario real, modelo de goles y clasificación actual con el Montecarlo."""
 import pandas as pd
 
-from football_project.api import analytics
+from football_project.analitica import analytics
 from football_project.next_matches.next_matches_generator import NextMatchesGenerator
 from football_project.ml_liga.season import simular
 
