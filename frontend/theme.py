@@ -44,10 +44,10 @@ PALETTE = [ACCENT, BLUE, ORANGE, RED, VIOLET, TEAL, YELLOW]
 
 # --- Semántica ---------------------------------------------------------------
 # Forma reciente V/E/D
-RESULT_COLORS = {"V": ACCENT_2, "E": GRAY, "D": RED}
+RESULT_COLORS = {"V": ACCENT, "E": ORANGE, "D": RED}
 RESULT_LABELS = {"V": "Victoria", "E": "Empate", "D": "Derrota"}
 # 1X2 en gráficos categóricos (donut, apiladas)
-OUTCOME_COLORS = {"H": ACCENT, "D": "#6B7A71", "A": "#E07A7A"}
+OUTCOME_COLORS = {"H": ACCENT, "D": ORANGE, "A": BLUE}
 OUTCOME_LABELS = {"H": "Local", "D": "Empate", "A": "Visitante"}
 # Zonas de la clasificación
 ZONE_COLORS = {

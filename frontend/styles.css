@@ -701,3 +701,23 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   .lali-msgs .lali-msg { display: none; }
   .lali-msgs .lali-msg:first-child { display: block; opacity: 1; }
 }
+
+/* --- Móvil v2: correcciones tras revisión en 390px ------------------------------------------------ */
+.lali-tri i.win { animation-name: tri-glow-soft; }
+@keyframes tri-glow-soft { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+@media (max-width: 640px) {
+  /* Barra inferior: columnas de Streamlit apiladas por defecto, aquí en fila de 5 iguales */
+  .st-key-lali-mnav [data-testid="stHorizontalBlock"] { width: 100% !important; display: flex !important; flex-wrap: nowrap !important; gap: 0 !important; }
+  .st-key-lali-mnav [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
+  .st-key-lali-mnav [data-testid="stElementContainer"], .st-key-lali-mnav [data-testid="stPageLink"] { width: 100% !important; }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"] { padding: 0.3rem 0 !important; width: 100%; text-align: center; }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"] p { font-size: 0.62rem; white-space: nowrap; overflow: visible; }
+  /* Partido de la jornada (Panel): fecha arriba, equipos en dos columnas con escudo sobre el nombre */
+  .lali-feat-row { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem .8rem !important; }
+  .lali-feat-date { grid-column: 1 / -1; grid-row: 1; }
+  .lali-feat-team { flex-direction: column !important; align-items: center !important; text-align: center; gap: .35rem !important; }
+  /* KPIs y récords: que el texto se parta en vez de cortarse con puntos suspensivos */
+  .lali-kpi .k, .lali-kpi small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  /* Chips de sugerencias y de partidos: se reparten en varias líneas */
+  [data-testid="stButtonGroup"] [role="radiogroup"] { flex-wrap: wrap !important; overflow-x: visible; }
+}

@@ -13,7 +13,7 @@ def capture(monkeypatch, call):
 def test_ranking_selects_numeric_dimension(monkeypatch):
  chart=capture(monkeypatch,lambda:common.chart_ranking(pd.DataFrame({'team':['Long team'],'elo':[1500]}),'team','elo'))
  assert chart['baseOption']['series'][0]['label']['formatter']=='{@[1]}'
- assert chart['baseOption']['series'][0]['label']['position']=='insideRight'
+ assert chart['baseOption']['series'][0]['label']['position']=='right'
  assert 'series' not in chart['media'][0]['option']
 
 def test_stacked_labels_select_dimension(monkeypatch):
