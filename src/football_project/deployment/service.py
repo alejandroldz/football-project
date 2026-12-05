@@ -9,6 +9,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.request import urlopen
 
 from dotenv import load_dotenv
 
@@ -17,8 +18,9 @@ from football_project.dataset.config import DatasetConfig
 from football_project.dataset.descargar_laliga import hay_resultados_nuevos
 from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
 from football_project.deployment.update import toca_completo
-from football_project.repositories.factory import create_datos, create_snapshot_store
+from football_project.repositories.factory import create_datos, create_medio, create_snapshot_store
 from football_project.repositories.ids_modelos import MODELO_1X2
+from football_project.repositories.snapshot import ACTIVE_PREFIX_FILE
 
 logger = logging.getLogger(__name__)
 APP = Path(__file__).resolve().parents[3]
@@ -80,6 +82,19 @@ def stop(process):
             process.wait()
 
 
+def wait_for_api(process, timeout=60):
+    deadline = time.monotonic() + timeout
+    while process.poll() is None and time.monotonic() < deadline:
+        try:
+            with urlopen(f"http://127.0.0.1:{API_PORT}/health", timeout=1) as response:
+                if response.status == 200:
+                    return
+        except OSError:
+            pass
+        time.sleep(0.25)
+    raise RuntimeError("FastAPI no está disponible para publicar la actualización")
+
+
 def main():
     load_dotenv()
     logging.basicConfig(level=logging.INFO)
@@ -88,18 +103,6 @@ def main():
     store = create_snapshot_store()
     data_env = {key: value for key, value in os.environ.items() if not key.startswith("R2_")}
     data_env.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
-
-    def start_api(snapshot, prefix=""):
-        api_env = data_env
-        if prefix:
-            api_env = {
-                **data_env,
-                **{key: value for key, value in os.environ.items() if key.startswith("R2_")},
-                "R2_PREFIX": prefix,
-                "DATABASE_PROVIDER": "r2",
-            }
-        return start("uvicorn", "football_project.api.main:crear", "--factory",
-                     "--host", "127.0.0.1", "--port", API_PORT, cwd=snapshot, env=api_env)
 
     with TemporaryDirectory(prefix="football-") as directory:
         current, staging = Path(directory) / "current", Path(directory) / "staging"
@@ -112,6 +115,21 @@ def main():
         else:
             shutil.copytree(APP / "seed", current)
 
+        api_env = data_env
+        if store:
+            estado_api = create_medio("csv", root=directory).estado(".")
+            estado_api.write(ACTIVE_PREFIX_FILE, store.prefix(info))
+            api_env = {
+                **data_env,
+                **{key: value for key, value in os.environ.items() if key.startswith("R2_")},
+                "SNAPSHOT_STATE_DIR": directory,
+                "SNAPSHOT_SEED_DIR": str(APP / "seed"),
+            }
+
+        def start_api():
+            return start("uvicorn", "football_project.api.main:crear", "--factory",
+                         "--host", "127.0.0.1", "--port", API_PORT, cwd=APP, env=api_env)
+
         base = info
         current_etag = info["ETag"] if info else None
         api = frontend = worker = maintenance = None
@@ -119,9 +137,9 @@ def main():
         completa_en_curso = False
         port = os.getenv("PORT", "8501")
 
-        def start_web(prefix):
+        def start_web():
             nonlocal api, frontend
-            api = start_api(current, prefix)
+            api = start_api()
             frontend = start(
                 "streamlit", "run", "frontend/streamlit_app.py", "--server.address=0.0.0.0",
                 f"--server.port={port}", "--server.headless=true",
@@ -142,7 +160,7 @@ def main():
                 maintenance = None
 
         try:
-            start_web(store.prefix(info) if store else "")
+            start_web()
             next_check = 0
             while worker is not None or (api.poll() is None and frontend.poll() is None):
                 now = time.monotonic()
@@ -154,8 +172,12 @@ def main():
                         result = worker.returncode
                     if result is not None:
                         worker = None
-                        prefix = store.prefix(base)
-                        cambios = []
+                        if completa_en_curso:
+                            close_maintenance()
+                            start_web()
+                        else:
+                            api = start_api()
+
                         try:
                             if result != 0:
                                 raise RuntimeError(f"El pipeline terminó con código {result}")
@@ -163,7 +185,9 @@ def main():
                                 write_duration(_datos(staging).estado, now - started)
                             cambios = _cambios(staging, current)
                             if cambios:
-                                etag, prefix = store.publish(staging, base)
+                                wait_for_api(api)
+                                etag, nuevo_prefix = store.publish(staging, base)
+                                estado_api.write(ACTIVE_PREFIX_FILE, nuevo_prefix)
                                 current, staging = staging, current
                                 current_etag = etag
                                 logger.info("Actualización publicada en R2 (%s archivos)", len(cambios))
@@ -173,14 +197,6 @@ def main():
                         except Exception:
                             logger.exception("No se pudo completar la actualización")
                             proxima_actualizacion = now + RETRY_SECONDS
-                            cambios = []
-                        if completa_en_curso:
-                            close_maintenance()
-                            start_web(prefix)
-                        else:
-                            # La API se paró al empezar la ligera: se arranca
-                            # siempre, haya cambios o no.
-                            api = start_api(current, prefix)
                 elif store and now >= next_check:
                     next_check = now + POLL_SECONDS
                     try:
@@ -190,9 +206,8 @@ def main():
                             shutil.rmtree(staging, ignore_errors=True)
                             staging.mkdir()
                             store.download(base, staging)
-                            stop(api)
+                            estado_api.write(ACTIVE_PREFIX_FILE, store.prefix(base))
                             current, staging = staging, current
-                            api = start_api(current, store.prefix(base))
                             current_etag = etag
                         if now >= proxima_actualizacion:
                             completa_en_curso = (
@@ -229,9 +244,9 @@ def main():
                         if worker is None and api is None:
                             close_maintenance()
                             if frontend is None:
-                                start_web(store.prefix(base))
+                                start_web()
                             else:
-                                api = start_api(current, store.prefix(base))
+                                api = start_api()
                 time.sleep(2)
             raise RuntimeError("Se detuvo la API o el frontend")
         finally:

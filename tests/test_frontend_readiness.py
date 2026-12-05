@@ -140,6 +140,21 @@ def test_clear_cache_forces_new_data(monkeypatch):
     assert request.call_count == 2
 
 
+def test_cache_pins_requests_to_health_version(monkeypatch):
+    session = {"_data_version": "a"}
+    monkeypatch.setattr(common.st, "session_state", session)
+    request = Mock(side_effect=[response({"version": "a"}), response({"version": "b"})])
+    monkeypatch.setattr(common.requests, "request", request)
+
+    assert common.load_overview()[0] == {"version": "a"}
+    assert common.load_overview()[0] == {"version": "a"}
+    session["_data_version"] = "b"
+    assert common.load_overview()[0] == {"version": "b"}
+    assert [call.kwargs["headers"] for call in request.call_args_list] == [
+        {"X-Data-Version": "a"}, {"X-Data-Version": "b"},
+    ]
+
+
 def test_retry_connection_runs_only_one_readiness_batch(monkeypatch, clock):
     import sys
     from streamlit.testing.v1 import AppTest

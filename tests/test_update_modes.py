@@ -1,6 +1,8 @@
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pandas as pd
 import pytest
@@ -8,6 +10,63 @@ import pytest
 from football_project.deployment import update as update_mod
 from football_project.deployment.update import toca_completo
 from tests.fakes import model_repo, state_repo
+
+
+@pytest.mark.parametrize("completa", [False, True])
+@pytest.mark.parametrize("publicacion_fallida", [False, True])
+def test_api_activa_mientras_se_publica(monkeypatch, completa, publicacion_fallida):
+    from football_project.deployment import service
+    from football_project.repositories.snapshot import ACTIVE_PREFIX_FILE
+
+    eventos = []
+    directorio = None
+    store = Mock()
+    store.head.return_value = {"ETag": "anterior"}
+    store.prefix.return_value = "anterior/"
+    datos = SimpleNamespace(estado=None, modelo=lambda _: None)
+
+    def start(programa, *args, **kwargs):
+        nonlocal directorio
+        prefix = None
+        if programa == "uvicorn":
+            directorio = Path(kwargs["env"]["SNAPSHOT_STATE_DIR"])
+            prefix = (directorio / ACTIVE_PREFIX_FILE).read_text(encoding="utf-8")
+            eventos.append(("arranque", prefix))
+        return SimpleNamespace(prefix=prefix, poll=lambda: 0 if programa.endswith(".update") else None)
+
+    def publish(*args):
+        eventos.append(("publicación", None))
+        if publicacion_fallida:
+            raise OSError("R2 no disponible")
+        return "nueva", "nueva/"
+
+    def siguiente_vuelta(segundos):
+        if ("publicación", None) in eventos:
+            esperado = "anterior/" if publicacion_fallida else "nueva/"
+            assert (directorio / ACTIVE_PREFIX_FILE).read_text(encoding="utf-8") == esperado
+            raise KeyboardInterrupt
+
+    store.publish.side_effect = publish
+    monkeypatch.setenv("FORCE_FULL", "false")
+    monkeypatch.setattr(service, "create_snapshot_store", lambda: store)
+    monkeypatch.setattr(service, "_datos", lambda _: datos)
+    monkeypatch.setattr(service, "toca_completo", lambda *_: completa)
+    monkeypatch.setattr(service, "_hay_que_actualizar", lambda *_: True)
+    monkeypatch.setattr(service, "_cambios", lambda *_: [Path("data/partidos.csv")])
+    monkeypatch.setattr(service, "read_duration", lambda _: None)
+    monkeypatch.setattr(service, "write_duration", Mock())
+    monkeypatch.setattr(service, "Maintenance", Mock())
+    monkeypatch.setattr(service, "start", start)
+    monkeypatch.setattr(service, "stop", lambda p: eventos.append(("parada", p.prefix)) if p and p.prefix else None)
+    monkeypatch.setattr(service, "wait_for_api", lambda p: eventos.append(("lista", p.prefix)))
+    monkeypatch.setattr(service.time, "sleep", siguiente_vuelta)
+
+    with pytest.raises(KeyboardInterrupt):
+        service.main()
+
+    esperados = [("arranque", "anterior/"), ("parada", "anterior/"),
+                 ("arranque", "anterior/"), ("lista", "anterior/"), ("publicación", None)]
+    assert eventos[:-1] == esperados
 
 
 def _toca(root):

@@ -44,4 +44,9 @@ if not ok:
     st.button("Reintentar conexión", icon=":material/refresh:")
     st.stop()
 
+version = health.get("version")
+if version != st.session_state.get("_data_version"):
+    st.session_state.pop("analysis", None)
+    st.session_state.pop("bets", None)
+st.session_state["_data_version"] = version
 nav.run()

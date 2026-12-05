@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pandas as pd
+from fastapi import Depends
 from fastapi.testclient import TestClient
 
 from football_project.analitica.cache import Cache
@@ -65,3 +66,39 @@ def test_model_is_warmed_at_startup():
     with TestClient(app) as client:
         assert loader.call_count == 1
         assert client.get('/health').status_code == 200
+
+
+def test_api_adopts_published_version_without_mixing_repositories(monkeypatch, tmp_path):
+    from football_project.api import main as api_main
+    from football_project.repositories.implementations.csv import CsvStateRepository
+    from football_project.repositories.snapshot import ACTIVE_PREFIX_FILE
+
+    estado = CsvStateRepository(".", tmp_path)
+    estado.write(ACTIVE_PREFIX_FILE, "anterior/")
+    versiones = {prefix: datos_en_memoria(modelos=("1x2",)) for prefix in ("anterior/", "nueva/")}
+    monkeypatch.setattr(api_main, "R2Client", lambda prefix: prefix)
+    monkeypatch.setattr(api_main, "create_datos", lambda provider, client: versiones[client])
+    cargar = api_main._datos_publicados(estado)
+    app = app_de_prueba(cargar())
+    app.state.cargar_datos = cargar
+
+    def cargar_predictor(datos):
+        if datos is versiones["anterior/"]:
+            estado.write(ACTIVE_PREFIX_FILE, "nueva/")
+        return datos
+
+    monkeypatch.setattr(deps, "cargar_predictor", cargar_predictor)
+
+    @app.get("/version-test")
+    def version_test(predictor=Depends(deps.get_predictor), datos=Depends(deps.get_datos)):
+        return {
+            "misma_version": predictor is datos,
+            "version": "anterior" if datos is versiones["anterior/"] else "nueva",
+        }
+
+    client = TestClient(app)
+    assert client.get("/health").json()["version"] == "anterior/"
+    assert client.get("/version-test").json() == {"misma_version": True, "version": "anterior"}
+    assert client.get("/version-test", headers={"X-Data-Version": "anterior/"}).status_code == 409
+    assert client.get("/health").json()["version"] == "nueva/"
+    assert client.get("/version-test").json() == {"misma_version": True, "version": "nueva"}

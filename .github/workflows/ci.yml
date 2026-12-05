@@ -29,9 +29,7 @@ jobs:
           HF_TOKEN: ci-clave-falsa
         run: >
           uv run python -m pytest -q
-          --cov=football_project.loader
-          --cov=football_project.validate
-          --cov=football_project.metrics
-          --cov=football_project.cli
+          --cov=src/football_project
+          --cov=frontend
           --cov-report=term-missing
           --cov-fail-under=60

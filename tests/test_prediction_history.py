@@ -1,17 +1,19 @@
 from datetime import date
+from unittest.mock import Mock
 
 import pandas as pd
 import pytest
+from botocore.exceptions import ClientError
 from fastapi.testclient import TestClient
 
 from football_project.api import deps, history
-from tests.fakes import app_de_prueba
 from football_project.ml_1x2.contracts.contracts import MatchPrediction
 from football_project.ml_1x2.predictor import Predictor
 from football_project.repositories.factory import create_medio, create_model_repository, create_repository
 from football_project.repositories.implementations.csv import CsvPredictionHistoryRepository
 from football_project.repositories.implementations.memory import MemoryPredictionHistoryRepository
-from tests.fakes import history_repo
+from football_project.repositories.implementations.r2 import R2PredictionHistoryRepository
+from tests.fakes import FakeR2, app_de_prueba, history_repo
 
 
 def pred(local="a", visitante="b", fecha=date(2026, 11, 20), probs=(0.6, 0.25, 0.15), label="H"):
@@ -212,6 +214,68 @@ def test_save_goals_se_acopla_a_la_fila_existente(tmp_path):
     assert float(fila["goles_esperados_local"]) == 1.6
     r.save_goals([pred_goles("c", "d", date(2026, 12, 5), mas_2_5=0.4)])
     assert r.get().iloc[0]["prediction_goles"] == "MENOS_2_5"
+
+
+def test_r2_historial_reintenta_si_otro_proceso_crea_el_csv(monkeypatch):
+    client = FakeR2()
+    historial = R2PredictionHistoryRepository("history.csv", client)
+    head = client.head
+
+    def head_con_otro_guardado(key):
+        anterior = head(key)
+        monkeypatch.setattr(client, "head", head)
+        historial.save([pred("c", "d")])
+        return anterior
+
+    monkeypatch.setattr(client, "head", head_con_otro_guardado)
+    historial.save([pred("a", "b")])
+
+    assert historial.get()["local"].tolist() == ["a", "c"]
+
+
+@pytest.mark.parametrize("guardar_goles_primero", [True, False])
+def test_r2_historial_conserva_goles_y_1x2_en_escrituras_concurrentes(monkeypatch, guardar_goles_primero):
+    client = FakeR2()
+    historial = R2PredictionHistoryRepository("history.csv", client, hoy=lambda: date(2026, 12, 1))
+    fecha = date(2026, 12, 5)
+    historial.save([pred(fecha=fecha)])
+    get = client.get
+
+    def guardar_1x2():
+        historial.save([pred(fecha=fecha, probs=(0.7, 0.2, 0.1))])
+
+    def guardar_goles():
+        historial.save_goals([pred_goles(fecha=fecha)])
+
+    primero, segundo = (guardar_goles, guardar_1x2) if guardar_goles_primero else (guardar_1x2, guardar_goles)
+
+    def get_con_otro_guardado(key, etag):
+        contenido = get(key, etag)
+        monkeypatch.setattr(client, "get", get)
+        segundo()
+        return contenido
+
+    monkeypatch.setattr(client, "get", get_con_otro_guardado)
+    primero()
+
+    fila = historial.get().iloc[0]
+    assert fila["probabilidad_local"] == 0.7
+    assert fila["prediction_goles"] == "MAS_2_5"
+
+
+@pytest.mark.parametrize(("status", "intentos"), [(412, 3), (403, 1)])
+def test_r2_historial_acota_los_reintentos_a_conflictos(monkeypatch, status, intentos):
+    client = FakeR2()
+    historial = R2PredictionHistoryRepository("history.csv", client)
+    error = ClientError({"ResponseMetadata": {"HTTPStatusCode": status}}, "PutObject")
+    put = Mock(side_effect=error)
+    monkeypatch.setattr(client, "put", put)
+
+    with pytest.raises(ClientError) as fallo:
+        historial.save([pred()])
+
+    assert fallo.value is error
+    assert put.call_count == intentos
 
 
 def test_save_goals_no_crea_filas_ni_toca_jugados(tmp_path):

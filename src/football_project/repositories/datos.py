@@ -23,3 +23,4 @@ class Datos:
     estado: StateRepository
     historial: PredictionHistoryRepository
     modelo: Callable[[str], ModelRepository]
+    version_publicada: str | None = None

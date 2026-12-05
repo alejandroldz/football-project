@@ -49,6 +49,16 @@ class R2Client:
             for item in page.get("Contents", []):
                 yield item["Key"].removeprefix(self.prefix)
 
+    def delete_keys(self, keys):
+        for start in range(0, len(keys), 1000):
+            batch = keys[start:start + 1000]
+            response = self.s3.delete_objects(
+                Bucket=self.bucket,
+                Delete={"Objects": [{"Key": self.prefix + key} for key in batch], "Quiet": True},
+            )
+            if errors := response.get("Errors"):
+                raise RuntimeError(f"R2 no pudo borrar {len(errors)} objetos del lote: {errors[0]}")
+
     def download(self, key, path):
         info = self.head(key)
         if info is None:
