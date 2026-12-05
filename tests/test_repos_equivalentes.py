@@ -254,3 +254,23 @@ def test_r2_repository_real_con_cliente_s3_simulado(monkeypatch):
     assert almacen.read("data/a.csv") == b"dos"
     assert list(s3.objetos) == ["v1/data/a.csv"]
     assert almacen.read("data/otro.csv") is None
+
+
+def test_contrato_de_modelos_en_todos_los_almacenes(store):
+    from football_project.repositories.factory import create_model_repository
+    from football_project.repositories.modelos import CARPETAS
+
+    for modelo in CARPETAS:
+        repo = create_model_repository(modelo, store=store)
+        assert not repo.exists()
+        with pytest.raises(FileNotFoundError):
+            repo.load()
+        with pytest.raises(FileNotFoundError):
+            repo.load_manifest()
+        repo.save({"x": 1}, {"name": "n"})
+        antes = repo.stamp()
+        assert repo.exists()
+        assert repo.load() == ({"x": 1}, {"name": "n"})
+        assert repo.artifact == f"{CARPETAS[modelo]}/model.joblib"
+        repo.save({"x": list(range(500))}, {"name": "n"})
+        assert repo.stamp() != antes

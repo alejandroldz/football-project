@@ -17,9 +17,8 @@ def test_train_run(monkeypatch, tmp_path):
                 "model": object(),
             }
 
-        def save_bundle(self, results, output_path):
-            called["save_bundle"] = True
-            output_path.mkdir(parents=True, exist_ok=True)
+        def save_bundle(self, results, repository):
+            called["save_bundle"] = repository
 
     monkeypatch.setattr("football_project.ml_1x2.train.Trainer", FakeTrainer)
     monkeypatch.setattr(
@@ -30,13 +29,14 @@ def test_train_run(monkeypatch, tmp_path):
     import sys
 
     monkeypatch.setattr(
-        sys, "argv", ["train", "--name", "XGB", "--output", str(tmp_path / "m")]
+        "football_project.ml_1x2.train.create_model_repository", lambda modelo: modelo
     )
+    monkeypatch.setattr(sys, "argv", ["train", "--name", "XGB"])
     try:
         run()
     except SystemExit:
         pass
 
     assert called["train_from_repository"] is True
-    assert called["save_bundle"] is True
+    assert called["save_bundle"] == "1x2"
 
