@@ -74,6 +74,7 @@ from components import (  # noqa: F401,E402
     page_skeleton,
     pct,
     prob_bars,
+    results_ribbon,
     section,
     short_date,
     short_day,

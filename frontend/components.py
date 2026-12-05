@@ -547,6 +547,20 @@ def tri_bar(
     return f'<div class="lali-tri">{segments}</div><div class="lali-tri-labels">{labels}</div>'
 
 
+def results_ribbon(partidos: Sequence[dict]) -> str:
+    """Cinta V/E/D cronológica de la temporada, un segmento por partido."""
+    segs = []
+    for p in partidos or []:
+        res = str(p.get("resultado") or "E")
+        color = RESULT_COLORS.get(res, GRAY)
+        titulo = (
+            f"{team(p.get('rival'))} "
+            f"{p.get('goles_favor', '?')}-{p.get('goles_contra', '?')} ({res})"
+        )
+        segs.append(f'<i style="background:{color};" title="{html.escape(titulo)}"></i>')
+    return f'<div class="lali-ribbon">{"".join(segs)}</div>'
+
+
 def kv_list(items: Sequence[tuple[str, str]]) -> str:
     rows = "".join(
         f"<div><span>{html.escape(label)}</span><b>{html.escape(str(value))}</b></div>"

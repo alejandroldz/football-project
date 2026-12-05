@@ -867,7 +867,7 @@ def chart_elo_history(df: pd.DataFrame, *, height: int = 340, alt: str = "") -> 
                 "itemStyle": {"color": ACCENT},
                 "data": [
                     {"type": "max", "name": "Máx"},
-                    {"type": "min", "name": "Mín"},
+                    {"type": "min", "name": "Mín", "label": {"position": "bottom", "distance": 8}},
                 ],
             },
         }
