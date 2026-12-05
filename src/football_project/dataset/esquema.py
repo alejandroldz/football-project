@@ -1,0 +1,34 @@
+"""Esquema canónico del dataset de partidos y reglas comunes a todas las fuentes."""
+import pandas as pd
+
+CLAVES = ["fecha_partido", "equipo_local", "equipo_visitante"]
+MARCADOR = ["goles_local", "goles_visitante"]
+DESCANSO = ["goles_local_descanso", "goles_visitante_descanso"]
+
+ENTERAS = [
+    "goles_local", "goles_visitante",
+    "goles_local_descanso", "goles_visitante_descanso",
+    "tiros_local", "tiros_visitante",
+    "tiros_a_puerta_local", "tiros_a_puerta_visitante",
+    "faltas_cometidas_local", "faltas_cometidas_visitante",
+    "corners_local", "corners_visitante",
+    "tarjetas_amarillas_local", "tarjetas_amarillas_visitante",
+    "tarjetas_rojas_local", "tarjetas_rojas_visitante",
+]
+
+# Cuando una fuente trae un marcador distinto al guardado: se conserva el
+# guardado o prevalece el de la fuente.
+CONSERVAR_MARCADOR = "conservar"
+SOBRESCRIBIR_MARCADOR = "sobrescribir"
+
+
+def fijar_tipos(df: pd.DataFrame) -> pd.DataFrame:
+    for columna in ENTERAS:
+        if columna in df.columns:
+            df[columna] = df[columna].astype("Int64")
+    return df
+
+
+def temporada_actual(ahora: pd.Timestamp) -> int:
+    """Año en que empieza la temporada en curso. La temporada empieza en agosto."""
+    return ahora.year if ahora.month >= 8 else ahora.year - 1

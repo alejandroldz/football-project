@@ -6,7 +6,7 @@ import re
 import pandas as pd
 import requests
 
-from football_project.dataset.scripts.equipos import normalizar_equipo
+from football_project.dataset.scripts.equipos import Equipos
 from football_project.next_matches.config import FIXTURES_URL
 from football_project.next_matches.interfaces.odds_provider import COLUMNAS_CUOTAS
 
@@ -14,11 +14,13 @@ from football_project.next_matches.interfaces.odds_provider import COLUMNAS_CUOT
 class FootballDataOddsProvider:
     """Cuotas 1X2 de la jornada vía football-data.co.uk/fixtures.csv (sin clave)."""
 
-    def __init__(self, division: str = "SP1") -> None:
+    def __init__(self, sesion: requests.Session, equipos: Equipos, division: str = "SP1") -> None:
+        self._sesion = sesion
+        self._equipos = equipos
         self._division = division
 
     def obtener_cuotas(self) -> pd.DataFrame:
-        respuesta = requests.get(FIXTURES_URL, timeout=60)
+        respuesta = self._sesion.get(FIXTURES_URL, timeout=60)
         respuesta.raise_for_status()
 
         df = pd.read_csv(io.StringIO(respuesta.text))
@@ -34,8 +36,8 @@ class FootballDataOddsProvider:
                 "B365A": "cuota_visitante",
             }
         )
-        df["equipo_local"] = df["HomeTeam"].map(normalizar_equipo)
-        df["equipo_visitante"] = df["AwayTeam"].map(normalizar_equipo)
+        df["equipo_local"] = df["HomeTeam"].map(self._equipos.normalizar)
+        df["equipo_visitante"] = df["AwayTeam"].map(self._equipos.normalizar)
 
         for columna in ("cuota_local", "cuota_empate", "cuota_visitante"):
             df[columna] = pd.to_numeric(df[columna], errors="coerce")

@@ -103,7 +103,7 @@ en `.env`:
 
 **Nota:** Groq y NVIDIA ofrecen tiers gratuitos. Hugging Face Inference API requiere token y puede tener coste según el plan y el modelo. En CI y tests se usa obligatoriamente `LLM_PROVIDER=mock`.
 
-El provider de dataset se configura con `DATASET_PROVIVER` y el de lenguaje
+El provider de dataset se configura con `DATASET_PROVIDER` y el de lenguaje
 con `LLM_PROVIDER`.
 
 ## Ejecución

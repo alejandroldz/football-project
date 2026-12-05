@@ -11,7 +11,7 @@ def test_main_monkeypatched(monkeypatch, tmp_path):
     fake_df = pd.DataFrame({"a": [1, 2]})
     called = {}
 
-    def fake_descargar_dataset(raw, client=None, incremental=None):
+    def fake_descargar_dataset(raw, proveedor, anio_inicio, anio_actual, incremental):
         called["descargar"] = True
         return fake_df, True
 
@@ -28,6 +28,10 @@ def test_main_monkeypatched(monkeypatch, tmp_path):
 
     monkeypatch.setattr(
         "football_project.dataset.main.descargar_dataset", fake_descargar_dataset
+    )
+    from tests.fakes import proveedores
+    monkeypatch.setattr(
+        "football_project.dataset.main.crear_proveedores", lambda *a, **k: proveedores()
     )
     monkeypatch.setattr(
         "football_project.dataset.main.calcular_elo", fake_calcular_elo

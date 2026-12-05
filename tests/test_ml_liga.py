@@ -2,9 +2,12 @@ import numpy as np
 import pandas as pd
 from unittest.mock import Mock, patch
 
+from football_project.dataset.scripts.equipos import Equipos
 from football_project.next_matches.providers.fixture_download import (
+    FixtureDownloadFeed,
     FixtureDownloadNextMatchesProvider,
 )
+from tests.fakes import FakeRespuesta, FakeSesion, reloj
 from football_project.ml_liga.season import simular
 from football_project.ml_liga.service import partidos_pendientes
 
@@ -73,15 +76,13 @@ def test_pendientes_es_calendario_menos_lo_jugado_esta_temporada():
 
 
 def test_proveedor_calendario_incluye_partidos_pasados():
-    respuesta = Mock()
-    respuesta.json.return_value = [
+    sesion = FakeSesion(FakeRespuesta([
         {"DateUtc": "2000-01-01 20:00:00Z", "HomeTeam": "Real Madrid", "AwayTeam": "Sevilla FC"},
         {"DateUtc": "2100-01-01 20:00:00Z", "HomeTeam": "Athletic Club", "AwayTeam": "Celta"},
-    ]
-    with patch(
-        "football_project.next_matches.providers.fixture_download.requests.get",
-        return_value=respuesta,
-    ):
-        proveedor = FixtureDownloadNextMatchesProvider()
-        assert len(proveedor.calendario()) == 2
-        assert len(proveedor.obtener_proximos()) == 1
+    ]))
+    ahora = reloj("2026-12-05 12:00")
+    proveedor = FixtureDownloadNextMatchesProvider(
+        FixtureDownloadFeed(sesion, Equipos(), ahora), Equipos(), ahora
+    )
+    assert len(proveedor.calendario()) == 2
+    assert len(proveedor.obtener_proximos()) == 1

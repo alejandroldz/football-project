@@ -1,13 +1,13 @@
 import json
 from pathlib import Path
-from unittest.mock import patch
-
 import pandas as pd
 
-from football_project.dataset.scripts.equipos import normalizar_equipo
+from football_project.dataset.scripts.equipos import Equipos, normalizar_equipo
 from football_project.next_matches.providers.fixture_download import (
-    FixtureDownloadNextMatchesProvider,
+    FixtureDownloadFeed,
+    FixtureDownloadResultsProvider,
 )
+from tests.fakes import FakeRespuesta, FakeSesion, reloj
 
 FIXTURE = Path(__file__).parent / "fixture_feed_laliga.json"
 
@@ -28,21 +28,11 @@ NOMBRES_FOOTBALL_DATA = {
 }
 
 
-class _Respuesta:
-    def raise_for_status(self):
-        pass
-
-    def json(self):
-        return json.loads(FIXTURE.read_text())
-
-
 def _proveedor():
-    with patch(
-        "football_project.next_matches.providers.fixture_download.requests.get",
-        return_value=_Respuesta(),
-    ):
-        proveedor = FixtureDownloadNextMatchesProvider()
-        return proveedor, proveedor.resultados()
+    sesion = FakeSesion(FakeRespuesta(json.loads(FIXTURE.read_text())))
+    feed = FixtureDownloadFeed(sesion, Equipos(), reloj("2026-12-05 12:00"))
+    proveedor = FixtureDownloadResultsProvider(feed, Equipos())
+    return proveedor, proveedor.resultados()
 
 
 def test_resultados_esquema_canonico():
@@ -79,8 +69,9 @@ def test_los_20_equipos_coinciden_con_football_data():
 
 # --- Cadena fija: football-data.org y, si falla, fixturedownload ---
 
-from football_project.dataset.providers.resultados import ResultadosLaLigaProvider
+from football_project.dataset.providers.resultados import ProveedoresEncadenados
 from football_project.dataset.providers.football_data_org import (
+    FootballDataOrgNextMatchesProvider,
     FootballDataOrgResultsProvider,
 )
 
@@ -100,20 +91,20 @@ class _Exito:
 
 def test_cadena_usa_el_primero_si_funciona():
     df = pd.DataFrame({"x": [1]})
-    cadena = ResultadosLaLigaProvider([_Exito(df), _Fallo()])
+    cadena = ProveedoresEncadenados([_Exito(df), _Fallo()])
     assert cadena.resultados() is df
 
 
 def test_cadena_cae_en_la_reserva_si_el_primero_falla():
     df = pd.DataFrame({"x": [2]})
-    cadena = ResultadosLaLigaProvider([_Fallo(), _Exito(df)])
+    cadena = ProveedoresEncadenados([_Fallo(), _Exito(df)])
     assert cadena.resultados() is df
 
 
 def test_cadena_falla_si_fallan_todos():
     import pytest
 
-    cadena = ResultadosLaLigaProvider([_Fallo(), _Fallo()])
+    cadena = ProveedoresEncadenados([_Fallo(), _Fallo()])
     with pytest.raises(RuntimeError, match="caido"):
         cadena.resultados()
 
@@ -169,11 +160,11 @@ def test_fdo_sin_clave_no_disponible():
     import pytest
 
     with pytest.raises(RuntimeError, match="sin clave"):
-        FootballDataOrgResultsProvider(clave="").resultados()
+        FootballDataOrgResultsProvider(_SesionFDO(), "", Equipos()).resultados()
 
 
 def test_fdo_resultados_canonicos():
-    proveedor = FootballDataOrgResultsProvider(sesion=_SesionFDO(), clave="clave")
+    proveedor = FootballDataOrgResultsProvider(_SesionFDO(), "clave", Equipos())
     df = proveedor.resultados()
     assert list(df.columns) == [
         "temporada", "fecha_partido", "hora_inicio",
@@ -207,10 +198,39 @@ def test_fdo_los_20_equipos_tienen_correspondencia():
 
 def test_cadena_salta_si_devuelve_vacio():
     df = pd.DataFrame({"x": [3]})
-    cadena = ResultadosLaLigaProvider([_Exito(pd.DataFrame()), _Exito(df)])
+    cadena = ProveedoresEncadenados([_Exito(pd.DataFrame()), _Exito(df)])
     assert cadena.resultados() is df
 
 
 def test_cadena_vacio_en_todos_devuelve_vacio():
-    cadena = ResultadosLaLigaProvider([_Exito(pd.DataFrame()), _Exito(pd.DataFrame())])
+    cadena = ProveedoresEncadenados([_Exito(pd.DataFrame()), _Exito(pd.DataFrame())])
     assert cadena.resultados().empty
+
+
+def test_fdo_proximos_solo_los_no_jugados_y_normalizados():
+    class Sesion:
+        def get(self, url, headers=None, params=None, timeout=None):
+            assert params["status"] == "SCHEDULED,TIMED"
+            return _RespuestaFDO()
+
+    df = FootballDataOrgNextMatchesProvider(Sesion(), "clave", Equipos(), reloj("2026-08-01")).obtener_proximos()
+    assert list(df.columns) == ["fecha_partido", "equipo_local", "equipo_visitante"]
+    assert len(df) == 3  # el doble de la respuesta grabada no filtra por estado: lo hace la API
+    despues = FootballDataOrgNextMatchesProvider(Sesion(), "clave", Equipos(), reloj("2026-12-01")).obtener_proximos()
+    assert len(despues) == 1  # los que ya empezaron no son próximos
+    assert df.iloc[0]["equipo_local"] == "alaves"
+    assert FootballDataOrgNextMatchesProvider(Sesion(), "clave", Equipos(), reloj("2026-08-01")).obtener_proximos(1).shape[0] == 1
+
+
+def test_cadena_tambien_sirve_para_proximos():
+    class Proximos:
+        def __init__(self, df):
+            self._df = df
+
+        def obtener_proximos(self, limite=None):
+            if self._df is None:
+                raise RuntimeError("caido")
+            return self._df
+
+    df = pd.DataFrame({"x": [1]})
+    assert ProveedoresEncadenados([Proximos(None), Proximos(df)]).obtener_proximos(10) is df

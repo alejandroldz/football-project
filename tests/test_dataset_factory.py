@@ -1,23 +1,25 @@
 import pytest
 
 from football_project.dataset.factory import create_match_dataset_provider
+from football_project.dataset.providers.football_data import FootballDataMatchProvider
 from football_project.dataset.providers.mock import MockMatchDataProvider
+from football_project.dataset.providers.understat import UnderstatMatchProvider
+from football_project.dataset.scripts.equipos import Equipos
+
+
+def _crear(nombre):
+    return create_match_dataset_provider(nombre, object(), Equipos(), 2014)
 
 
 def test_create_mock_provider():
-    provider = create_match_dataset_provider(proveedor="mock")
-    assert isinstance(provider, MockMatchDataProvider)
+    assert isinstance(_crear("mock"), MockMatchDataProvider)
+
+
+def test_create_football_data_y_understat():
+    assert isinstance(_crear("football_data"), FootballDataMatchProvider)
+    assert isinstance(_crear("understat"), UnderstatMatchProvider)
 
 
 def test_create_unsupported_provider():
     with pytest.raises(ValueError, match="Unsupported provider"):
-        create_match_dataset_provider(proveedor="inexistente")
-
-
-def test_create_with_session():
-    import requests
-
-    sesion = requests.Session()
-    provider = create_match_dataset_provider(proveedor="mock", sesion=sesion)
-    assert isinstance(provider, MockMatchDataProvider)
-
+        _crear("inexistente")
