@@ -23,7 +23,9 @@ from common import (
     kpi_row,
     load_jornada,
     mark_seen,
+    mobile_nav,
     match_card,
+    match_key_of,
     num,
     page_header,
     section,
@@ -39,6 +41,7 @@ st.session_state.setdefault("analysis", {})
 st.session_state.setdefault("bets", {})
 
 topbar()
+mobile_nav(PAGE)
 
 data, error = load_jornada()
 if not data:
@@ -65,11 +68,7 @@ page_header(
 
 
 def match_key(item: dict) -> str:
-    return f"{item['local']}|{item['visitante']}|{str(item['fecha'])[:10]}"
-
-
-def match_label(item: dict) -> str:
-    return f"{team(item['local'])} vs {team(item['visitante'])} · {short_date(item['fecha'])}"
+    return match_key_of(item)
 
 
 @st.dialog("Análisis táctico", icon=":material/insights:")
@@ -173,8 +172,9 @@ for index, item in enumerate(partidos):
                 key=f"go_{key}",
                 width="stretch",
                 icon=":material/stadium:",
+                type="primary",
             ):
-                st.session_state["match_center_preselect"] = match_label(item)
+                st.session_state["match_center_preselect"] = key
                 st.switch_page("app_pages/partido.py")
         with b2:
             if st.button(

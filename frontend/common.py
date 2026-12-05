@@ -54,7 +54,6 @@ from components import (  # noqa: F401,E402
     counter,
     crest,
     crest_bg,
-    error_banner,
     form_pills,
     form_text,
     goals_detail_html,
@@ -65,19 +64,25 @@ from components import (  # noqa: F401,E402
     kv_list,
     mark_seen,
     match_card,
+    match_key_of,
+    match_pill,
+    mobile_nav,
     num,
     page_header,
     pct,
     prob_bars,
     section,
     short_date,
+    short_day,
     signed,
     team,
+    team_code,
     thousands,
     topbar,
     tri_bar,
     weekday,
 )
+from components import error_banner as _error_banner  # noqa: E402
 from charts import (  # noqa: F401,E402
     _axis,
     _base,
@@ -375,6 +380,23 @@ def clear_cache() -> None:
         load_goles,
     ):
         loader.clear()
+
+
+_retry_count = 0
+
+
+def error_banner(message: str | None = None) -> None:
+    """Aviso de error con botón de reintento (limpia caché y recarga)."""
+    global _retry_count
+    _error_banner(message)
+    _retry_count += 1
+    if st.button(
+        "Reintentar",
+        icon=":material/refresh:",
+        key=f"error_retry_{_retry_count}",
+    ):
+        clear_cache()
+        st.rerun()
 
 
 def analyze_match(local: str, visitante: str, fecha: str):

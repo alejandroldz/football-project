@@ -18,6 +18,7 @@ from common import (
     load_seasons,
     load_standings,
     mark_seen,
+    mobile_nav,
     page_header,
     section,
     team,
@@ -28,6 +29,7 @@ PAGE = "clasificacion"
 ANIM = anim_cls(PAGE)
 
 topbar()
+mobile_nav(PAGE)
 
 catalog, error = load_seasons()
 if not catalog:
@@ -56,12 +58,18 @@ header_left, header_right = st.columns([3, 1], vertical_alignment="bottom")
 with header_left:
     st.caption("Elige la temporada y cambia entre vista compacta y completa.")
 with header_right:
+    if "standings_season" not in st.session_state:
+        qp = st.query_params.get("temporada")
+        if qp in temporadas:
+            st.session_state["standings_season"] = qp
     season = st.selectbox(
         "Temporada",
         temporadas,
         label_visibility="collapsed",
         key="standings_season",
     )
+if st.query_params.get("temporada") != season:
+    st.query_params["temporada"] = season
 
 data, error = load_standings(season)
 if not data:
@@ -118,122 +126,129 @@ st.html(
     """
 )
 
-total_equipos = len(tabla)
-max_pts = max(int(tabla["puntos"].max()), 1)
+@st.fragment
+def tabla_y_carrera(tabla: pd.DataFrame, season: str) -> None:
+    total_equipos = len(tabla)
+    max_pts = max(int(tabla["puntos"].max()), 1)
 
+    def zona(pos: int) -> str:
+        if pos <= 4:
+            return "cl-z1"
+        if pos <= 6:
+            return "cl-z2"
+        if pos == 7:
+            return "cl-z3"
+        if pos > total_equipos - 3:
+            return "cl-z4"
+        return ""
 
-def zona(pos: int) -> str:
-    if pos <= 4:
-        return "cl-z1"
-    if pos <= 6:
-        return "cl-z2"
-    if pos == 7:
-        return "cl-z3"
-    if pos > total_equipos - 3:
-        return "cl-z4"
-    return ""
-
-
-vista = st.segmented_control(
-    "Vista de la tabla",
-    ["Compacta", "Completa"],
-    default="Compacta",
-    key="standings_view",
-    label_visibility="collapsed",
-)
-
-filas = [
-    '<div class="cl-row head"><span></span><span>Equipo</span>'
-    '<span class="cl-num">PJ</span><span>Pts</span><span class="cl-num hide-m">DG</span>'
-    '<span class="hide-m">Forma</span></div>'
-]
-for _, row in tabla.iterrows():
-    pos = int(row["posicion"])
-    dg = int(row["diferencia"])
-    dg_txt = f"+{dg}" if dg > 0 else str(dg)
-    pts = int(row["puntos"])
-    filas.append(
-        f'<div class="cl-row {zona(pos)}">'
-        f'<span class="cl-pos">{pos}</span>'
-        f'<span class="cl-team">{crest(row["equipo"], 26)}<span>{html.escape(team(row["equipo"]))}</span></span>'
-        f'<span class="cl-num">{int(row["partidos"])}</span>'
-        f'<span class="cl-pts"><b>{pts}</b><span class="bar"><i style="width:{pts / max_pts * 100:.1f}%"></i></span></span>'
-        f'<span class="cl-num hide-m">{dg_txt}</span>'
-        f'<span class="hide-m">{form_pills(row["forma"])}</span>'
-        "</div>"
-    )
-st.html(
-    f'<div class="{ANIM}" style="--i:1;"><div class="cl-table">' + "".join(filas) + "</div></div>"
-)
-st.caption(
-    "Borde izquierdo: Champions (1-4), Europa (5-6), Conference (7) y descenso "
-    "(últimos 3)."
-)
-
-if vista == "Completa":
-    st.write("")
-    display = pd.DataFrame(
-        {
-            "Pos": tabla["posicion"],
-            "Equipo": tabla["equipo"].apply(team),
-            "PJ": tabla["partidos"],
-            "G": tabla["ganados"],
-            "E": tabla["empatados"],
-            "P": tabla["perdidos"],
-            "GF": tabla["goles_favor"],
-            "GC": tabla["goles_contra"],
-            "DG": tabla["diferencia"],
-            "xG": tabla["xg_favor"],
-            "xGA": tabla["xg_contra"],
-            "Pts": tabla["puntos"],
-            "Elo": tabla["elo"],
-        }
-    )
-    st.dataframe(
-        display,
-        hide_index=True,
-        width="stretch",
-        height=min(720, 42 + len(display) * 35),
-        column_config={
-            "Pos": st.column_config.NumberColumn(width="small"),
-            "Equipo": st.column_config.TextColumn(width="medium"),
-            "xG": st.column_config.NumberColumn(format="%.2f"),
-            "xGA": st.column_config.NumberColumn(format="%.2f"),
-            "Elo": st.column_config.NumberColumn(format="%d"),
-        },
-    )
-
-st.write("")
-
-# ---------------------------------------------------------------------------
-# Carrera de la clasificación + bump chart
-# ---------------------------------------------------------------------------
-
-evolution, ev_error = load_evolution(season)
-if evolution and evolution.get("series"):
-    section("Carrera de la clasificación", "Mueve la jornada y mira quién mandaba")
-    jornada_sel = st.slider(
-        "Jornada",
-        1,
-        int(evolution["jornadas"]),
-        int(evolution["jornadas"]),
-        key="standings_race_round",
+    vista = st.segmented_control(
+        "Vista de la tabla",
+        ["Compacta", "Completa"],
+        default="Compacta",
+        key="standings_view",
         label_visibility="collapsed",
     )
-    chart_race(evolution["series"], jornada_sel, height=max(420, 24 * len(evolution["series"]) + 80))
+
+    filas = [
+        '<div class="cl-row head"><span></span><span>Equipo</span>'
+        '<span class="cl-num">PJ</span><span>Pts</span><span class="cl-num hide-m">DG</span>'
+        '<span class="hide-m">Forma</span></div>'
+    ]
+    for _, row in tabla.iterrows():
+        pos = int(row["posicion"])
+        dg = int(row["diferencia"])
+        dg_txt = f"+{dg}" if dg > 0 else str(dg)
+        pts = int(row["puntos"])
+        filas.append(
+            f'<div class="cl-row {zona(pos)}">'
+            f'<span class="cl-pos">{pos}</span>'
+            f'<span class="cl-team">{crest(row["equipo"], 26)}<span>{html.escape(team(row["equipo"]))}</span></span>'
+            f'<span class="cl-num">{int(row["partidos"])}</span>'
+            f'<span class="cl-pts"><b>{pts}</b><span class="bar"><i style="width:{pts / max_pts * 100:.1f}%"></i></span></span>'
+            f'<span class="cl-num hide-m">{dg_txt}</span>'
+            f'<span class="hide-m">{form_pills(row["forma"])}</span>'
+            "</div>"
+        )
+    st.html(
+        f'<div class="{ANIM}" style="--i:1;"><div class="cl-table">' + "".join(filas) + "</div></div>"
+    )
+    st.caption(
+        "Borde izquierdo: Champions (1-4), Europa (5-6), Conference (7) y descenso "
+        "(últimos 3)."
+    )
+
+    if vista == "Completa":
+        st.write("")
+        columnas = [
+            ("PJ", "partidos"), ("G", "ganados"), ("E", "empatados"), ("P", "perdidos"),
+            ("GF", "goles_favor"), ("GC", "goles_contra"), ("DG", "diferencia"),
+            ("xG", "xg_favor"), ("xGA", "xg_contra"), ("Pts", "puntos"), ("Elo", "elo"),
+        ]
+
+        def celda(clave: str, valor) -> str:
+            if clave in ("xg_favor", "xg_contra"):
+                return f"{float(valor):.2f}"
+            return str(int(valor))
+
+        head = (
+            '<tr><th class="stk">#</th><th class="stk2">Equipo</th>'
+            + "".join(f"<th>{etiqueta}</th>" for etiqueta, _ in columnas)
+            + "</tr>"
+        )
+        cuerpo = []
+        for _, row in tabla.iterrows():
+            celdas = "".join(
+                f'<td class="{"pts" if clave == "puntos" else ""}">{celda(clave, row[clave])}</td>'
+                for _, clave in columnas
+            )
+            cuerpo.append(
+                f'<tr><td class="stk">{int(row["posicion"])}</td>'
+                f'<td class="stk2"><span class="eq">{crest(row["equipo"], 22)}'
+                f'{html.escape(team(row["equipo"]))}</span></td>{celdas}</tr>'
+            )
+        st.html(
+            '<div class="lali-scroll"><table><thead>'
+            + head
+            + "</thead><tbody>"
+            + "".join(cuerpo)
+            + "</tbody></table></div>"
+        )
 
     st.write("")
-    section("El gusano", "Posición jornada a jornada; arriba se está mejor")
-    limit = st.segmented_control(
-        "Equipos a mostrar",
-        ["Top 6", "Top 10", "Todos"],
-        default="Top 10",
-        key="standings_evolution_limit",
-        label_visibility="collapsed",
-    )
-    take = {"Top 6": 6, "Top 10": 10, "Todos": None}.get(limit or "Top 10", 10)
-    chart_evolution(evolution["series"][:take], evolution["jornadas"], height=430)
-else:
-    st.caption("No se pudo cargar la evolución de esta temporada.")
+
+    # ------------------------------------------------------------------
+    # Carrera de la clasificación + bump chart
+    # ------------------------------------------------------------------
+
+    evolution, ev_error = load_evolution(season)
+    if evolution and evolution.get("series"):
+        section("Carrera de la clasificación", "Mueve la jornada y mira quién mandaba")
+        jornada_sel = st.slider(
+            "Jornada",
+            1,
+            int(evolution["jornadas"]),
+            int(evolution["jornadas"]),
+            key="standings_race_round",
+            label_visibility="collapsed",
+        )
+        chart_race(evolution["series"], jornada_sel, height=max(420, 24 * len(evolution["series"]) + 80))
+
+        st.write("")
+        section("El gusano", "Posición jornada a jornada; arriba se está mejor")
+        limit = st.segmented_control(
+            "Equipos a mostrar",
+            ["Top 6", "Top 10", "Todos"],
+            default="Top 10",
+            key="standings_evolution_limit",
+            label_visibility="collapsed",
+        )
+        take = {"Top 6": 6, "Top 10": 10, "Todos": None}.get(limit or "Top 10", 10)
+        chart_evolution(evolution["series"][:take], evolution["jornadas"], height=430)
+    else:
+        st.caption("No se pudo cargar la evolución de esta temporada.")
+
+
+tabla_y_carrera(tabla, season)
 
 mark_seen(PAGE)

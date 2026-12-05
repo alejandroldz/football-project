@@ -27,6 +27,9 @@ from common import (
     load_jornada,
     load_team,
     mark_seen,
+    match_key_of,
+    match_pill,
+    mobile_nav,
     num,
     pct,
     section,
@@ -44,6 +47,10 @@ st.session_state.setdefault("analysis", {})
 st.session_state.setdefault("bets", {})
 
 topbar()
+mobile_nav(PAGE)
+st.page_link(
+    "app_pages/jornada.py", label="Volver a Jornada", icon=":material/arrow_back:"
+)
 
 data, error = load_jornada()
 if not data:
@@ -57,15 +64,17 @@ if not partidos:
     mark_seen(PAGE)
     st.stop()
 
-options = {
-    f"{team(item['local'])} vs {team(item['visitante'])} · {short_date(item['fecha'])}": item
-    for item in partidos
-}
+options = {match_pill(item): item for item in partidos}
+by_key = {match_key_of(item): label for label, item in options.items()}
 labels = list(options)
 
 preseleccion = st.session_state.pop("match_center_preselect", None)
-if preseleccion in options:
-    st.session_state["match_center_pills"] = preseleccion
+if preseleccion in by_key:
+    st.session_state["match_center_pills"] = by_key[preseleccion]
+elif "match_center_pills" not in st.session_state:
+    qp = st.query_params.get("partido")
+    if qp in by_key:
+        st.session_state["match_center_pills"] = by_key[qp]
 
 selected = st.pills(
     "Partido",
@@ -80,7 +89,9 @@ item = options[selected]
 local = item["local"]
 visitante = item["visitante"]
 fecha = str(item["fecha"])[:10]
-key = f"{local}|{visitante}|{fecha}"
+key = match_key_of(item)
+if st.query_params.get("partido") != key:
+    st.query_params["partido"] = key
 
 prob_local = float(item.get("prob_local") or 0)
 prob_empate = float(item.get("prob_empate") or 0)

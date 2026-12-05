@@ -57,7 +57,58 @@
 
 /* --- Chrome de Streamlit fuera ------------------------------------------- */
 #MainMenu, footer, .stDeployButton { visibility: hidden !important; }
+[data-testid="stAppDeployButton"],
+[data-testid="stMainMenu"],
+[data-testid="stToolbarActions"] { display: none !important; }
 header[data-testid="stHeader"] { background: transparent !important; }
+
+/* --- Selección, foco y scrollbar ------------------------------------------- */
+::selection { background: rgba(163, 217, 158, 0.3); color: var(--text-1); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+* { scrollbar-width: thin; scrollbar-color: rgba(163, 217, 158, 0.35) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(163, 217, 158, 0.28); border-radius: 999px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* --- Números tabulares en datos --------------------------------------------- */
+[data-testid="stDataFrame"], [data-testid="stTable"], [data-testid="stMetricValue"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Nav superior: página activa resaltada ------------------------------------ */
+a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
+  color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}
+
+/* --- Pills: una fila con scroll horizontal, selección con acento ----------------- */
+[data-testid="stButtonGroup"] [role="radiogroup"] {
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+[data-testid="stButtonGroup"] [role="radiogroup"]::-webkit-scrollbar { display: none; }
+[data-testid="stButtonGroup"] [role="radiogroup"] button { flex: 0 0 auto; max-width: none; }
+[data-testid="stButtonGroup"] button { white-space: nowrap; }
+[data-testid="stButtonGroup"] button p,
+[data-testid="stButtonGroup"] button span { overflow: visible !important; text-overflow: clip !important; }
+[data-testid="stButtonGroup"] button[aria-checked="true"] {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+
+/* --- Topbar pegajosa con blur ---------------------------------------------------- */
+.st-key-lali-topbar {
+  position: sticky;
+  top: 56px;
+  z-index: 990;
+  background: rgba(9, 14, 11, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  margin: -0.5rem -1rem 0.5rem;
+  padding: 0 1rem;
+}
 
 /* --- Tipografía ------------------------------------------------------------ */
 .stApp h1, .stApp h2, .stApp h3 {
@@ -68,10 +119,10 @@ header[data-testid="stHeader"] { background: transparent !important; }
   font-variant-numeric: tabular-nums;
 }
 .lali-micro {
-  font-size: 11px;
-  letter-spacing: 0.18em;
+  font-size: 12px;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--text-3);
+  color: #8A9B8F;
   font-weight: 700;
 }
 
@@ -256,7 +307,10 @@ header[data-testid="stHeader"] { background: transparent !important; }
 /* --- Secciones -------------------------------------------------------------------- */
 .lali-section {
   display: flex; align-items: baseline; justify-content: space-between;
-  gap: 1rem; margin: 0.4rem 0 0.2rem;
+  gap: 1rem; margin: 2.2rem 0 0.9rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, var(--accent-soft), transparent 70%) 1;
 }
 .lali-section h3 {
   margin: 0;
@@ -462,6 +516,21 @@ header[data-testid="stHeader"] { background: transparent !important; }
 }
 .lali-kpi small { color: var(--text-2); font-size: 0.72rem; display: block; margin-top: 0.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* --- Barra inferior móvil ---------------------------------------------------- */
+.st-key-lali-mnav { display: none; }
+
+/* --- Tabla con scroll horizontal y columnas fijas ------------------------------ */
+.lali-scroll { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border-1); }
+.lali-scroll table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 0.8rem; color: var(--text-2); }
+.lali-scroll th, .lali-scroll td { padding: 0.42rem 0.7rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lali-scroll thead th { font-size: 0.64rem; letter-spacing: 0.12em; text-transform: uppercase; color: #8A9B8F; background: #0D1510; }
+.lali-scroll tbody tr { border-top: 1px solid var(--border-1); }
+.lali-scroll tbody tr:hover { background: rgba(163, 217, 158, 0.04); }
+.lali-scroll .stk { position: sticky; left: 0; background: #0C120E; z-index: 1; text-align: center; min-width: 2.4rem; }
+.lali-scroll .stk2 { position: sticky; left: 2.4rem; background: #0C120E; z-index: 1; text-align: left; min-width: 10rem; }
+.lali-scroll .eq { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--text-1); }
+.lali-scroll .pts { color: var(--text-1); font-weight: 800; }
+
 /* --- Botones ----------------------------------------------------------------------------------------- */
 .stButton button { transition: transform var(--d-fast) var(--ease-out); }
 .stButton button:active { transform: scale(0.97); }
@@ -520,6 +589,35 @@ header[data-testid="stHeader"] { background: transparent !important; }
   .lali-match-date { grid-column: 1 / -1; grid-row: 1; }
   .lali-kv div { flex-wrap: wrap; gap: .3rem; }
   .lali-topbar .lali-status span.lbl { display: none; }
+  .lali-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-testid="stMainBlockContainer"] { padding-bottom: 88px !important; }
+  .st-key-lali-mnav {
+    display: block;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 1001;
+    background: rgba(9, 14, 11, 0.92);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border-1);
+    padding: 0.2rem 0.4rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
+  }
+  .st-key-lali-mnav [data-testid="stHorizontalBlock"] { gap: 0.2rem; flex-wrap: nowrap; }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"] {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; padding: 0.3rem 0.1rem; border-radius: 10px;
+    font-size: 0.62rem; min-height: 44px;
+  }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"] p { margin: 0; font-size: 0.62rem; }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"][aria-current="page"] { color: var(--accent); }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"][aria-current="page"] svg { fill: var(--accent); }
+}
+
+/* --- Táctil: objetivos de al menos 36px --------------------------------------------------------------------- */
+@media (pointer: coarse) {
+  [data-testid="stButtonGroup"] button { min-height: 36px; }
+  [data-testid="stBaseButton-secondary"],
+  [data-testid="stBaseButton-primary"] { min-height: 38px; }
 }
 
 /* --- Movimiento reducido -------------------------------------------------------------------------------------- */

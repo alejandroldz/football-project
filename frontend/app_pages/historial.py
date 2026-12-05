@@ -14,6 +14,7 @@ from common import (
     kpi_row,
     load_history,
     mark_seen,
+    mobile_nav,
     match_card,
     page_header,
     team,
@@ -27,6 +28,7 @@ GOLES_LABELS = {"MAS_2_5": "Más de 2.5", "MENOS_2_5": "Menos de 2.5"}
 PAGE_SIZE = 30
 
 topbar()
+mobile_nav(PAGE)
 
 data, error = load_history()
 if not data:
@@ -69,6 +71,10 @@ st.write("")
 @st.fragment
 def lista_partidos() -> None:
     with st.container(horizontal=True, vertical_alignment="bottom"):
+        if "historial_search" not in st.session_state:
+            qp = st.query_params.get("q")
+            if qp:
+                st.session_state["historial_search"] = qp
         search = st.text_input(
             "Buscar equipo", placeholder="Buscar equipo…",
             label_visibility="collapsed", key="historial_search",
@@ -78,6 +84,10 @@ def lista_partidos() -> None:
             default="Todos",
             label_visibility="collapsed", key="historial_estado",
         )
+    if search and st.query_params.get("q") != search:
+        st.query_params["q"] = search
+    elif not search and "q" in st.query_params:
+        del st.query_params["q"]
 
     def visible(item: dict) -> bool:
         texto = f"{item['local']} {item['visitante']} {team(item['local'])} {team(item['visitante'])}".lower()

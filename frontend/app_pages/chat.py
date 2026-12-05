@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import streamlit as st
 
-from common import anim_cls, chat_agent, mark_seen, page_header, topbar
+from common import anim_cls, chat_agent, mark_seen, mobile_nav, page_header, topbar
 
 PAGE = "chat"
 ANIM = anim_cls(PAGE)
 
 topbar()
+mobile_nav(PAGE)
 
 st.session_state.setdefault("messages", [])
 
