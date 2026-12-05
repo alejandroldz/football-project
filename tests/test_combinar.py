@@ -111,6 +111,17 @@ def test_partido_aplazado_es_el_mismo_partido():
     df, cambios = combinar(existente, movido, marcador=SOBRESCRIBIR_MARCADOR)
     assert cambios is True and len(df) == 1
     assert df.iloc[0]["fecha_partido"] == pd.Timestamp("2026-12-20")
+    # La ligera también corrige la fecha: el calendario de la fuente manda, el marcador no.
     df, cambios = combinar(existente, movido, marcador=CONSERVAR_MARCADOR)
-    assert cambios is False and len(df) == 1
-    assert df.iloc[0]["fecha_partido"] == pd.Timestamp("2026-11-29")
+    assert cambios is True and len(df) == 1
+    assert df.iloc[0]["fecha_partido"] == pd.Timestamp("2026-12-20")
+
+
+def test_la_hora_aplazada_se_corrige_con_cualquier_politica_y_el_marcador_se_conserva():
+    existente = pd.DataFrame([_base(hora_inicio="18:30", goles_local=1, goles_visitante=0)])
+    fuente = pd.DataFrame([_base(hora_inicio="21:00", goles_local=3, goles_visitante=3)])
+    for politica in (CONSERVAR_MARCADOR, SOBRESCRIBIR_MARCADOR):
+        df, cambios = combinar(existente, fuente, marcador=politica)
+        assert cambios is True and df.iloc[0]["hora_inicio"] == "21:00"
+    df, _ = combinar(existente, fuente, marcador=CONSERVAR_MARCADOR)
+    assert (df.iloc[0]["goles_local"], df.iloc[0]["goles_visitante"]) == (1, 0)

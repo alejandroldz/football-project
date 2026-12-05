@@ -1,5 +1,4 @@
 import argparse
-import pandas as pd
 
 
 
@@ -34,23 +33,13 @@ def main() -> None:
     opciones = argumentos()
 
     datos = create_datos()
-    despues_de = None
-
-    try:
-        df_feat = datos.features.get_all()
-    except FileNotFoundError:
-        df_feat = None
-
-    if df_feat is not None and "fecha_partido" in df_feat.columns:
-        despues_de = pd.to_datetime(df_feat["fecha_partido"], errors="coerce").max()
-
     proveedores = crear_proveedores(datos, True)
     NextMatchesGenerator(
         proveedores.proximos,
         datos.proximos,
         historico=datos.raw,
         proveedor_cuotas=proveedores.cuotas,
-    ).generar(limite=opciones.limite, despues_de=despues_de)
+    ).generar(limite=opciones.limite)
 
 
 if __name__ == "__main__":

@@ -142,7 +142,7 @@ def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(monkeypatch):
     entrenador_goles = Mock()
     monkeypatch.setattr(goals_trainer, 'Trainer', entrenador_goles)
 
-    def fixtures(self, limite=None, despues_de=None):
+    def fixtures(self, limite=None):
         datos.proximos.save(pd.DataFrame({'feature': [1]}))
     monkeypatch.setattr(next_matches_generator.NextMatchesGenerator, 'generar', fixtures)
     model = Mock()

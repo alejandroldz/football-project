@@ -20,10 +20,9 @@ def test_argumentos_with_limite(monkeypatch):
 def test_main_monkeypatched(monkeypatch, tmp_path):
     called = {}
 
-    def fake_generar(self, limite=None, despues_de=None):
+    def fake_generar(self, limite=None):
         called["generar"] = True
         called["limite"] = limite
-        called["despues_de"] = despues_de
         return tmp_path / "next_matches.csv"
 
     from tests.fakes import proveedores
@@ -43,8 +42,8 @@ def test_main_monkeypatched(monkeypatch, tmp_path):
         def __init__(self, proveedor, repositorio, historico=None, proveedor_cuotas=None):
             pass
 
-        def generar(self, limite=None, despues_de=None):
-            return fake_generar(self, limite, despues_de)
+        def generar(self, limite=None):
+            return fake_generar(self, limite)
 
     monkeypatch.setattr(
         "football_project.next_matches.main.NextMatchesGenerator", FakeGenerator

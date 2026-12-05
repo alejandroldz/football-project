@@ -114,18 +114,12 @@ def update(completo, datos, proveedores):
     _entrenar_goles(repository, changed and completo, len(data), datos.modelo)
     log.info('3/4 Próximos partidos con histórico actualizado')
 
-    despues_de = None
-
-    if "fecha_partido" in features_data.columns:
-        despues_de = pd.to_datetime(features_data["fecha_partido"], errors="coerce").max()
-
     upcoming = datos.proximos
     generar_next_matches(
         proveedores.proximos,
         PROXIMOS_PARTIDOS,
         upcoming,
         raw_repository,
-        despues_de=despues_de,
         proveedor_cuotas=proveedores.cuotas,
     )
     fixtures = upcoming.get()

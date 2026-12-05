@@ -24,7 +24,8 @@ def combinar(
     """Combina el histórico con partidos de otra fuente. Devuelve (df, hubo_cambios).
 
     - Un partido nuevo (fecha + equipos no vistos) se añade.
-    - Un partido existente solo rellena las columnas que están vacías.
+    - Un partido existente solo rellena las columnas que están vacías, salvo la fecha y la
+      hora de inicio: si la fuente las trae distintas (partido aplazado), se corrigen.
     - Si el marcador ya guardado difiere, la política `marcador` decide:
       SOBRESCRIBIR_MARCADOR hace prevalecer el nuevo (fuente de referencia) y
       lo registra; CONSERVAR_MARCADOR conserva el guardado.
@@ -54,15 +55,19 @@ def combinar(
             cambios = True
             continue
 
-        # Mismo partido con otra fecha (aplazado): manda la fuente solo si es la de referencia.
+        # Mismo partido con otra fecha u hora (aplazado): el calendario de la fuente manda,
+        # con cualquier política de marcador.
         if existente.at[i, "fecha_partido"] != fila.fecha_partido:
-            if marcador == SOBRESCRIBIR_MARCADOR:
-                log.info("Fecha corregida %s %s-%s: %s -> %s", clave[0], clave[1], clave[2],
-                         existente.at[i, "fecha_partido"].date(), fila.fecha_partido.date())
-                existente.at[i, "fecha_partido"] = fila.fecha_partido
-                cambios = True
-            else:
-                log.warning("Fecha distinta %s %s-%s; se conserva la guardada", clave[0], clave[1], clave[2])
+            log.info("Fecha corregida %s %s-%s: %s -> %s", clave[0], clave[1], clave[2],
+                     existente.at[i, "fecha_partido"].date(), fila.fecha_partido.date())
+            existente.at[i, "fecha_partido"] = fila.fecha_partido
+            cambios = True
+        hora = getattr(fila, "hora_inicio", None)
+        if hora is not None and not pd.isna(hora) and str(existente.at[i, "hora_inicio"]) != str(hora):
+            log.info("Hora corregida %s %s-%s: %s -> %s", clave[0], clave[1], clave[2],
+                     existente.at[i, "hora_inicio"], hora)
+            existente.at[i, "hora_inicio"] = hora
+            cambios = True
 
         # El marcador se trata como una unidad: los dos goles a la vez.
         if all(columna in nuevos.columns for columna in MARCADOR):
