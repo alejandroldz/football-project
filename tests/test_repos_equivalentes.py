@@ -12,8 +12,9 @@ from football_project.pipeline import actualizar_datos
 from tests.fakes import proveedores
 from football_project.repositories.datos import Datos
 from football_project.repositories.factory import create_medio
-from football_project.repositories.modelos import CARPETAS
-from football_project.repositories import ficheros, objetos_r2
+from football_project.repositories.ids_modelos import CARPETAS
+from football_project.repositories.implementations.csv import ficheros
+from football_project.repositories.implementations.r2 import objetos as objetos_r2
 from tests.fakes import FakeR2
 
 REAL = pd.read_csv("data/raw/laliga.csv").tail(1500).reset_index(drop=True)
@@ -227,7 +228,7 @@ def test_r2_repository_real_con_cliente_s3_simulado(monkeypatch):
     import boto3
     from botocore.exceptions import ClientError
 
-    from football_project.repositories.r2_client import R2Client
+    from football_project.repositories.implementations.r2.cliente import R2Client
 
     class S3:
         def __init__(self):
@@ -300,7 +301,7 @@ def test_entrenar_guardar_y_predecir_en_todos_los_almacenes(medio, goles_entrena
 
 
 def test_las_quince_clases_implementan_todos_los_metodos_de_su_interfaz(tmp_path):
-    from football_project.repositories import folder, memory, r2
+    from football_project.repositories.implementations import csv, memory, r2
     from football_project.repositories.interfaces.match_repository import MatchRepository
     from football_project.repositories.interfaces.model_repository import ModelRepository
     from football_project.repositories.interfaces.next_matches_repository import NextMatchesRepository
@@ -313,9 +314,9 @@ def test_las_quince_clases_implementan_todos_los_metodos_de_su_interfaz(tmp_path
         "StateRepository": StateRepository, "ModelRepository": ModelRepository,
     }
     clases = 0
-    for modulo in (folder, r2, memory):
+    for modulo in (csv, r2, memory):
         for nombre, interfaz in interfaces.items():
-            clase = next(c for n, c in vars(modulo).items() if n.endswith(nombre) and isinstance(c, type) and c.__module__ == modulo.__name__)
+            clase = next(c for n, c in vars(modulo).items() if n.endswith(nombre) and isinstance(c, type) and c.__module__.startswith(modulo.__name__))
             assert interfaz in clase.__bases__, nombre
             metodos = [m for m, v in vars(interfaz).items() if callable(v) and not m.startswith("_")]
             assert metodos

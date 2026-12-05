@@ -68,7 +68,7 @@ def test_snapshot_round_trip_and_recovery_after_a_day(tmp_path):
 
 
 def test_factory_selects_r2_store(monkeypatch):
-    from football_project.repositories.r2 import R2MatchRepository
+    from football_project.repositories.implementations.r2 import R2MatchRepository
 
     monkeypatch.setattr(factory, "R2Client", MemoryR2)
     monkeypatch.setattr(factory.DatabaseConfig, "PROVIDER", "r2")

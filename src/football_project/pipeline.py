@@ -11,7 +11,7 @@ import tempfile
 
 import pandas as pd
 
-from football_project.repositories.modelos import (
+from football_project.repositories.ids_modelos import (
     MODELO_1X2,
     MODELO_1X2_SIN_CUOTAS,
     MODELO_GOLES,
