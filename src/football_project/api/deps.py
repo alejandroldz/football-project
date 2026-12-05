@@ -1,19 +1,15 @@
-from functools import lru_cache
-
-import requests
 from fastapi import Depends, HTTPException, Request
 
-from football_project.composicion import ahora_utc, crear_calendario, hoy_madrid
+from football_project.composicion import hoy_madrid
 
 from football_project.ml_1x2.predictor import cargar_predictor
 from football_project.ml_goals.predictor import cargar_predictor as cargar_predictor_goles
 from football_project.repositories.ids_modelos import MODELO_1X2, MODELO_GOLES
 
 
-@lru_cache(maxsize=1)
-def get_calendario():
-    """Calendario completo de la temporada (para la simulación de la liga)."""
-    return crear_calendario(requests.Session(), ahora_utc)
+def get_calendario(request: Request):
+    """Calendario completo de la temporada (para la simulación de la liga), compuesto en api/main."""
+    return request.app.state.calendario
 
 
 def get_hoy():

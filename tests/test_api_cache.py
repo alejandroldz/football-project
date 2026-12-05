@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import pandas as pd
 from fastapi.testclient import TestClient
 
-from football_project.analitica import cache
+from football_project.analitica.cache import Cache
 from football_project.api import deps
 from tests.fakes import app_de_prueba
 from tests.memoria import datos_en_memoria
@@ -22,6 +22,7 @@ def repo(tmp_path):
 
 
 def test_cache_hits_and_csv_change(tmp_path, monkeypatch):
+    cache = Cache()
     repository, frame = repo(tmp_path)
     path = tmp_path / 'matches.csv'
     original = repository.get_all
@@ -37,6 +38,7 @@ def test_cache_hits_and_csv_change(tmp_path, monkeypatch):
 
 
 def test_returned_summary_is_not_mutable_cache(tmp_path):
+    cache = Cache()
     repository, _ = repo(tmp_path)
     cache.summary(repository, 'seasons')['temporadas'].clear()
     assert cache.summary(repository, 'seasons')['temporadas']
