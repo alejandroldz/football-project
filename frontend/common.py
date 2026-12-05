@@ -69,6 +69,7 @@ from components import (  # noqa: F401,E402
     mobile_nav,
     num,
     page_header,
+    page_skeleton,
     pct,
     prob_bars,
     section,

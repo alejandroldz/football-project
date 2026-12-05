@@ -31,6 +31,7 @@ from common import (
     match_pill,
     mobile_nav,
     num,
+    page_skeleton,
     pct,
     section,
     stream_out,
@@ -53,7 +54,9 @@ st.page_link(
     "app_pages/jornada.py", label="Volver a Jornada", icon=":material/arrow_back:"
 )
 
+_skel = page_skeleton()
 data, error = load_jornada()
+_skel.empty()
 if not data:
     error_banner(error)
     mark_seen(PAGE)

@@ -17,6 +17,7 @@ from common import (
     mobile_nav,
     match_card,
     page_header,
+    page_skeleton,
     team,
     topbar,
 )
@@ -30,7 +31,9 @@ PAGE_SIZE = 30
 topbar()
 mobile_nav(PAGE)
 
+_skel = page_skeleton()
 data, error = load_history()
+_skel.empty()
 if not data:
     error_banner(error)
     mark_seen(PAGE)

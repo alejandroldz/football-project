@@ -28,6 +28,7 @@ from common import (
     match_key_of,
     num,
     page_header,
+    page_skeleton,
     section,
     stream_out,
     short_date,
@@ -44,7 +45,9 @@ st.session_state.setdefault("bets", {})
 topbar()
 mobile_nav(PAGE)
 
+_skel = page_skeleton()
 data, error = load_jornada()
+_skel.empty()
 if not data:
     error_banner(error)
     mark_seen(PAGE)
