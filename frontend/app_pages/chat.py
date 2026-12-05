@@ -26,7 +26,12 @@ page_header(
 st.write("")
 
 for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
+    avatar = (
+        ":material/psychology:"
+        if message["role"] == "assistant"
+        else ":material/sports_soccer:"
+    )
+    with st.chat_message(message["role"], avatar=avatar):
         st.markdown(message["content"])
 
 prompt: str | None = None
@@ -53,12 +58,18 @@ if typed:
 
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar=":material/sports_soccer:"):
         st.write(prompt)
 
-    with st.chat_message("assistant"):
-        with st.spinner("Consultando el histórico y el modelo…"):
-            response, failure = chat_agent(st.session_state.messages)
+    with st.chat_message("assistant", avatar=":material/psychology:"):
+        thinking = st.empty()
+        thinking.html(
+            '<div class="lali-typing"><i></i><i></i><i></i>'
+            '<span class="lali-muted" style="font-size:.78rem;margin-left:.4rem;">'
+            "Consultando el histórico y el modelo…</span></div>"
+        )
+        response, failure = chat_agent(st.session_state.messages)
+        thinking.empty()
         if response:
             texto = response.get("response", "") if isinstance(response, dict) else str(response)
             st.markdown(texto)

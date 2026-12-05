@@ -362,11 +362,6 @@ def chart_radar(
     height: int = 360,
     alt: str = "",
 ) -> None:
-    # Sin xG: se descartan las dimensiones de goles esperados en todos los radares.
-    keep = [i for i, lab in enumerate(labels) if "xg" not in str(lab).lower()]
-    if len(keep) < len(labels):
-        labels = [labels[i] for i in keep]
-        series = {name: [vals[i] for i in keep] for name, vals in series.items()}
     option = {
         "backgroundColor": "transparent",
         "textStyle": {"color": TEXT, "fontFamily": "Inter"},

@@ -376,6 +376,25 @@ def crest(name: str | None, size: int = 46) -> str:
     )
 
 
+def crest_bg(name: str | None, size: int = 340, side: str = "right", hover: bool = False) -> str:
+    """Escudo gigante de fondo, animado y apenas visible (marca de agua).
+
+    Sin archivo no devuelve nada: el diseño no cambia. El contenedor padre
+    debe tener position:relative y overflow:hidden (lo tienen .lali-hero,
+    .lali-match y la tarjeta de líder). Con hover=True solo aparece al pasar
+    el ratón por encima de la tarjeta.
+    """
+    img = _crest_b64(name)
+    if not img:
+        return ""
+    pos = "right:-4%;" if side == "right" else "left:-4%;"
+    cls = "lali-crest-bg lali-crest-bg-hover" if hover else "lali-crest-bg"
+    return (
+        f'<img src="data:image/png;base64,{img}" alt="" aria-hidden="true" '
+        f'class="{cls}" style="width:{size}px;height:{size}px;{pos}"/>'
+    )
+
+
 def form_pills(forma: Iterable[str] | None) -> str:
     items = []
     for result in list(forma or [])[-5:]:
@@ -529,6 +548,7 @@ def match_card(
     details = kv_list(meta) if meta else ""
     return f"""
     <div class="lali-match {anim}"{_idx(i)}>
+      {crest_bg(local, 260, hover=True)}
       <div class="lali-match-header" style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;">
         <div class="lali-match-team" style="display:flex;align-items:center;gap:.55rem;">
           {crest(local, 34)}

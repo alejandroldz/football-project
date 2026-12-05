@@ -288,8 +288,78 @@ header[data-testid="stHeader"] { background: transparent !important; }
   to { opacity: 1; transform: scale(1) rotate(0deg); }
 }
 
+/* --- Escudo de fondo (marca de agua animada) --------------------------------- */
+.lali-crest-bg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.07;
+  filter: blur(2px) saturate(1.05);
+  -webkit-mask-image: radial-gradient(circle at center, black 35%, transparent 68%);
+  mask-image: radial-gradient(circle at center, black 35%, transparent 68%);
+  pointer-events: none;
+  user-select: none;
+  animation: crest-drift 26s ease-in-out infinite alternate;
+}
+@keyframes crest-drift {
+  from { transform: translateY(-52%) rotate(-4deg) scale(1); }
+  to { transform: translateY(-48%) rotate(5deg) scale(1.07); }
+}
+.lali-match .lali-crest-bg-hover { opacity: 0; transition: opacity var(--d-med) var(--ease-out); }
+.lali-match:hover .lali-crest-bg-hover { opacity: 0.08; }
+
+/* --- Chat del analista ------------------------------------------------------ */
+[data-testid="stChatMessage"] {
+  border: 1px solid var(--border-1);
+  border-radius: 18px;
+  padding: .85rem 1.1rem;
+  margin-bottom: .55rem;
+  background: linear-gradient(160deg, rgba(18, 28, 21, 0.62), rgba(9, 14, 10, 0.68));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: lali-in var(--d-med) var(--ease-out) both;
+}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+  border-color: var(--border-accent);
+  background: linear-gradient(160deg, rgba(163, 217, 158, 0.10), rgba(9, 14, 10, 0.68));
+}
+[data-testid="stChatMessageAvatarAssistant"] {
+  background: linear-gradient(145deg, #E4F9E5, var(--accent)) !important;
+  border-radius: 12px !important;
+}
+.lali-typing { display: inline-flex; gap: .35rem; align-items: center; padding: .3rem 0; }
+.lali-typing i {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+  animation: typing-bounce 1.2s var(--ease-io) infinite;
+}
+.lali-typing i:nth-child(2) { animation-delay: .15s; }
+.lali-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: .35; }
+  30% { transform: translateY(-5px); opacity: 1; }
+}
+
+/* --- Salidas de IA (diálogos de análisis y apuestas) ------------------------- */
+.ai-head {
+  display: flex; align-items: center; justify-content: center; gap: .7rem;
+  padding: .7rem .9rem; margin-bottom: .8rem;
+  border: 1px solid var(--border-accent); border-radius: 16px;
+  background: linear-gradient(160deg, rgba(163, 217, 158, 0.10), rgba(9, 14, 10, 0.5));
+  font-family: var(--font-display); font-weight: 700; text-transform: uppercase;
+  letter-spacing: .04em; color: var(--text-1);
+}
+[data-testid="stDialog"] .stMarkdown h2,
+[data-testid="stDialog"] .stMarkdown h3,
+[data-testid="stDialog"] .stMarkdown h4 {
+  color: var(--accent); font-family: var(--font-display); letter-spacing: .03em;
+}
+[data-testid="stDialog"] .stMarkdown strong { color: var(--text-1); }
+[data-testid="stDialog"] .stMarkdown li::marker { color: var(--accent); }
+
 /* --- Tarjetas ------------------------------------------------------------------------ */
 .lali-match {
+  position: relative;
+  overflow: hidden;
   border: 1px solid var(--border-1);
   border-radius: 18px;
   padding: 1rem 1.1rem;
@@ -463,6 +533,7 @@ header[data-testid="stHeader"] { background: transparent !important; }
   .stApp::before { display: none; }
   .lali-in, .lali-anim .lali-track i, .lali-anim .lali-tri i,
   .lali-count, .lali-dot-ok, .lali-skel, .lali-msg,
+  .lali-crest img, .lali-crest-bg,
   .lali-loading-card .mark {
     animation: none !important;
   }

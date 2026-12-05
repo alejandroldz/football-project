@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from common import (
+    BLUE,
     OUTCOME_LABELS,
     PRIMARY,
     analyze_match,
@@ -13,9 +14,12 @@ from common import (
     best_probability,
     bets_match,
     chart_donut,
+    chart_grouped_bars,
     chart_probabilities,
     chart_ranking,
+    crest,
     error_banner,
+    initials,
     kpi_row,
     load_jornada,
     mark_seen,
@@ -81,7 +85,14 @@ def analysis_dialog(item: dict) -> None:
         else:
             st.error(f"No se pudo generar el análisis: {failure}")
             return
-    st.write(st.session_state.analysis[key])
+    st.html(
+        '<div class="ai-head">'
+        + crest(item["local"], 30)
+        + f"<span>{team(item['local'])} vs {team(item['visitante'])}</span>"
+        + crest(item["visitante"], 30)
+        + "</div>"
+    )
+    st.markdown(st.session_state.analysis[key])
 
 
 @st.dialog("Estrategia de apuestas", icon=":material/attach_money:")
@@ -97,7 +108,14 @@ def bets_dialog(item: dict) -> None:
         else:
             st.error(f"No se pudo generar la estrategia: {failure}")
             return
-    st.write(st.session_state.bets[key])
+    st.html(
+        '<div class="ai-head">'
+        + crest(item["local"], 30)
+        + f"<span>{team(item['local'])} vs {team(item['visitante'])}</span>"
+        + crest(item["visitante"], 30)
+        + "</div>"
+    )
+    st.markdown(st.session_state.bets[key])
 
 
 # ---------------------------------------------------------------------------
@@ -137,6 +155,10 @@ for index, item in enumerate(partidos):
                     (
                         "Racha",
                         f"{item.get('racha_local') or '—'} · {item.get('racha_visitante') or '—'}",
+                    ),
+                    (
+                        "xG últimos 5",
+                        f"{num(item.get('xg_local'))} · {num(item.get('xg_visitante'))}",
                     ),
                 ],
                 extra=extra,
@@ -245,5 +267,29 @@ with st.expander("Vista de la jornada", icon=":material/bar_chart:"):
         "Confianza: probabilidad del resultado más probable; no es una medida "
         "de acierto garantizado, sino de separación entre clases."
     )
+
+    st.write("")
+
+    xg_rows = [
+        {
+            "partido": f"{initials(item['local'])}–{initials(item['visitante'])}",
+            "xG local": item.get("xg_local") or 0,
+            "xG visitante": item.get("xg_visitante") or 0,
+        }
+        for item in partidos
+    ]
+    if xg_rows:
+        section("xG de la jornada", "Goles esperados (últimos 5) de local y visitante")
+        chart_grouped_bars(
+            pd.DataFrame(xg_rows),
+            "partido",
+            ["xG local", "xG visitante"],
+            colors=(PRIMARY, BLUE),
+            height=min(460, 90 + len(xg_rows) * 36),
+            suffix="",
+            labels=False,
+            alt="xG de local y visitante en cada partido de la jornada",
+        )
+        st.caption("Códigos del eje X: iniciales del equipo local y del visitante.")
 
 mark_seen(PAGE)

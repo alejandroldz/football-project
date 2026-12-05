@@ -18,6 +18,7 @@ from common import (
     chart_line,
     chart_radar,
     crest,
+    crest_bg,
     error_banner,
     form_pills,
     kv_list,
@@ -98,6 +99,8 @@ hora = f" · {html.escape(str(item['hora']))}" if item.get("hora") else ""
 st.html(
     f"""
     <div class="lali-hero {ANIM}" style="padding:1.8rem 2rem;">
+      {crest_bg(local, 380)}
+      {crest_bg(visitante, 380, side="left")}
       <div class="lali-eyebrow">Centro de partido</div>
       <div class="lali-versus">
         <div style="display:flex;align-items:center;gap:.8rem;min-width:0;">
@@ -158,13 +161,14 @@ with left:
     else:
         st.caption("No se pudieron cargar los perfiles de ambos equipos.")
 with right:
-    def comp_kv(profile, elo, racha):
+    def comp_kv(profile, elo, racha, xg):
         return kv_list(
             [
                 ("Posición", f"#{profile['resumen']['posicion']}" if profile else "—"),
                 ("Puntos", profile["resumen"]["puntos"] if profile else "—"),
                 ("Pts/partido", num(profile["resumen"]["puntos_por_partido"]) if profile else "—"),
                 ("Elo", num(elo, 0)),
+                ("xG (5)", num(xg)),
                 ("Racha", racha or "—"),
             ]
         )
@@ -174,7 +178,7 @@ with right:
         st.html(
             f'<div class="lali-match"><div style="display:flex;align-items:center;gap:.5rem;'
             f'margin-bottom:.4rem;">{crest(local, 32)}<span class="lali-strong">'
-            f"{team(local)}</span></div>{comp_kv(local_profile, item.get('elo_local'), item.get('racha_local'))}"
+            f"{team(local)}</span></div>{comp_kv(local_profile, item.get('elo_local'), item.get('racha_local'), item.get('xg_local'))}"
             + (
                 f'<div style="margin-top:.55rem;">{form_pills(local_profile["forma"])}</div>'
                 if local_profile
@@ -186,7 +190,7 @@ with right:
         st.html(
             f'<div class="lali-match"><div style="display:flex;align-items:center;gap:.5rem;'
             f'margin-bottom:.4rem;">{crest(visitante, 32)}<span class="lali-strong">'
-            f"{team(visitante)}</span></div>{comp_kv(visitante_profile, item.get('elo_visitante'), item.get('racha_visitante'))}"
+            f"{team(visitante)}</span></div>{comp_kv(visitante_profile, item.get('elo_visitante'), item.get('racha_visitante'), item.get('xg_visitante'))}"
             + (
                 f'<div style="margin-top:.55rem;">{form_pills(visitante_profile["forma"])}</div>'
                 if visitante_profile
@@ -310,7 +314,14 @@ def analysis_dialog() -> None:
         else:
             st.error(f"No se pudo generar el análisis: {failure}")
             return
-    st.write(st.session_state.analysis[key])
+    st.html(
+        '<div class="ai-head">'
+        + crest(local, 30)
+        + f"<span>{team(local)} vs {team(visitante)}</span>"
+        + crest(visitante, 30)
+        + "</div>"
+    )
+    st.markdown(st.session_state.analysis[key])
 
 
 @st.dialog("Estrategia de apuestas", icon=":material/attach_money:")
@@ -323,7 +334,14 @@ def bets_dialog() -> None:
         else:
             st.error(f"No se pudo generar la estrategia: {failure}")
             return
-    st.write(st.session_state.bets[key])
+    st.html(
+        '<div class="ai-head">'
+        + crest(local, 30)
+        + f"<span>{team(local)} vs {team(visitante)}</span>"
+        + crest(visitante, 30)
+        + "</div>"
+    )
+    st.markdown(st.session_state.bets[key])
 
 
 b1, b2 = st.columns(2)
