@@ -38,6 +38,12 @@ for message in st.session_state.messages:
 
 prompt: str | None = None
 
+# Llegada desde "Preguntar sobre este partido": pregunta prellenada por URL.
+pregunta_url = st.query_params.get("pregunta")
+if pregunta_url:
+    st.query_params.clear()
+    prompt = pregunta_url
+
 if not st.session_state.messages:
     suggestions = {
         ":blue[:material/help:] ¿Cómo llega el Real Madrid?": "¿Cómo llega el Real Madrid a su próximo partido?",
