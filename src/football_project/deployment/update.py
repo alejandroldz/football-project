@@ -2,7 +2,7 @@
 
 Decide el modo: completo (descarga football-data y reentrena) cada
 DIAS_REENTRENO días desde la última completa, o si FORCE_FULL=true;
-ligero (solo resultados y predicciones al día) el resto de días.
+ligero (solo pasa al historial los partidos jugados) el resto de días.
 """
 import json
 import logging

@@ -13,8 +13,6 @@ from tempfile import TemporaryDirectory
 from dotenv import load_dotenv
 
 from football_project.cache_config import CACHE_VERSION_PATH
-from football_project.dataset.config import DatasetConfig
-from football_project.dataset.descargar_laliga import hay_resultados_nuevos
 from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
 from football_project.deployment.update import toca_completo
 from football_project.repositories.providers.r2 import R2Repository
@@ -53,20 +51,6 @@ def _cambios(nuevo: Path, viejo: Path) -> list:
             if path.is_file() and not (nuevo / path.relative_to(viejo)).exists():
                 cambios.append(path.relative_to(viejo))
     return cambios
-
-
-def _hay_que_actualizar(root: Path, completa: bool) -> bool:
-    """Pre-chequeo barato de la ligera (1 llamada): sin marcadores nuevos no
-    se copia nada, no se para la API ni se lanza el worker. Si el chequeo
-    falla se considera que no hay novedades y se reintenta en el próximo
-    ciclo: la API nunca se para por un error del chequeo."""
-    if completa:
-        return True
-    try:
-        return hay_resultados_nuevos(root / DatasetConfig.OUTPUT_RAW)
-    except Exception:
-        logger.exception("No se pudo comprobar si hay resultados nuevos")
-        return False
 
 
 def stop(process):
@@ -176,9 +160,10 @@ def main():
                         if completa_en_curso:
                             close_maintenance()
                             start_web(prefix)
-                        else:
-                            # La API se paró al empezar la ligera: se arranca
-                            # siempre, haya cambios o no.
+                        elif cambios:
+                            # Ligera con novedades: la web sigue en pie y solo
+                            # la API se reinicia (segundos) con los datos nuevos.
+                            stop(api)
                             api = start_api(current, prefix)
                 elif store and now >= next_check:
                     next_check = now + POLL_SECONDS
@@ -198,20 +183,12 @@ def main():
                                 os.getenv("FORCE_FULL", "").lower() == "true"
                                 or toca_completo(current)
                             )
-                            if not _hay_que_actualizar(current, completa_en_curso):
-                                proxima_actualizacion = now + intervalo_ligero
-                                continue
                             shutil.rmtree(staging, ignore_errors=True)
                             shutil.copytree(current, staging)
                             if completa_en_curso:
                                 # Solo la completa (reentrena) libera la web y sirve el aviso.
                                 stop_web()
                                 maintenance = Maintenance(port, read_duration(current))
-                            else:
-                                # Ligera: Streamlit sigue vivo; se para solo la
-                                # API para que el worker quepa en los 512 MB.
-                                stop(api)
-                                api = None
                             worker = start(
                                 "football_project.deployment.update", cwd=staging,
                                 env={
@@ -227,10 +204,7 @@ def main():
                         proxima_actualizacion = now + RETRY_SECONDS
                         if worker is None and api is None:
                             close_maintenance()
-                            if frontend is None:
-                                start_web(store.prefix(base))
-                            else:
-                                api = start_api(current, store.prefix(base))
+                            start_web(store.prefix(base))
                 time.sleep(2)
             raise RuntimeError("Se detuvo la API o el frontend")
         finally:
