@@ -14,7 +14,7 @@ def test_csv_repository_empty_file_raises(tmp_path):
     path = tmp_path / "empty.csv"
     path.write_text("a,b\n", encoding="utf-8")
     repo = match_repo(path)
-    with pytest.raises(ValueError, match="is empty"):
+    with pytest.raises(FileNotFoundError, match="no data"):
         repo.get_all()
 
 
