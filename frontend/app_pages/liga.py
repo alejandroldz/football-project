@@ -129,16 +129,16 @@ with left:
             f"""
             <div class="lali-match {ANIM}" style="--i:1;padding:1.2rem 1.3rem;height:100%;">
               <div class="lali-micro">Partido de la jornada</div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin:.7rem 0 .2rem;">
-                <div style="display:flex;align-items:center;gap:.55rem;min-width:0;">
+              <div class="lali-feat-row" style="display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin:.7rem 0 .2rem;">
+                <div class="lali-feat-team" style="display:flex;align-items:center;gap:.55rem;min-width:0;">
                   {crest(destacado['local'], 40)}
                   <span class="lali-strong" style="font-size:1.02rem;">{html.escape(team(destacado['local']))}</span>
                 </div>
-                <div style="text-align:center;color:var(--text-2);font-size:.74rem;flex:0 0 auto;">
+                <div class="lali-feat-date" style="text-align:center;color:var(--text-2);font-size:.74rem;flex:0 0 auto;">
                   {html.escape(weekday(destacado['fecha']))}<br>
                   <b class="lali-strong">{html.escape(short_date(destacado['fecha']))}</b>
                 </div>
-                <div style="display:flex;align-items:center;gap:.55rem;flex-direction:row-reverse;min-width:0;">
+                <div class="lali-feat-team lali-feat-away" style="display:flex;align-items:center;gap:.55rem;flex-direction:row-reverse;min-width:0;">
                   {crest(destacado['visitante'], 40)}
                   <span class="lali-strong" style="font-size:1.02rem;">{html.escape(team(destacado['visitante']))}</span>
                 </div>

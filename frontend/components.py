@@ -466,13 +466,13 @@ def crest(name: str | None, size: int = 46) -> str:
     url = _crest_url(name)
     if not url:
         return base + html.escape(initials(name)) + "</span>"
-    # Iniciales debajo como fallback: si la imagen falla, el onerror la retira.
+    # Con escudo no se muestran iniciales; solo si la imagen falla (onerror).
+    ini = html.escape(initials(name))
     return (
         base
-        + html.escape(initials(name))
         + f'<img src="{url}" alt="{html.escape(str(name or ""))}" '
         f'style="position:absolute;inset:0;margin:auto;width:82%;height:82%;object-fit:contain;" '
-        f'onerror="this.remove()"/></span>'
+        f"onerror=\"this.replaceWith(document.createTextNode('{ini}'))\"/></span>"
     )
 
 
@@ -509,17 +509,18 @@ def prob_bars(
     visitante: float | None,
     labels: tuple[str, str, str] = ("1", "X", "2"),
 ) -> str:
-    """Tres barras en acento; la más probable al 100% y las otras al 45%."""
+    """Tres barras con los colores 1X2 (local verde, empate naranja, visitante azul); la más probable al 100%."""
     values = [float(v or 0) for v in (local, empate, visitante)]
     winner = values.index(max(values)) if any(values) else -1
     rows = []
     for index, (label, value) in enumerate(zip(labels, values)):
+        color = (OUTCOME_COLORS["H"], OUTCOME_COLORS["D"], OUTCOME_COLORS["A"])[index]
         share = max(0.0, min(100.0, value * 100))
         opacity = "1" if index == winner else "0.45"
         rows.append(
             f'<div class="lali-prob-row"><span>{html.escape(label)}</span>'
             f'<div class="lali-track"><i style="width:{share:.1f}%;opacity:{opacity};'
-            f'background:linear-gradient(90deg,{ACCENT}cc,{ACCENT});"></i></div>'
+            f'background:linear-gradient(90deg,{color}cc,{color});"></i></div>'
             f"<b>{share:.0f}%</b></div>"
         )
     return f'<div class="lali-prob">{"".join(rows)}</div>'

@@ -21,6 +21,7 @@ from theme import (
     GRAY,
     GRID,
     MUTED,
+    ORANGE,
     PALETTE,
     PRIMARY,
     RED,
@@ -141,13 +142,13 @@ def chart_ranking(
 ) -> None:
     data = df[[label_col, value_col]].dropna().copy()
     option = _base(legend=False)
-    option["grid"] = {"left": 8, "right": 42, "top": 12, "bottom": 8, "containLabel": True}
+    option["grid"] = {"left": 8, "right": 52, "top": 12, "bottom": 8, "containLabel": True}
     option["xAxis"] = {"type": "value", **_axis(), "splitLine": {"show": False}}
     option["yAxis"] = {
         "type": "category",
         "inverse": True,
         **_axis(TEXT),
-        "axisLabel": {"color": TEXT, "fontSize": 11},
+        "axisLabel": {"color": TEXT, "fontSize": 11, "width": 140, "overflow": "truncate"},
         "splitLine": {"show": False},
     }
     option["dataset"] = {"source": data}
@@ -163,8 +164,8 @@ def chart_ranking(
             },
             "label": {
                 "show": True,
-                "position": "insideRight",
-                "color": "#06120a",
+                "position": "right",
+                "color": TEXT,
                 "fontSize": 10,
                 "fontWeight": 700,
                 "formatter": f"{{@[1]}}{suffix}",
@@ -220,7 +221,7 @@ def chart_donut(
     labels: Sequence[str],
     values: Sequence[float],
     *,
-    colors: Sequence[str] = (PRIMARY, "#6B7A71", "#E07A7A"),
+    colors: Sequence[str] = (PRIMARY, ORANGE, BLUE),
     height: int = 300,
     center_label: str = "",
     alt: str = "",
@@ -513,7 +514,7 @@ def chart_stacked_bars(
     x: str,
     ys: Sequence[str],
     *,
-    colors: Sequence[str] = (PRIMARY, "#6B7A71", "#E07A7A"),
+    colors: Sequence[str] = (PRIMARY, ORANGE, BLUE),
     height: int = 320,
     suffix: str = "%",
     alt: str = "",
@@ -598,12 +599,13 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
         if destacado:
             linea["endLabel"] = {
                 "show": True,
-                "formatter": nombre,
+                "formatter": nombre if len(nombre) <= 12 else nombre[:11].rstrip() + "…",
                 "color": color,
                 "fontSize": 11,
                 "fontWeight": 700,
                 "distance": 6,
             }
+            linea["labelLayout"] = {"moveOverlap": "shiftY"}
             linea["lineStyle"]["width"] = 3
         lineas.append(linea)
 
@@ -620,7 +622,7 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
             "borderColor": "rgba(163,217,158,0.25)",
             "textStyle": {"color": TEXT},
         },
-        "grid": {"left": 8, "right": 90, "top": 20, "bottom": 8, "containLabel": True},
+        "grid": {"left": 8, "right": 90, "top": 34, "bottom": 8, "containLabel": True},
         "xAxis": {
             "type": "category",
             "data": [str(i) for i in range(1, jornadas + 1)],
@@ -633,6 +635,7 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
             "min": 1,
             "max": total,
             "name": "Posición",
+            "nameLocation": "start",
             "nameTextStyle": {"color": MUTED, "fontSize": 11},
             **_axis(),
         },
@@ -797,7 +800,7 @@ def chart_race(series: list[dict], height: int = 520) -> None:
     total = len(series)
     n_jornadas = max(len(s["posiciones"]) for s in series)
     base = _base(legend=False, tooltip="item")
-    base["grid"] = {"left": 8, "right": 24, "top": 16, "bottom": 64, "containLabel": True}
+    base["grid"] = {"left": 8, "right": 24, "top": 38, "bottom": 64, "containLabel": True}
     base["xAxis"] = {"type": "value", "show": False, "max": total + 1}
     base["yAxis"] = {
         "type": "category",
@@ -868,7 +871,7 @@ def chart_probabilities(
     label: str,
     columns: Sequence[str] = ("Local", "Empate", "Visitante"),
     *,
-    colors: Sequence[str] = (PRIMARY, "#6B7A71", "#E07A7A"),
+    colors: Sequence[str] = (PRIMARY, ORANGE, BLUE),
     height: int = 380,
     alt: str = "",
 ) -> None:
