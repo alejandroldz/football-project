@@ -18,7 +18,7 @@ from football_project.dataset.descargar_laliga import hay_resultados_nuevos
 from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
 from football_project.deployment.update import toca_completo
 from football_project.repositories.factory import create_datos, create_snapshot_store
-from football_project.repositories.modelos import MODELO_1X2
+from football_project.repositories.ids_modelos import MODELO_1X2
 
 logger = logging.getLogger(__name__)
 APP = Path(__file__).resolve().parents[3]

@@ -3,30 +3,30 @@ import hashlib
 import io
 from pathlib import Path
 
-from football_project.repositories.folder import (
-    FolderMatchRepository,
-    FolderModelRepository,
-    FolderNextMatchesRepository,
-    FolderPredictionHistoryRepository,
-    FolderStateRepository,
+from football_project.repositories.implementations.csv import (
+    CsvMatchRepository,
+    CsvModelRepository,
+    CsvNextMatchesRepository,
+    CsvPredictionHistoryRepository,
+    CsvStateRepository,
 )
 
 
 def match_repo(path):
     path = Path(path)
-    return FolderMatchRepository(path.name, path.parent)
+    return CsvMatchRepository(path.name, path.parent)
 
 
 def next_repo(folder):
-    return FolderNextMatchesRepository("next_matches.csv", folder)
+    return CsvNextMatchesRepository("next_matches.csv", folder)
 
 
 def history_repo(folder, **kwargs):
-    return FolderPredictionHistoryRepository("predictions.csv", folder, **kwargs)
+    return CsvPredictionHistoryRepository("predictions.csv", folder, **kwargs)
 
 
 def model_repo(folder, prefix="m"):
-    return FolderModelRepository(prefix, folder)
+    return CsvModelRepository(prefix, folder)
 
 
 def datos_modelos(folder, historial=None):
@@ -38,7 +38,7 @@ def datos_modelos(folder, historial=None):
 
 
 def state_repo(folder):
-    return FolderStateRepository(".", folder)
+    return CsvStateRepository(".", folder)
 
 
 class FakeR2:

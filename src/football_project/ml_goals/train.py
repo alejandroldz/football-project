@@ -5,7 +5,7 @@ from pathlib import Path
 from football_project.ml_goals.config import MODEL_NAME
 from football_project.ml_goals.trainer import Trainer
 from football_project.repositories.factory import create_model_repository, create_repository
-from football_project.repositories.modelos import MODELO_GOLES, MODELO_GOLES_SIN_CUOTAS
+from football_project.repositories.ids_modelos import MODELO_GOLES, MODELO_GOLES_SIN_CUOTAS
 
 logger = logging.getLogger(__name__)
 

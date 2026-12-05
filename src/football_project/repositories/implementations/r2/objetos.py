@@ -1,7 +1,7 @@
 """Leer, escribir y sellar un objeto de R2. Funciones sueltas de los repositorios R2."""
 from contextlib import closing
 
-from football_project.repositories.r2_client import R2Client
+from football_project.repositories.implementations.r2.cliente import R2Client
 
 
 def leer(client: R2Client, key: str) -> bytes | None:

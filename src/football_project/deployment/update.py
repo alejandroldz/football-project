@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 from football_project.composicion import crear_proveedores
 from football_project.pipeline import update
 from football_project.repositories.factory import create_datos
-from football_project.repositories.modelos import MODELO_1X2
+from football_project.repositories.ids_modelos import MODELO_1X2
 
 load_dotenv()
 
