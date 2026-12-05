@@ -13,6 +13,8 @@ from tempfile import TemporaryDirectory
 from dotenv import load_dotenv
 
 from football_project.cache_config import CACHE_VERSION_PATH
+from football_project.dataset.config import DatasetConfig
+from football_project.dataset.descargar_laliga import hay_resultados_nuevos
 from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
 from football_project.deployment.update import toca_completo
 from football_project.repositories.providers.r2 import R2Repository
@@ -178,12 +180,26 @@ def main():
                             api = start_api(current, store.prefix(base))
                             current_etag = etag
                         if now >= proxima_actualizacion:
-                            shutil.rmtree(staging, ignore_errors=True)
-                            shutil.copytree(current, staging)
                             completa_en_curso = (
                                 os.getenv("FORCE_FULL", "").lower() == "true"
-                                or toca_completo(staging)
+                                or toca_completo(current)
                             )
+                            if not completa_en_curso:
+                                # Pre-chequeo barato (1 llamada): sin marcadores
+                                # nuevos no se copia nada, no se para la API ni
+                                # se lanza el worker.
+                                try:
+                                    novedades = hay_resultados_nuevos(
+                                        current / DatasetConfig.OUTPUT_RAW
+                                    )
+                                except Exception:
+                                    logger.exception("No se pudo comprobar si hay resultados nuevos")
+                                    novedades = False
+                                if not novedades:
+                                    proxima_actualizacion = now + intervalo_ligero
+                                    continue
+                            shutil.rmtree(staging, ignore_errors=True)
+                            shutil.copytree(current, staging)
                             if completa_en_curso:
                                 # Solo la completa (reentrena) libera la web y sirve el aviso.
                                 stop_web()
@@ -205,9 +221,13 @@ def main():
                     except Exception:
                         logger.exception("No se pudo preparar la actualización")
                         next_check = now + RETRY_SECONDS
+                        proxima_actualizacion = now + RETRY_SECONDS
                         if worker is None and api is None:
                             close_maintenance()
-                            start_web(store.prefix(base))
+                            if frontend is None:
+                                start_web(store.prefix(base))
+                            else:
+                                api = start_api(current, store.prefix(base))
                 time.sleep(2)
             raise RuntimeError("Se detuvo la API o el frontend")
         finally:
