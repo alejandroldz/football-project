@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from football_project.api import deps, history
-from football_project.api.app import create_app
+from tests.fakes import app_de_prueba
 from football_project.ml_1x2.contracts.contracts import MatchPrediction
 from football_project.ml_1x2.predictor import Predictor
 from football_project.repositories.factory import create_medio, create_model_repository, create_repository
@@ -135,7 +135,7 @@ class FakeMatches:
 
 
 def client(tmp_path):
-    app = create_app()
+    app = app_de_prueba()
     app.dependency_overrides[deps.get_repository] = lambda: FakeMatches()
     app.dependency_overrides[deps.get_prediction_history_repository] = lambda: historial(tmp_path)
     app.dependency_overrides[deps.get_predictor] = lambda: None

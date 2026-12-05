@@ -15,11 +15,13 @@ from football_project.api.deps import (
     get_calendario,
     get_hoy,
     get_goals_predictor,
+    get_goals_predictor_or_none,
     get_llm_client,
     get_next_matches_repository,
     get_prediction_history_repository,
     get_predictor,
     get_raw_repository,
+    predictor_de,
     get_repository,
 )
 from football_project.api.schemas import (
@@ -31,6 +33,7 @@ from football_project.api.schemas import (
     PredictIn,
 )
 from football_project.genai.agent import FootballAgent
+from football_project.genai.football_analyst import FootballAnalyst
 from football_project.genai.client import LLMError, LLM_UNAVAILABLE
 from football_project.ml_1x2.contracts.contracts import MatchPrediction, MatchRequest
 from football_project.ml_goals.contracts.contracts import GoalsPrediction, GoalsRequest
@@ -68,25 +71,23 @@ def _require_analysis(analyze, *args):
         raise HTTPException(status_code=503, detail=LLM_UNAVAILABLE) from exc
 
 
-def _goals_predictor_or_none():
-    try:
-        return get_goals_predictor()
-    except HTTPException:
-        return None  # sin modelo de goles el chat sigue sin esas tools
-
-
 def _to_date(value) -> date:
     return pd.to_datetime(value).date()
 
 
-def create_app() -> FastAPI:
+def create_app(datos, llm) -> FastAPI:
+    """La API. `datos` (repositorios) y `llm` los compone api/main; aquí solo se usan."""
+
     @asynccontextmanager
     async def lifespan(app):
-        loader = app.dependency_overrides.get(get_predictor, get_predictor)
-        await to_thread(loader)
+        precargar = app.dependency_overrides.get(get_predictor)
+        await to_thread(precargar) if precargar else await to_thread(predictor_de, app)
         yield
 
     app = FastAPI(title="LaLiga_Insights", version="0.1.0", lifespan=lifespan)
+    app.state.datos = datos
+    app.state.llm = llm
+    app.state.analyst = FootballAnalyst(llm)
 
     @app.get("/", tags=["health"])
     @app.get("/health", tags=["health"])
@@ -434,6 +435,7 @@ def create_app() -> FastAPI:
         predictor=Depends(get_predictor),
         next_repo=Depends(get_next_matches_repository),
         llm=Depends(get_llm_client),
+        goals_predictor=Depends(get_goals_predictor_or_none),
         history_repo=Depends(get_prediction_history_repository),
     ):
         """Mantener conversación libre con el agente de fútbol (usa FootballAgent + tools)."""
@@ -442,7 +444,7 @@ def create_app() -> FastAPI:
             repository=repository,
             predictor=predictor,
             next_repository=next_repo,
-            goals_predictor=_goals_predictor_or_none(),
+            goals_predictor=goals_predictor,
             history_repository=history_repo,
         )
         messages = [m.model_dump() for m in payload.messages]
@@ -457,4 +459,3 @@ def create_app() -> FastAPI:
     return app
 
 
-app = create_app()
