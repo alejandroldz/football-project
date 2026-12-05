@@ -22,7 +22,8 @@ from common import (
     load_jornada,
     mark_seen,
     match_key_of,
-    match_pill,
+    select_match,
+    rounded_1x2,
     mobile_nav,
     page_header,
     page_skeleton,
@@ -71,8 +72,11 @@ CSS = """
 .gc-score b { display:block; font-family:var(--font-display); font-weight:700; font-size:1.6rem; color:var(--text-1); }
 .gc-score span { font-size:.75rem; color:var(--text-2); }
 @media (max-width: 760px) {
-  .gc-head { grid-template-columns: 1fr; }
-  .gc-team.right { flex-direction:row; text-align:left; }
+  .gc-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; padding: .8rem; }
+  .gc-mid { grid-column: 1 / -1; grid-row: 1; }
+  .gc-team { gap: .35rem; min-width: 0; }
+  .gc-team .lali-crest { max-width: 34px; max-height: 34px; }
+  .gc-name { overflow-wrap: anywhere; }
 }
 </style>
 """
@@ -133,7 +137,7 @@ def chart_over_under(datos: dict | None, titulo: str) -> None:
                 },
                 "borderRadius": [0, 8, 8, 0],
             },
-            "label": {"show": True, "position": "right", "color": MUTED, "fontSize": 10, "formatter": "{c}%"},
+            "label": {"show": True, "position": "right", "color": TEXT, "fontSize": 12, "formatter": "{c}%"},
             "markLine": {
                 "silent": True,
                 "symbol": "none",
@@ -181,22 +185,7 @@ x12 = {
     for p in (jornada.get("partidos", []) if isinstance(jornada, dict) else [])
 }
 
-etiquetas = [match_pill(p) for p in partidos]
-by_key = {match_key_of(p): etiquetas[i] for i, p in enumerate(partidos)}
-preseleccion = st.session_state.pop("goles_preselect", None)
-if preseleccion in by_key:
-    st.session_state["goles_pills"] = by_key[preseleccion]
-elif "goles_pills" not in st.session_state:
-    qp = st.query_params.get("partido")
-    if qp in by_key:
-        st.session_state["goles_pills"] = by_key[qp]
-with st.container(key="lali-pills"):
-    elegida = st.pills("Partido", etiquetas, key="goles_pills", label_visibility="collapsed")
-if not elegida:
-    elegida = etiquetas[0]
-indice = etiquetas.index(elegida)
-
-elegido = partidos[indice]
+elegido = select_match(partidos, "goles_match", "goles_preselect")
 if st.query_params.get("partido") != match_key_of(elegido):
     st.query_params["partido"] = match_key_of(elegido)
 local, visitante, fecha = elegido["local"], elegido["visitante"], str(elegido["fecha"])[:10]
@@ -216,15 +205,13 @@ st.html(
 )
 
 if extra.get("prob_local") is not None:
+    labels = (f"Gana {team(local)}", "Empate", f"Gana {team(visitante)}")
+    percentages = rounded_1x2(extra.get("prob_local"), extra.get("prob_empate"), extra.get("prob_visitante"))
     st.html(
         '<div class="gc-1x2">'
         + "".join(
-            f"<div><b>{pct(float(extra[clave]) * 100)}</b><span>{html.escape(etiqueta)}</span></div>"
-            for clave, etiqueta in (
-                ("prob_local", f"Gana {team(local)}"),
-                ("prob_empate", "Empate"),
-                ("prob_visitante", f"Gana {team(visitante)}"),
-            )
+            f"<div><b>{percentage}%</b><span>{html.escape(label)}</span></div>"
+            for label, percentage in zip(labels, percentages)
         )
         + "</div>"
     )

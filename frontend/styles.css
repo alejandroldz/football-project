@@ -685,6 +685,13 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   padding: 0.3rem 0;
   margin: -0.3rem 0 0.2rem;
 }
+.st-key-lali-pills [data-testid="stElementContainer"]:has([data-testid="stSelectbox"]),
+.st-key-lali-chat-back,
+[data-testid="stElementContainer"]:has(.lali-jornada-contexto) { display: none; }
+
+[class*="st-key-go_"] button[data-testid="stBaseButton-primary"] {
+  color: var(--accent-ink);
+}
 
 /* --- Movimiento reducido -------------------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
@@ -706,6 +713,28 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 .lali-tri i.win { animation-name: tri-glow-soft; }
 @keyframes tri-glow-soft { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
 @media (max-width: 640px) {
+  .st-key-lali-topbar { margin-bottom: 0; }
+  [data-testid="stMainBlockContainer"] { padding-top: .75rem !important; }
+  .lali-pagehead { margin-bottom: .35rem; }
+  .lali-pagehead p { margin-bottom: .25rem; }
+  .st-key-lali-pills { top: 100px; }
+  .st-key-lali-pills [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]) { display: none; }
+  .st-key-lali-pills [data-testid="stElementContainer"]:has([data-testid="stSelectbox"]),
+  .st-key-lali-chat-back,
+  [data-testid="stElementContainer"]:has(.lali-jornada-contexto) { display: block; }
+  .lali-match:has(.lali-jornada-veredicto) .lali-kv { display: none; }
+  .lali-jornada-contexto { color: var(--text-2); font-size: .82rem; padding: 0 .4rem .3rem; }
+  .lali-jornada-contexto summary { cursor: pointer; min-height: 36px; align-content: center; }
+  [data-testid="stBottom"]:has(.st-key-chat_input) {
+    bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));
+  }
+  .st-key-lali-mnav [data-testid="stPopoverButton"] {
+    min-height: 44px;
+    padding: .3rem 0;
+    border-color: transparent;
+    background: transparent;
+    font-size: .7rem;
+  }
   /* Barra inferior: columnas de Streamlit apiladas por defecto, aquí en fila de 5 iguales */
   .st-key-lali-mnav [data-testid="stHorizontalBlock"] { width: 100% !important; display: flex !important; flex-wrap: nowrap !important; gap: 0 !important; }
   .st-key-lali-mnav [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }

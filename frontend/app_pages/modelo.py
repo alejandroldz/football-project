@@ -59,7 +59,6 @@ def mostrar_modelo_1x2():
         chips=[
             ("Algoritmo", info.get("tipo") or "—"),
             ("Features", thousands(info.get("features"))),
-            ("Accuracy test", pct((test_accuracy or 0) * 100, 1)),
         ],
     )
 
