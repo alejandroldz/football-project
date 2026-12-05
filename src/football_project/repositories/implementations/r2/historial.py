@@ -1,7 +1,6 @@
-"""R2PredictionHistoryRepository: predictionhistory en Cloudflare R2."""
+"""Repositorio de el historial de predicciones en Cloudflare R2."""
 from datetime import date
 from typing import Callable, Sequence
-import pandas as pd
 
 import pandas as pd
 

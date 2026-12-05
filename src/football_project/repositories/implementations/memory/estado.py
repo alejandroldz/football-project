@@ -1,4 +1,4 @@
-"""MemoryStateRepository: state en memoria."""
+"""Repositorio de el estado en memoria (un dict de bytes)."""
 from football_project.repositories import formato
 from football_project.repositories.interfaces.state_repository import StateRepository
 

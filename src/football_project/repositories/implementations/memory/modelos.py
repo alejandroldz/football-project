@@ -1,4 +1,4 @@
-"""MemoryModelRepository: model en memoria."""
+"""Repositorio de un modelo y su manifiesto en memoria (un dict de bytes)."""
 from football_project.repositories import formato
 from football_project.repositories.interfaces.model_repository import ModelRepository
 

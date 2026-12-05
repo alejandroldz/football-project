@@ -1,7 +1,6 @@
-"""CsvMatchRepository: match en carpeta del disco."""
+"""Repositorio de los partidos en una carpeta del disco."""
 from datetime import date
 from pathlib import Path
-import pandas as pd
 
 import pandas as pd
 

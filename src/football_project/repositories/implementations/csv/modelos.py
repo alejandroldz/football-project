@@ -1,4 +1,4 @@
-"""CsvModelRepository: model en carpeta del disco."""
+"""Repositorio de un modelo y su manifiesto en una carpeta del disco."""
 from pathlib import Path
 
 from football_project.repositories import formato

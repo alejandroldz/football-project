@@ -1,7 +1,6 @@
-"""MemoryPredictionHistoryRepository: predictionhistory en memoria."""
+"""Repositorio de el historial de predicciones en memoria (un dict de bytes)."""
 from datetime import date
 from typing import Callable, Sequence
-import pandas as pd
 
 import pandas as pd
 

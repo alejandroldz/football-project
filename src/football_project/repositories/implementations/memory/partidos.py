@@ -1,6 +1,5 @@
-"""MemoryMatchRepository: match en memoria."""
+"""Repositorio de los partidos en memoria (un dict de bytes)."""
 from datetime import date
-import pandas as pd
 
 import pandas as pd
 
