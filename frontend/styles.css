@@ -209,13 +209,9 @@ header[data-testid="stHeader"] { background: transparent !important; }
   border-bottom: 1px solid var(--border-1);
 }
 .lali-brand { display: flex; align-items: center; gap: 0.6rem; }
-.lali-brand .mark {
+.lali-brand .mark-img {
   width: 34px; height: 34px; border-radius: 10px;
-  background: linear-gradient(145deg, #E4F9E5, var(--accent));
-  color: var(--accent-ink);
-  display: grid; place-items: center;
-  font-family: var(--font-display);
-  font-weight: 700; font-size: 15px; letter-spacing: 0.02em;
+  display: block; object-fit: cover;
   box-shadow: 0 12px 28px -14px rgba(163, 217, 158, 0.85);
 }
 .lali-brand .name { font-weight: 800; font-size: 14px; line-height: 1.05; color: var(--text-1); }
@@ -479,11 +475,9 @@ header[data-testid="stHeader"] { background: transparent !important; }
   background: var(--glass);
   margin-bottom: 1.6rem;
 }
-.lali-loading-card .mark {
+.lali-loading-card .mark-img {
   width: 38px; height: 38px; border-radius: 12px;
-  background: linear-gradient(145deg, #E4F9E5, var(--accent));
-  color: var(--accent-ink); display: grid; place-items: center;
-  font-family: var(--font-display); font-weight: 700; font-size: 16px;
+  display: block; object-fit: cover;
   animation: lali-breathe 2.2s var(--ease-io) infinite;
 }
 @keyframes lali-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
@@ -534,7 +528,7 @@ header[data-testid="stHeader"] { background: transparent !important; }
   .lali-in, .lali-anim .lali-track i, .lali-anim .lali-tri i,
   .lali-count, .lali-dot-ok, .lali-skel, .lali-msg,
   .lali-crest img, .lali-crest-bg,
-  .lali-loading-card .mark {
+  .lali-loading-card .mark-img {
     animation: none !important;
   }
   .lali-match, .stButton button { transition: none !important; }
