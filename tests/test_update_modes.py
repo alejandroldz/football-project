@@ -203,3 +203,29 @@ def test_update_obedece_update_completo(tmp_path, monkeypatch):
     monkeypatch.setenv('UPDATE_COMPLETO', 'false')
     update_mod.main()
     assert llamadas == [False]  # y sin embargo corre ligero
+
+
+def test_hay_que_actualizar_completa_siempre(tmp_path):
+    from football_project.deployment import service
+
+    assert service._hay_que_actualizar(tmp_path, completa=True) is True
+
+
+def test_hay_que_actualizar_ligera_segun_novedades(tmp_path, monkeypatch):
+    from football_project.deployment import service
+
+    monkeypatch.setattr(service, "hay_resultados_nuevos", lambda raw: True)
+    assert service._hay_que_actualizar(tmp_path, completa=False) is True
+    monkeypatch.setattr(service, "hay_resultados_nuevos", lambda raw: False)
+    assert service._hay_que_actualizar(tmp_path, completa=False) is False
+
+
+def test_hay_que_actualizar_error_no_para_la_api(tmp_path, monkeypatch):
+    """Si el pre-chequeo falla la ligera se salta el ciclo sin parar la API."""
+    from football_project.deployment import service
+
+    def roto(raw):
+        raise RuntimeError("red caida")
+
+    monkeypatch.setattr(service, "hay_resultados_nuevos", roto)
+    assert service._hay_que_actualizar(tmp_path, completa=False) is False
