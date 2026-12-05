@@ -11,7 +11,7 @@ from football_project.next_matches.next_matches_generator import generar_next_ma
 from football_project.pipeline import actualizar_datos
 from tests.fakes import proveedores
 from football_project.repositories.datos import Datos
-from football_project.repositories import folder, memory, r2
+from football_project.repositories.factory import create_medio
 from football_project.repositories.modelos import CARPETAS
 from football_project.repositories.stores.local import LocalStore
 from football_project.repositories.stores.memory import MemoryStore
@@ -41,23 +41,12 @@ class Proximos:
         })
 
 
-class Medio:
-    """Las cinco implementaciones de un medio (carpeta, R2 o memoria), abiertas sobre el mismo soporte."""
-
-    def __init__(self, modulo, prefijo, **opciones):
-        self.nombre = prefijo
-        for atributo, clase in {
-            "partidos": "Match", "proximos": "NextMatches", "historial": "PredictionHistory",
-            "estado": "State", "modelo": "Model",
-        }.items():
-            setattr(self, atributo, lambda key, _c=getattr(modulo, f"{prefijo}{clase}Repository"), **kw: _c(key, **opciones, **kw))
-
-
 def _medios(tmp_path):
+    """Los tres medios, siempre elegidos por la factory."""
     return {
-        "carpeta": lambda: Medio(folder, "Folder", root=tmp_path),
-        "r2": lambda: Medio(r2, "R2", client=FakeR2()),
-        "memoria": lambda: Medio(memory, "Memory", store=MemoryStore()),
+        "carpeta": lambda: create_medio("csv", root=tmp_path),
+        "r2": lambda: create_medio("r2", client=FakeR2()),
+        "memoria": lambda: create_medio("memory", memoria=MemoryStore()),
     }
 
 

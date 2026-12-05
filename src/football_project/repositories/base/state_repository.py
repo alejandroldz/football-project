@@ -5,12 +5,12 @@ from football_project.repositories.interfaces.state_repository import StateRepos
 class BaseStateRepository(StateRepository):
     """Toda la lógica del estado (documentos de texto pequeños) sobre un almacén."""
 
-    def __init__(self, store: BlobStore, base_dir: str = "data"):
+    def __init__(self, store: BlobStore, key: str):
         self.store = store
-        self.base_dir = str(base_dir).rstrip("/")
+        self.key = str(key).rstrip("/")
 
     def _key(self, name):
-        return f"{self.base_dir}/{name}"
+        return f"{self.key}/{name}"
 
     def read(self, name):
         data = self.store.read(self._key(name))
