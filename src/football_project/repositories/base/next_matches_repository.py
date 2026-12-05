@@ -11,7 +11,7 @@ from football_project.repositories.interfaces.next_matches_repository import (
 class BaseNextMatchesRepository(NextMatchesRepository):
     """Toda la lógica de los próximos partidos (CSV sobre un almacén)."""
 
-    def __init__(self, store: BlobStore, key: str = "data/next/next_matches.csv") -> None:
+    def __init__(self, store: BlobStore, key: str) -> None:
         self.store = store
         self.key = str(key)
 

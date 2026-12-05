@@ -39,7 +39,7 @@ class BasePredictionHistoryRepository(PredictionHistoryRepository):
     def __init__(
         self,
         store: BlobStore,
-        key: str = "data/history/predictions.csv",
+        key: str,
         hoy: Callable[[], date] = lambda: datetime.now(ZoneInfo("Europe/Madrid")).date(),
     ) -> None:
         self.store = store

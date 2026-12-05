@@ -90,8 +90,6 @@ class FakeLLM:
 
 
 def _make_app(monkeypatch=None):
-    deps.get_repository.cache_clear()
-    deps.get_next_matches_repository.cache_clear()
     deps.get_predictor.cache_clear()
     deps.get_analyst.cache_clear()
     deps.get_llm_client.cache_clear()
