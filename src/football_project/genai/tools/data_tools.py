@@ -11,11 +11,7 @@ MAX_LIMIT = 200
 
 
 def _df(repository) -> pd.DataFrame:
-    if hasattr(repository, "get_all"):
-        return repository.get_all().copy()
-    if isinstance(repository, pd.DataFrame):
-        return repository.copy()
-    raise TypeError("Se esperaba un repositorio con get_all() o un DataFrame")
+    return repository.get_all().copy()
 
 
 class DataTools:

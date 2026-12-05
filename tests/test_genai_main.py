@@ -10,12 +10,8 @@ def test_build_agent(monkeypatch, tmp_path):
     fake_llm = MagicMock()
 
     monkeypatch.setattr(
-        "football_project.genai.main.create_repository",
-        lambda path=None: fake_repo,
-    )
-    monkeypatch.setattr(
-        "football_project.genai.main.create_next_matches_repository",
-        lambda base_dir=None: fake_next_repo,
+        "football_project.genai.main.create_datos",
+        lambda: MagicMock(features=fake_repo, proximos=fake_next_repo),
     )
     monkeypatch.setattr(
         "football_project.genai.main.Predictor",

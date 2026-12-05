@@ -1,6 +1,4 @@
-from football_project.repositories.providers.csv_repository import (
-    CsvMatchRepository,
-)
+from tests.fakes import match_repo
 
 
 def test_csv_repository_reads_and_finds_match(tmp_path):
@@ -10,7 +8,7 @@ def test_csv_repository_reads_and_finds_match(tmp_path):
         encoding="utf-8",
     )
 
-    repository = CsvMatchRepository(path)
+    repository = match_repo(path)
 
     match = repository.get_match("A", "B", "2024-08-01")
 

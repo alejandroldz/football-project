@@ -1,18 +1,13 @@
 import logging
-from pathlib import Path
-
 import pandas as pd
 
 from football_project.dataset.client import DatasetClient
 from football_project.dataset.config import DatasetConfig
 from football_project.dataset.factory import create_results_provider
 from football_project.dataset.providers.football_data import ENTERAS
-from football_project.repositories.factory import create_repository
 from football_project.dataset.scripts.equipos import normalizar_equipo
 
 log = logging.getLogger(__name__)
-
-OUTPUT_FILE = Path(DatasetConfig.OUTPUT_RAW)
 
 CLAVES = ["fecha_partido", "equipo_local", "equipo_visitante"]
 MARCADOR = ["goles_local", "goles_visitante"]
@@ -118,9 +113,9 @@ def _fijar_tipos(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def _leer_existente(path: Path | None = None) -> pd.DataFrame | None:
+def _leer_existente(raw) -> pd.DataFrame | None:
     try:
-        df = create_repository(path=path or OUTPUT_FILE).get_all()
+        df = raw.get_all()
     except FileNotFoundError:
         return None
     df["fecha_partido"] = pd.to_datetime(df["fecha_partido"])
@@ -131,7 +126,7 @@ def _leer_existente(path: Path | None = None) -> pd.DataFrame | None:
     return df
 
 
-def descargar_dataset(client: DatasetClient | None = None, incremental: bool | None = None) -> tuple[pd.DataFrame, bool]:
+def descargar_dataset(raw, client: DatasetClient | None = None, incremental: bool | None = None) -> tuple[pd.DataFrame, bool]:
     """Descarga partidos del proveedor completo (football-data) y los combina
     con el histórico. Los providers ya devuelven el esquema canónico.
 
@@ -147,7 +142,7 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     fecha_hoy = pd.Timestamp(pd.Timestamp.now().date())
     anio_actual = fecha_hoy.year if fecha_hoy.month >= 8 else fecha_hoy.year - 1
 
-    df_existente = _leer_existente() if incremental else None
+    df_existente = _leer_existente(raw) if incremental else None
 
     anio_inicio = DatasetConfig.ANIO_INICIO
     if df_existente is not None:
@@ -176,7 +171,7 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     return df, hubo_cambios
 
 
-def hay_resultados_nuevos(raw: Path | None = None, proveedor=None) -> bool:
+def hay_resultados_nuevos(raw, proveedor=None) -> bool:
     """True si la actualización ligera cambiaría algo (partido nuevo con
     marcador o huecos por rellenar). Chequeo barato previo a parar la API."""
     df_existente = _leer_existente(raw)
@@ -188,7 +183,7 @@ def hay_resultados_nuevos(raw: Path | None = None, proveedor=None) -> bool:
     return cambios
 
 
-def actualizar_resultados(proveedor=None) -> tuple[pd.DataFrame, bool]:
+def actualizar_resultados(raw, proveedor=None) -> tuple[pd.DataFrame, bool]:
     """Actualización ligera: solo resultados con marcador de la cadena de
     resultados (football-data.org y, si falla, fixturedownload), sin tocar
     football-data.
@@ -197,7 +192,7 @@ def actualizar_resultados(proveedor=None) -> tuple[pd.DataFrame, bool]:
     completa semanal; un marcador distinto nunca pisa al ya guardado.
     Devuelve (df, hubo_cambios).
     """
-    df_existente = _leer_existente()
+    df_existente = _leer_existente(raw)
     if df_existente is None:
         raise FileNotFoundError(
             "Se requiere el histórico existente: no se permite descarga completa"

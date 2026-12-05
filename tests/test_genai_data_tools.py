@@ -163,13 +163,5 @@ def test_module_level_wrappers():
     assert get_team_matches(repo, "A")["matches"] >= 0
 
 
-def test_data_tools_with_dataframe_directly():
-    df = _sample_df()
-    tools = DataTools(df)
-    assert tools.get_dataset_info()["rows"] == 4
 
-
-def test_data_tools_invalid_repo_type():
-    with __import__("pytest").raises(TypeError, match="Se esperaba"):
-        DataTools("no es repositorio").get_dataset_info()
 

@@ -1,3 +1,4 @@
+from tests.fakes import match_repo, next_repo
 import pandas as pd
 import pytest
 from pathlib import Path
@@ -6,9 +7,6 @@ from football_project.dataset.providers.mock import MockMatchDataProvider
 from football_project.next_matches.next_matches_generator import NextMatchesGenerator
 from football_project.next_matches.providers.mock import MockNextMatchesProvider
 from football_project.next_matches.providers.odds_mock import MockOddsProvider
-from football_project.repositories.providers.csv_next_matches_repository import (
-    CsvNextMatchesRepository,
-)
 
 
 def test_mock_dataset_returns_injected_df():
@@ -61,9 +59,9 @@ def test_mock_next_matches_raises_configured_error():
 
 
 def test_generator_empty_next_matches_raises(tmp_path: Path):
-    repo = CsvNextMatchesRepository(base_dir=tmp_path)
+    repo = next_repo(tmp_path)
     provider = MockNextMatchesProvider(df=pd.DataFrame(columns=["fecha_partido", "equipo_local", "equipo_visitante"]))
-    gen = NextMatchesGenerator(provider, repo, historico=tmp_path / "hist.csv")
+    gen = NextMatchesGenerator(provider, repo, historico=match_repo(tmp_path / "hist.csv"))
     # histórico mínimo válido
     hist = pd.DataFrame(
         {
@@ -78,6 +76,11 @@ def test_generator_empty_next_matches_raises(tmp_path: Path):
     hist.to_csv(tmp_path / "hist.csv", index=False)
     with pytest.raises(ValueError, match="No hay próximos partidos"):
         gen.generar()
+
+
+def _generar(gen, repo):
+    gen.generar()
+    return repo.get()
 
 
 def test_generator_handles_unknown_teams_without_crashing(tmp_path: Path):
@@ -99,11 +102,11 @@ def test_generator_handles_unknown_teams_without_crashing(tmp_path: Path):
             "equipo_visitante": ["equipo_nuevo_y"],
         }
     )
-    repo = CsvNextMatchesRepository(base_dir=tmp_path)
+    repo = next_repo(tmp_path)
     provider = MockNextMatchesProvider(df=prox)
-    gen = NextMatchesGenerator(provider, repo, historico=tmp_path / "hist.csv")
-    out_path = gen.generar()
-    assert out_path.exists()
+    gen = NextMatchesGenerator(provider, repo, historico=match_repo(tmp_path / "hist.csv"))
+    gen.generar()
+    assert repo.exists()
 
 
 def test_generator_breaks_on_malformed_next_matches(tmp_path: Path):
@@ -125,9 +128,9 @@ def test_generator_breaks_on_malformed_next_matches(tmp_path: Path):
             "equipo_local": ["a"],
         }
     )
-    repo = CsvNextMatchesRepository(base_dir=tmp_path)
+    repo = next_repo(tmp_path)
     provider = MockNextMatchesProvider(df=prox)
-    gen = NextMatchesGenerator(provider, repo, historico=tmp_path / "hist.csv")
+    gen = NextMatchesGenerator(provider, repo, historico=match_repo(tmp_path / "hist.csv"))
     with pytest.raises(KeyError):
         gen.generar()
 
@@ -142,9 +145,9 @@ def test_generator_breaks_on_malformed_historico(tmp_path: Path):
             "equipo_visitante": ["b"],
         }
     )
-    repo = CsvNextMatchesRepository(base_dir=tmp_path)
+    repo = next_repo(tmp_path)
     provider = MockNextMatchesProvider(df=prox)
-    gen = NextMatchesGenerator(provider, repo, historico=tmp_path / "hist.csv")
+    gen = NextMatchesGenerator(provider, repo, historico=match_repo(tmp_path / "hist.csv"))
     with pytest.raises(KeyError):
         gen.generar()
 
@@ -177,15 +180,15 @@ def test_generator_agrega_cuotas_y_probabilidades(tmp_path: Path):
             "cuota_visitante": [3.60],
         }
     )
-    repo = CsvNextMatchesRepository(base_dir=tmp_path)
+    repo = next_repo(tmp_path)
     gen = NextMatchesGenerator(
         MockNextMatchesProvider(df=prox),
         repo,
-        historico=tmp_path / "hist.csv",
+        historico=match_repo(tmp_path / "hist.csv"),
         proveedor_cuotas=MockOddsProvider(cuotas),
     )
 
-    out = pd.read_csv(gen.generar())
+    out = _generar(gen, repo)
 
     assert {"cuota_local", "cuota_empate", "cuota_visitante"}.issubset(out.columns)
     probabilidades = out[
@@ -213,15 +216,15 @@ def test_generator_sin_cuotas_para_algun_partido(tmp_path: Path):
             "equipo_visitante": ["b"],
         }
     )
-    repo = CsvNextMatchesRepository(base_dir=tmp_path)
+    repo = next_repo(tmp_path)
     gen = NextMatchesGenerator(
         MockNextMatchesProvider(df=prox),
         repo,
-        historico=tmp_path / "hist.csv",
+        historico=match_repo(tmp_path / "hist.csv"),
         proveedor_cuotas=MockOddsProvider(),
     )
 
-    out = pd.read_csv(gen.generar())
+    out = _generar(gen, repo)
 
     assert "prob_local_mercado" in out.columns
     assert out["prob_local_mercado"].isna().all()

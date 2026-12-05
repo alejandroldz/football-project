@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from football_project.ml_1x2.predictor import Predictor
-from football_project.repositories.factory import create_next_matches_repository
+from football_project.repositories.factory import create_datos
 
 logger = logging.getLogger(__name__)
 
@@ -23,11 +23,13 @@ def run():
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
-    predict_upcoming_matches(args.model, args.manifest, args.limit, guardar=args.guardar)
+    datos = create_datos()
+    predict_upcoming_matches(
+        datos.proximos, args.model, args.manifest, args.limit, guardar=args.guardar
+    )
 
 
-def predict_upcoming_matches(model_path, manifest_path, limit=None, *, guardar=False):
-    repository = create_next_matches_repository()
+def predict_upcoming_matches(repository, model_path, manifest_path, limit=None, *, guardar=False):
     try:
         matches = repository.get(limit)
     except FileNotFoundError:

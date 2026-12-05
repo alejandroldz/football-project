@@ -1,8 +1,6 @@
 """Actualización incremental aislada. Nada se publica hasta completar los pasos."""
 import argparse
 from datetime import datetime, timezone
-import hashlib
-import json
 import logging
 import os
 from pathlib import Path
@@ -11,7 +9,8 @@ import subprocess
 import sys
 import tempfile
 
-from football_project.cache_config import CACHE_VERSION_PATH
+import pandas as pd
+
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +43,6 @@ class _CuotasGuardadas:
 
 
 def _cuotas_guardadas(upcoming):
-    import pandas as pd
     from football_project.next_matches.interfaces.odds_provider import COLUMNAS_CUOTAS
     try:
         guardados = upcoming.get()
@@ -58,35 +56,14 @@ def _cuotas_guardadas(upcoming):
     return _CuotasGuardadas(cuotas)
 
 
-def update(completo: bool = True):
-    """Actualización diaria.
-
-    completo=True (semanal): descarga la temporada actual de football-data,
-    completa estadísticas y xG, reentrena los modelos y renueva las cuotas.
-    completo=False (ligero): solo resultados con marcador de la cadena de
-    resultados (football-data.org y, si falla, fixturedownload), Elo y métricas
-    al día y predicciones con los
-    modelos ya entrenados. No llama a football-data ni reentrena.
-    """
-    from football_project.dataset.config import DatasetConfig
+def actualizar_datos(datos, completo):
+    """Datos al día: resultados, Elo y métricas. Todo pasa por los repositorios de
+    `datos`, sea cual sea su implementación. Devuelve (partidos, métricas, hubo_cambios)."""
     from football_project.dataset.descargar_laliga import actualizar_resultados, descargar_dataset
     from football_project.dataset.scripts.elo import calcular_elo
     from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
-    from football_project.ml_1x2.trainer import Trainer
-    from football_project.ml_1x2.predictor import Predictor
-    from football_project.next_matches.factory import create_odds_provider
-    from football_project.next_matches.next_matches_generator import generar_next_matches
-    from football_project.repositories.factory import (
-        create_model_repository, create_next_matches_repository, create_repository,
-    )
 
-    raw = Path(DatasetConfig.OUTPUT_RAW)
-    features = Path(DatasetConfig.OUTPUT_FEATURES)
-    for path in (raw, features, Path(DatasetConfig.OUTPUT_ELO)):
-        if path.is_absolute() or '..' in path.parts:
-            raise ValueError('Las rutas del pipeline deben ser relativas al repositorio')
-    repository = create_repository(path=features)
-    raw_repository = create_repository(path=raw)
+    raw_repository, repository = datos.raw, datos.features
     try:
         old = raw_repository.get_all()
         features_data = repository.get_all()
@@ -94,11 +71,10 @@ def update(completo: bool = True):
         raise FileNotFoundError("Se requiere el histórico existente: no se permite descarga completa") from error
     log.info('1/4 Dataset incremental: %s partidos existentes', len(old))
     if completo:
-        data, changed = descargar_dataset(incremental=True)
+        data, changed = descargar_dataset(raw_repository, incremental=True)
     else:
-        data, changed = actualizar_resultados()
+        data, changed = actualizar_resultados(raw_repository)
     keys = ['fecha_partido', 'equipo_local', 'equipo_visitante']
-    import pandas as pd
     def match_keys(frame):
         values = frame[keys].copy()
         values['fecha_partido'] = pd.to_datetime(values['fecha_partido']).dt.strftime('%Y-%m-%d')
@@ -114,20 +90,43 @@ def update(completo: bool = True):
     if changed:
         raw_repository.save(data)
         elo = calcular_elo(data)
-        repository.save(elo, DatasetConfig.OUTPUT_ELO)
+        datos.elo.save(elo)
         features_data = calcular_metricas(elo)
         repository.save(features_data)
         del elo
         liberar_memoria()
+    return data, features_data, changed
+
+
+def update(completo: bool = True, datos=None):
+    """Actualización diaria.
+
+    completo=True (semanal): descarga la temporada actual de football-data,
+    completa estadísticas y xG, reentrena los modelos y renueva las cuotas.
+    completo=False (ligero): solo resultados con marcador de la cadena de
+    resultados (football-data.org y, si falla, fixturedownload), Elo y métricas
+    al día y predicciones con los
+    modelos ya entrenados. No llama a football-data ni reentrena.
+    """
+    from football_project.ml_1x2.trainer import Trainer
+    from football_project.ml_1x2.predictor import Predictor
+    from football_project.next_matches.factory import create_odds_provider
+    from football_project.next_matches.next_matches_generator import generar_next_matches
+    from football_project.repositories.factory import create_datos
+
+    datos = datos or create_datos()
+    repository = datos.features
+    raw_repository = datos.raw
+    data, features_data, changed = actualizar_datos(datos, completo)
     model_dir = Path('models')
     # Modelo con cuotas (models/) y modelo sin cuotas (models/sin_cuotas/), que se
     # usa en los partidos sin cuotas. Se entrena también si aún no existe.
     modelos = [(True, model_dir), (False, model_dir / 'sin_cuotas')]
     pendientes = [(c, d) for c, d in modelos
-                  if (completo and changed) or not create_model_repository(d).model_exists()]
+                  if (completo and changed) or not datos.modelos(d).model_exists()]
     if pendientes:
         log.info('2/4 Reentrenamiento con %s partidos', len(data))
-        manifest = create_model_repository(model_dir).load_manifest()
+        manifest = datos.modelos(model_dir).load_manifest()
         version = datetime.now(timezone.utc).strftime('%Y.%m.%d.%H%M%S%f')
         for con_cuotas, carpeta in pendientes:
             trainer = Trainer(name=manifest['name'], version=version, con_cuotas=con_cuotas)
@@ -136,7 +135,7 @@ def update(completo: bool = True):
         log.info('2/4 Actualización ligera: no se reentrena')
     else:
         log.info('2/4 Sin partidos nuevos: no se reentrena')
-    _entrenar_goles(repository, changed and completo, len(data), model_dir)
+    _entrenar_goles(repository, changed and completo, len(data), model_dir, datos.modelos)
     log.info('3/4 Próximos partidos con histórico actualizado')
 
     despues_de = None
@@ -144,41 +143,39 @@ def update(completo: bool = True):
     if "fecha_partido" in features_data.columns:
         despues_de = pd.to_datetime(features_data["fecha_partido"], errors="coerce").max()
 
-    upcoming = create_next_matches_repository()
+    upcoming = datos.proximos
     proveedor_cuotas = create_odds_provider() if completo else _cuotas_guardadas(upcoming)
     generar_next_matches(
-        repositorio=upcoming,
-        historico=raw,
+        None,
+        PROXIMOS_PARTIDOS,
+        upcoming,
+        raw_repository,
         despues_de=despues_de,
-        limite=PROXIMOS_PARTIDOS,
-        guardar_como_defecto=True,
         proveedor_cuotas=proveedor_cuotas,
     )
     fixtures = upcoming.get()
     model_dir = Path('models')
-    predictor = Predictor(model_dir / 'model.joblib', model_dir / 'manifest.json')
+    predictor = Predictor(model_dir / 'model.joblib', model_dir / 'manifest.json', historial=datos.historial)
     predictions = [predictor.predict(row) for _, row in fixtures.iterrows()]
     for prediction in predictions:
         probs = [prediction.probabilidad_local, prediction.probabilidad_empate, prediction.probabilidad_visitante]
         if not all(0 <= p <= 1 for p in probs) or abs(sum(probs) - 1) > 1e-5:
             raise ValueError('Probabilidades inválidas')
     predictor.guardar(predictions)
-    _guardar_goles(fixtures, model_dir)
+    _guardar_goles(fixtures, model_dir, datos.historial)
     log.info('4/4 Validado: %s próximos partidos', len(fixtures))
 
 
-def _entrenar_goles(repository, changed, n_partidos, model_dir):
+def _entrenar_goles(repository, changed, n_partidos, model_dir, modelos):
     """Entrena el modelo de goles (con y sin cuotas). Aislado: si falla se registra y
     el 1X2 sigue publicando; los ficheros de goles quedan como estaban."""
     from football_project.ml_goals.config import MODEL_NAME, MODELS_DIR, SIN_CUOTAS_DIRNAME
     from football_project.ml_goals.trainer import Trainer
-    from football_project.repositories.factory import create_model_repository
-
     goals_dir = model_dir / MODELS_DIR.name
-    modelos = [(True, goals_dir), (False, goals_dir / SIN_CUOTAS_DIRNAME)]
+    carpetas = [(True, goals_dir), (False, goals_dir / SIN_CUOTAS_DIRNAME)]
     try:
-        pendientes = [(c, create_model_repository(d)) for c, d in modelos
-                      if changed or not create_model_repository(d).exists()]
+        pendientes = [(c, modelos(d)) for c, d in carpetas
+                      if changed or not modelos(d).exists()]
         if pendientes:
             log.info('2/4 Reentrenamiento del modelo de goles con %s partidos', n_partidos)
             version = datetime.now(timezone.utc).strftime('%Y.%m.%d.%H%M%S%f')
@@ -192,15 +189,13 @@ def _entrenar_goles(repository, changed, n_partidos, model_dir):
         log.exception('Modelo de goles: el entrenamiento falló; se conserva el anterior y el 1X2 sigue')
 
 
-def _guardar_goles(fixtures, model_dir):
+def _guardar_goles(fixtures, model_dir, historial):
     """Valida las predicciones de goles de los próximos partidos y las guarda en el
     historial (misma clave que el 1X2). Aislado como el entrenamiento: si falla se
     registra, se conserva el historial como estaba y el 1X2 sigue publicando."""
     from football_project.ml_goals import scoreline
     from football_project.ml_goals.config import MODELS_DIR
     from football_project.ml_goals.predictor import Predictor
-    from football_project.repositories.factory import create_prediction_history_repository
-
     try:
         goles = Predictor(model_dir / MODELS_DIR.name)
         predictions = []
@@ -218,7 +213,7 @@ def _guardar_goles(fixtures, model_dir):
                     or any(a < b for a, b in zip(totales, totales[1:]))):
                 raise ValueError('Predicción de goles inválida')
             predictions.append(prediction)
-        create_prediction_history_repository().save_goals(predictions)
+        historial.save_goals(predictions)
     except Exception:
         log.exception('Modelo de goles: la validación o el guardado falló; el 1X2 sigue publicando')
 
@@ -241,13 +236,6 @@ def run(root=Path.cwd(), timeout=1800):
         if not changes:
             log.info('Sin cambios: no se publica nada')
             return []
-        flag = CACHE_VERSION_PATH
-        digest = hashlib.sha256()
-        for p in sorted(changes):
-            digest.update(str(p).encode())
-            digest.update((stage / p).read_bytes())
-        (stage / flag).write_text(json.dumps({'version': digest.hexdigest()}) + '\n')
-        changes.append(flag)
         originals = {p: (root / p).read_bytes() if (root / p).exists() else None for p in changes}
         try:
             for p in changes:

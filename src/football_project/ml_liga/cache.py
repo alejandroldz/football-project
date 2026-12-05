@@ -13,11 +13,11 @@ _lock = Lock()
 _guardado = {}
 
 
-def simulacion(repository, predictor, n):
+def simulacion(repository, raw, predictor, n):
     clave = (version(repository), id(predictor), n, date.today())
     with _lock:  # una sola simulación a la vez: acota la RAM
         if clave not in _guardado:
             calendario = FixtureDownloadNextMatchesProvider().calendario()
             _guardado.clear()
-            _guardado[clave] = simular_temporada(history(repository), calendario, predictor, n)
+            _guardado[clave] = simular_temporada(history(repository), calendario, predictor, raw, n)
         return _guardado[clave]

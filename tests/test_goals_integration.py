@@ -1,5 +1,6 @@
 """API, CLI, pipeline y ventana del modelo de goles."""
 import sys
+from types import SimpleNamespace
 from pathlib import Path
 
 import pandas as pd
@@ -134,7 +135,7 @@ def test_predict_cli(monkeypatch, prediccion_goles):
             return pd.DataFrame({"a": [1]})
 
     monkeypatch.setattr(predict, "Predictor", FakePredictor)
-    monkeypatch.setattr(predict, "create_next_matches_repository", lambda: FakeRepo())
+    monkeypatch.setattr(predict, "create_datos", lambda: SimpleNamespace(proximos=FakeRepo()))
     monkeypatch.setattr(sys, "argv", ["predict", "--limit", "1"])
     predict.run()
 

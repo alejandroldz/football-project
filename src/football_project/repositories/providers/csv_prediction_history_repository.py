@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from pathlib import Path
+from io import BytesIO
 from zoneinfo import ZoneInfo
 from typing import Callable, Sequence
 
@@ -7,6 +7,7 @@ import pandas as pd
 
 from football_project.ml_1x2.contracts.contracts import MatchPrediction
 from football_project.ml_goals.contracts.contracts import GoalsPrediction
+from football_project.repositories.interfaces.blob_store import BlobStore
 from football_project.repositories.interfaces.prediction_history_repository import (
     PredictionHistoryRepository,
 )
@@ -44,19 +45,24 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
 
     def __init__(
         self,
-        base_dir: str | Path = "data/history",
+        store: BlobStore,
+        key: str = "data/history/predictions.csv",
         hoy: Callable[[], date] = lambda: datetime.now(ZoneInfo("Europe/Madrid")).date(),
     ) -> None:
-        self.path = Path(base_dir) / "predictions.csv"
+        self.store = store
+        self.key = str(key)
         self.hoy = hoy
 
     def exists(self) -> bool:
-        return self.path.is_file()
+        return self.store.stamp(self.key) is not None
+
+    def _escribir(self, df: pd.DataFrame) -> None:
+        self.store.write(self.key, df.to_csv(index=False).encode("utf-8-sig"))
 
     def get(self, desde: date | None = None, hasta: date | None = None) -> pd.DataFrame:
         if not self.exists():
             return pd.DataFrame(columns=COLUMNAS)
-        df = pd.read_csv(self.path, encoding="utf-8-sig", dtype={"fecha": str})
+        df = pd.read_csv(BytesIO(self.store.read(self.key)), encoding="utf-8-sig", dtype={"fecha": str})
         fechas = pd.to_datetime(df["fecha"]).dt.date
         if desde is not None:
             df = df[fechas >= desde]
@@ -65,7 +71,7 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
             df = df[fechas <= hasta]
         return df.sort_values(CLAVE).reset_index(drop=True)
 
-    def save(self, predictions: Sequence[MatchPrediction]) -> Path:
+    def save(self, predictions: Sequence[MatchPrediction]) -> None:
         ahora = datetime.now(timezone.utc).isoformat(timespec="seconds")
         nuevas = pd.DataFrame(
             [
@@ -99,11 +105,9 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
             nuevas = nuevas.drop(jugadas.union(iguales)).reset_index()
             actuales = antiguas.drop(nuevas.set_index(CLAVE).index.intersection(antiguas.index)).reset_index()
         df = pd.concat([actuales, nuevas], ignore_index=True).sort_values(CLAVE)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(self.path, index=False, encoding="utf-8-sig")
-        return self.path
+        self._escribir(df)
 
-    def save_goals(self, predictions: Sequence[GoalsPrediction]) -> Path:
+    def save_goals(self, predictions: Sequence[GoalsPrediction]) -> None:
         nuevas = pd.DataFrame(
             [
                 {
@@ -122,16 +126,15 @@ class CsvPredictionHistoryRepository(PredictionHistoryRepository):
             columns=[*CLAVE, *COLUMNAS_GOLES],
         )
         if nuevas.empty or not self.exists():
-            return self.path
+            return
         df = self.get().set_index(CLAVE)
         nuevas = nuevas.set_index(CLAVE)
         comunes = nuevas.index.intersection(df.index)
         futuras = comunes[comunes.get_level_values("fecha") >= self.hoy().isoformat()]
         if futuras.empty:
-            return self.path
+            return
         for columna in COLUMNAS_GOLES:
             if columna not in df.columns:
                 df[columna] = pd.NA
         df.loc[futuras, COLUMNAS_GOLES] = nuevas.loc[futuras, COLUMNAS_GOLES]
-        df.reset_index().sort_values(CLAVE).to_csv(self.path, index=False, encoding="utf-8-sig")
-        return self.path
+        self._escribir(df.reset_index().sort_values(CLAVE))

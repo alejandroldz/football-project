@@ -12,11 +12,11 @@ from tempfile import TemporaryDirectory
 
 from dotenv import load_dotenv
 
-from football_project.cache_config import CACHE_VERSION_PATH
 from football_project.dataset.config import DatasetConfig
 from football_project.dataset.descargar_laliga import hay_resultados_nuevos
 from football_project.deployment.maintenance import Maintenance, read_duration, write_duration
 from football_project.deployment.update import toca_completo
+from football_project.repositories.factory import create_datos
 from football_project.repositories.providers.r2 import R2Repository
 from football_project.repositories.snapshot import SnapshotStore
 
@@ -32,19 +32,18 @@ def start(*args, cwd=APP, env=None):
     return subprocess.Popen([sys.executable, "-m", *args], cwd=cwd, env=env)
 
 
-def _cambios(nuevo: Path, viejo: Path) -> list:
-    """Archivos de data/ y models/ que difieren entre dos copias de trabajo.
+def _datos(root: Path):
+    """Repositorios (CSV) de una copia de trabajo local del servicio."""
+    return create_datos("csv", root)
 
-    cache-version.json se regenera en cada ejecución: no cuenta como cambio
-    por sí solo, aunque se publica con el resto cuando algo cambia.
-    """
+
+def _cambios(nuevo: Path, viejo: Path) -> list:
+    """Archivos de data/ y models/ que difieren entre dos copias de trabajo."""
     cambios = []
     for folder in ("data", "models"):
         for path in (nuevo / folder).rglob("*"):
             if path.is_file():
                 rel = path.relative_to(nuevo)
-                if rel == CACHE_VERSION_PATH:
-                    continue
                 destino = viejo / rel
                 if not destino.exists() or destino.read_bytes() != path.read_bytes():
                     cambios.append(rel)
@@ -63,7 +62,7 @@ def _hay_que_actualizar(root: Path, completa: bool) -> bool:
     if completa:
         return True
     try:
-        return hay_resultados_nuevos(root / DatasetConfig.OUTPUT_RAW)
+        return hay_resultados_nuevos(_datos(root).raw)
     except Exception:
         logger.exception("No se pudo comprobar si hay resultados nuevos")
         return False
@@ -159,7 +158,7 @@ def main():
                             if result != 0:
                                 raise RuntimeError(f"El pipeline terminó con código {result}")
                             if completa_en_curso:
-                                write_duration(staging, now - started)
+                                write_duration(_datos(staging).estado, now - started)
                             cambios = _cambios(staging, current)
                             if cambios:
                                 etag, prefix = store.publish(staging, base)
@@ -196,7 +195,7 @@ def main():
                         if now >= proxima_actualizacion:
                             completa_en_curso = (
                                 os.getenv("FORCE_FULL", "").lower() == "true"
-                                or toca_completo(current)
+                                or toca_completo(_datos(current).estado, _datos(current).modelos("models"))
                             )
                             if not _hay_que_actualizar(current, completa_en_curso):
                                 proxima_actualizacion = now + intervalo_ligero
@@ -206,7 +205,7 @@ def main():
                             if completa_en_curso:
                                 # Solo la completa (reentrena) libera la web y sirve el aviso.
                                 stop_web()
-                                maintenance = Maintenance(port, read_duration(current))
+                                maintenance = Maintenance(port, read_duration(_datos(current).estado))
                             else:
                                 # Ligera: Streamlit sigue vivo; se para solo la
                                 # API para que el worker quepa en los 512 MB.
