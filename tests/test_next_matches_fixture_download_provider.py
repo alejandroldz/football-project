@@ -1,8 +1,8 @@
-from unittest.mock import Mock, patch
-
 from football_project.next_matches.providers.fixture_download import (
+    FixtureDownloadFeed,
     FixtureDownloadNextMatchesProvider,
 )
+from tests.fakes import FakeRespuesta, FakeSesion, reloj
 
 
 def _partido(fecha, local, visitante):
@@ -10,13 +10,9 @@ def _partido(fecha, local, visitante):
 
 
 def _obtener(partidos, limite=None):
-    respuesta = Mock()
-    respuesta.json.return_value = partidos
-    with patch(
-        "football_project.next_matches.providers.fixture_download.requests.get",
-        return_value=respuesta,
-    ):
-        return FixtureDownloadNextMatchesProvider().obtener_proximos(limite)
+    ahora = reloj("2026-12-05 12:00")
+    feed = FixtureDownloadFeed(FakeSesion(FakeRespuesta(partidos)), ahora)
+    return FixtureDownloadNextMatchesProvider(feed, ahora).obtener_proximos(limite)
 
 
 def test_devuelve_los_n_siguientes_normalizados_y_ordenados():
@@ -31,6 +27,13 @@ def test_devuelve_los_n_siguientes_normalizados_y_ordenados():
 
     df = _obtener(partidos)
     assert df["equipo_local"].tolist() == ["athletic bilbao", "racing santander"]
+
+
+def test_el_reloj_inyectado_decide_cuales_son_proximos():
+    partidos = [_partido("2026-12-06 20:00:00Z", "Real Madrid", "Sevilla FC")]
+    ahora = reloj("2026-12-07 00:00")
+    feed = FixtureDownloadFeed(FakeSesion(FakeRespuesta(partidos)), ahora)
+    assert FixtureDownloadNextMatchesProvider(feed, ahora).obtener_proximos().empty
 
 
 def test_omite_equipos_desconocidos():

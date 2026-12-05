@@ -256,7 +256,7 @@ class NextMatchesGenerator:
 
 
 def generar_next_matches(
-    proveedor: NextMatchesProvider | None,
+    proveedor: NextMatchesProvider,
     limite: int | None,
     repositorio: NextMatchesRepository,
     historico: MatchRepository,
@@ -264,11 +264,6 @@ def generar_next_matches(
     proveedor_cuotas: OddsProvider | None = None,
 ) -> None:
     """Función de conveniencia: construye el generador y ejecuta la jornada."""
-    if proveedor is None:
-        from football_project.next_matches.factory import create_next_matches_provider
-
-        proveedor = create_next_matches_provider()
-
     NextMatchesGenerator(
         proveedor,
         repositorio,

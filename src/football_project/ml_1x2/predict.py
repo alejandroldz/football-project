@@ -1,10 +1,9 @@
 import argparse
 import logging
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from football_project.composicion import hoy_madrid
 from football_project.ml_1x2.predictor import cargar_predictor
 from football_project.repositories.factory import create_datos
 
@@ -21,10 +20,10 @@ def run():
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
     datos = create_datos()
-    predict_upcoming_matches(datos, args.limit, guardar=args.guardar)
+    predict_upcoming_matches(datos, hoy_madrid(), args.limit, guardar=args.guardar)
 
 
-def predict_upcoming_matches(datos, limit=None, *, guardar=False):
+def predict_upcoming_matches(datos, hoy, limit=None, *, guardar=False):
     try:
         matches = datos.proximos.get(limit)
     except FileNotFoundError:
@@ -34,9 +33,8 @@ def predict_upcoming_matches(datos, limit=None, *, guardar=False):
         logger.warning("Genera primero los partidos con %s", command)
         return
 
-    today = datetime.now(ZoneInfo("Europe/Madrid")).date()
     dates = pd.to_datetime(matches["fecha_partido"], errors="coerce")
-    matches = matches.loc[dates >= pd.Timestamp(today)]
+    matches = matches.loc[dates >= pd.Timestamp(hoy)]
     if matches.empty:
         logger.warning("No hay partidos próximos en el calendario guardado.")
         return

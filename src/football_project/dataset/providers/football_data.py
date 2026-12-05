@@ -1,9 +1,9 @@
-from datetime import date
 from io import StringIO
 
 import pandas as pd
 import requests
 
+from football_project.dataset.esquema import a_madrid, fijar_tipos
 from football_project.dataset.scripts.equipos import normalizar_equipo
 
 COLUMNAS = [
@@ -53,25 +53,10 @@ RENOMBRE = {
     "B365A": "cuota_visitante",
 }
 
-ENTERAS = [
-    "goles_local", "goles_visitante",
-    "goles_local_descanso", "goles_visitante_descanso",
-    "tiros_local", "tiros_visitante",
-    "tiros_a_puerta_local", "tiros_a_puerta_visitante",
-    "faltas_cometidas_local", "faltas_cometidas_visitante",
-    "corners_local", "corners_visitante",
-    "tarjetas_amarillas_local", "tarjetas_amarillas_visitante",
-    "tarjetas_rojas_local", "tarjetas_rojas_visitante",
-]
-
-
 def canonico(df: pd.DataFrame) -> pd.DataFrame:
     """Renombra al esquema canónico y fija los tipos (fechas y enteros)."""
     df = df.rename(columns={k: v for k, v in RENOMBRE.items() if k in df.columns})
-    for columna in ENTERAS:
-        if columna in df.columns:
-            df[columna] = df[columna].astype("Int64")
-    return df
+    return fijar_tipos(df)
 
 
 class FootballDataMatchProvider:
@@ -81,9 +66,10 @@ class FootballDataMatchProvider:
     con los equipos ya normalizados.
     """
 
-    def __init__(self, sesion: requests.Session | None = None, anio_inicio: int = 2014):
-        self._sesion = sesion or requests.Session()
+    def __init__(self, sesion: requests.Session, anio_inicio: int, reloj):
+        self._sesion = sesion
         self._anio_inicio = anio_inicio
+        self._reloj = reloj
 
     def descargar(self, anio_inicio: int, anio_fin: int) -> pd.DataFrame:
         datasets = []
@@ -142,7 +128,7 @@ class FootballDataMatchProvider:
                 df[columna] = df[columna].str.upper()
 
         fecha_inicio = pd.Timestamp(f"{self._anio_inicio}-07-01")
-        fecha_fin = pd.Timestamp(date.today())
+        fecha_fin = a_madrid(self._reloj()).normalize()
         df = df.loc[df["Date"].between(fecha_inicio, fecha_fin)].copy()
 
         if df[OBLIGATORIAS].isna().any().any():

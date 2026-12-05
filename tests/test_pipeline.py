@@ -78,8 +78,10 @@ def test_copy_failure_rolls_back(root, monkeypatch):
 
 def test_missing_history_refuses_full_download(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    from football_project.repositories.factory import create_datos
+    from tests.fakes import proveedores
     with pytest.raises(FileNotFoundError, match='descarga completa'):
-        pipeline.update()
+        pipeline.update(True, create_datos(), proveedores())
 
 
 def test_goals_failure_does_not_block_the_1x2(caplog):
@@ -134,9 +136,7 @@ def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(monkeypatch):
     monkeypatch.setattr(descargar_laliga, 'descargar_dataset',
                         Mock(side_effect=AssertionError('football-data no debe llamarse en ligero')))
     monkeypatch.setattr(descargar_laliga, 'actualizar_resultados',
-                        lambda raw: (llamadas.append('resultados') or (old, False)))
-    monkeypatch.setattr(next_factory, 'create_odds_provider',
-                        Mock(side_effect=AssertionError('no se piden cuotas nuevas en ligero')))
+                        lambda raw, proveedor: (llamadas.append('resultados') or (old, False)))
     entrenador_1x2 = Mock()
     monkeypatch.setattr(trainer, 'Trainer', entrenador_1x2)
     entrenador_goles = Mock()
@@ -160,7 +160,8 @@ def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(monkeypatch):
         goles_esperados_local=1.5, goles_esperados_visitante=1.1))()
     monkeypatch.setattr(goals_predictor, 'cargar_predictor', lambda m: goals_predictor.Predictor(goals_model))
 
-    pipeline.update(completo=False, datos=datos)
+    from tests.fakes import proveedores
+    pipeline.update(False, datos, proveedores(cuotas=Mock(obtener_cuotas=Mock(side_effect=AssertionError('no se piden cuotas nuevas en ligero')))))
 
     assert llamadas == ['resultados']
     entrenador_1x2.assert_not_called()
@@ -173,6 +174,8 @@ def test_worker_registra_la_clave_del_partido_duplicado(tmp_path, monkeypatch, c
 
     from football_project.dataset import descargar_laliga
     from football_project.dataset.config import DatasetConfig
+    from football_project.repositories.factory import create_datos
+    from tests.fakes import proveedores
 
     monkeypatch.chdir(tmp_path)
     for path in ('data/raw', 'data/processed'):
@@ -181,8 +184,8 @@ def test_worker_registra_la_clave_del_partido_duplicado(tmp_path, monkeypatch, c
     old.to_csv(DatasetConfig.OUTPUT_RAW, index=False)
     old.to_csv(DatasetConfig.OUTPUT_FEATURES, index=False)
     duplicado = pd.concat([old, old], ignore_index=True)
-    monkeypatch.setattr(descargar_laliga, 'descargar_dataset', lambda raw, **k: (duplicado, True))
+    monkeypatch.setattr(descargar_laliga, 'descargar_dataset', lambda *a, **k: (duplicado, True))
     with caplog.at_level(logging.ERROR, logger='football_project.pipeline'):
         with pytest.raises(ValueError, match='duplicados'):
-            pipeline.update()
+            pipeline.update(True, create_datos(), proveedores())
     assert 'A-B' in caplog.text

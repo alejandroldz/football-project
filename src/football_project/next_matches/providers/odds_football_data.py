@@ -14,11 +14,12 @@ from football_project.next_matches.interfaces.odds_provider import COLUMNAS_CUOT
 class FootballDataOddsProvider:
     """Cuotas 1X2 de la jornada vía football-data.co.uk/fixtures.csv (sin clave)."""
 
-    def __init__(self, division: str = "SP1") -> None:
+    def __init__(self, sesion: requests.Session, division: str = "SP1") -> None:
+        self._sesion = sesion
         self._division = division
 
     def obtener_cuotas(self) -> pd.DataFrame:
-        respuesta = requests.get(FIXTURES_URL, timeout=60)
+        respuesta = self._sesion.get(FIXTURES_URL, timeout=60)
         respuesta.raise_for_status()
 
         df = pd.read_csv(io.StringIO(respuesta.text))

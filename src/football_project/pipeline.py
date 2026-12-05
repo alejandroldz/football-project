@@ -34,38 +34,11 @@ def liberar_memoria():
         pass
 
 
-class _CuotasGuardadas:
-    """Cuotas 1X2 del último archivo de próximos partidos publicado.
-
-    La actualización ligera no llama a football-data: reutiliza las cuotas ya
-    guardadas; los partidos sin cuota predicen con el modelo sin_cuotas.
-    """
-
-    def __init__(self, cuotas):
-        self._cuotas = cuotas
-
-    def obtener_cuotas(self):
-        return self._cuotas
-
-
-def _cuotas_guardadas(upcoming):
-    from football_project.next_matches.interfaces.odds_provider import COLUMNAS_CUOTAS
-    try:
-        guardados = upcoming.get()
-    except FileNotFoundError:
-        guardados = pd.DataFrame()
-    basicas = ["cuota_local", "cuota_empate", "cuota_visitante"]
-    if not set(basicas) <= set(guardados.columns):
-        return _CuotasGuardadas(guardados)
-    columnas = [c for c in COLUMNAS_CUOTAS if c in guardados.columns]
-    cuotas = guardados[columnas].dropna(subset=basicas)
-    return _CuotasGuardadas(cuotas)
-
-
-def actualizar_datos(datos, completo):
+def actualizar_datos(datos, completo, proveedores):
     """Datos al día: resultados, Elo y métricas. Todo pasa por los repositorios de
     `datos`, sea cual sea su implementación. Devuelve (partidos, métricas, hubo_cambios)."""
     from football_project.dataset.descargar_laliga import actualizar_resultados, descargar_dataset
+    from football_project.dataset.esquema import temporada_actual
     from football_project.dataset.scripts.elo import calcular_elo
     from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
 
@@ -77,9 +50,12 @@ def actualizar_datos(datos, completo):
         raise FileNotFoundError("Se requiere el histórico existente: no se permite descarga completa") from error
     log.info('1/4 Dataset incremental: %s partidos existentes', len(old))
     if completo:
-        data, changed = descargar_dataset(raw_repository, incremental=True)
+        data, changed = descargar_dataset(
+            raw_repository, proveedores.partidos, proveedores.anio_inicio,
+            temporada_actual(proveedores.reloj()), incremental=True,
+        )
     else:
-        data, changed = actualizar_resultados(raw_repository)
+        data, changed = actualizar_resultados(raw_repository, proveedores.resultados)
     keys = ['fecha_partido', 'equipo_local', 'equipo_visitante']
     def match_keys(frame):
         values = frame[keys].copy()
@@ -104,7 +80,7 @@ def actualizar_datos(datos, completo):
     return data, features_data, changed
 
 
-def update(completo: bool = True, datos=None):
+def update(completo, datos, proveedores):
     """Actualización diaria.
 
     completo=True (semanal): descarga la temporada actual de football-data,
@@ -116,14 +92,11 @@ def update(completo: bool = True, datos=None):
     """
     from football_project.ml_1x2.trainer import Trainer
     from football_project.ml_1x2.predictor import cargar_predictor
-    from football_project.next_matches.factory import create_odds_provider
     from football_project.next_matches.next_matches_generator import generar_next_matches
-    from football_project.repositories.factory import create_datos
 
-    datos = datos or create_datos()
     repository = datos.features
     raw_repository = datos.raw
-    data, features_data, changed = actualizar_datos(datos, completo)
+    data, features_data, changed = actualizar_datos(datos, completo, proveedores)
     # Modelo con cuotas y modelo sin cuotas, que se usa en los partidos sin cuotas.
     # Se entrena también si aún no existe.
     modelos = [(True, MODELO_1X2), (False, MODELO_1X2_SIN_CUOTAS)]
@@ -149,14 +122,13 @@ def update(completo: bool = True, datos=None):
         despues_de = pd.to_datetime(features_data["fecha_partido"], errors="coerce").max()
 
     upcoming = datos.proximos
-    proveedor_cuotas = create_odds_provider() if completo else _cuotas_guardadas(upcoming)
     generar_next_matches(
-        None,
+        proveedores.proximos,
         PROXIMOS_PARTIDOS,
         upcoming,
         raw_repository,
         despues_de=despues_de,
-        proveedor_cuotas=proveedor_cuotas,
+        proveedor_cuotas=proveedores.cuotas,
     )
     fixtures = upcoming.get()
     predictor = cargar_predictor(datos)
@@ -261,7 +233,13 @@ def main():
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     try:
-        update() if args.worker else run(timeout=args.timeout)
+        if args.worker:
+            from football_project.composicion import crear_proveedores
+            from football_project.repositories.factory import create_datos
+            datos = create_datos()
+            update(True, datos, crear_proveedores(datos, True))
+        else:
+            run(timeout=args.timeout)
     except Exception:
         log.exception('Pipeline fallido. No se publican resultados parciales.')
         raise SystemExit(1)

@@ -1,8 +1,12 @@
 import argparse
 import pandas as pd
 
-from football_project.dataset.client import DatasetClient
+
+
+from football_project.composicion import crear_proveedores
+from football_project.dataset.config import DatasetConfig
 from football_project.dataset.descargar_laliga import descargar_dataset
+from football_project.dataset.esquema import temporada_actual
 from football_project.dataset.scripts.elo import calcular_elo
 from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
 from football_project.repositories.factory import create_datos
@@ -20,9 +24,15 @@ def main() -> None:
     argumentos()
 
     # Descarga datos crudos usando el proveedor configurado (football_data por defecto).
-    client = DatasetClient()
     datos = create_datos()
-    df_raw, hubo_cambios = descargar_dataset(datos.raw, client=client)
+    proveedores = crear_proveedores(datos, True)
+    df_raw, hubo_cambios = descargar_dataset(
+        datos.raw,
+        proveedores.partidos,
+        proveedores.anio_inicio,
+        temporada_actual(proveedores.reloj()),
+        DatasetConfig.INCREMENTAL,
+    )
 
     # Solo reescribir el CSV crudo si hubo partidos nuevos (evita tocar el disco si no hay nada nuevo).
     if hubo_cambios:

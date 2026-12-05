@@ -65,7 +65,7 @@ def test_main_force_full_y_registra_fecha(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     Path('data').mkdir()
     llamadas = []
-    monkeypatch.setattr(update_mod, 'update', lambda completo, datos: llamadas.append(completo))
+    monkeypatch.setattr(update_mod, 'update', lambda completo, datos, proveedores: llamadas.append(completo))
     monkeypatch.setenv('FORCE_FULL', 'true')
     update_mod.main()
     assert llamadas == [True]
@@ -78,7 +78,7 @@ def test_main_ligero_no_registra_fecha(tmp_path, monkeypatch):
     Path('data').mkdir()
     _manifest(Path('.'), datetime.now(timezone.utc) - timedelta(days=1))
     llamadas = []
-    monkeypatch.setattr(update_mod, 'update', lambda completo, datos: llamadas.append(completo))
+    monkeypatch.setattr(update_mod, 'update', lambda completo, datos, proveedores: llamadas.append(completo))
     monkeypatch.delenv('FORCE_FULL', raising=False)
     update_mod.main()
     assert llamadas == [False]
@@ -86,7 +86,7 @@ def test_main_ligero_no_registra_fecha(tmp_path, monkeypatch):
 
 
 def test_cuotas_guardadas():
-    from football_project.pipeline import _cuotas_guardadas
+    from football_project.composicion import CuotasGuardadas
 
     class Repo:
         def __init__(self, df):
@@ -98,14 +98,14 @@ def test_cuotas_guardadas():
             return self._df
 
     # Sin archivo: proveedor vacío, sin cuotas.
-    vacio = _cuotas_guardadas(Repo(None)).obtener_cuotas()
+    vacio = CuotasGuardadas(Repo(None)).obtener_cuotas()
     assert len(vacio) == 0
 
     # Filas sin cuota completa se descartan.
     df = pd.DataFrame({
         'cuota_local': [2.0, None], 'cuota_empate': [3.0, 3.5], 'cuota_visitante': [4.0, 4.5],
     })
-    cuotas = _cuotas_guardadas(Repo(df)).obtener_cuotas()
+    cuotas = CuotasGuardadas(Repo(df)).obtener_cuotas()
     assert len(cuotas) == 1
 
 
@@ -123,7 +123,7 @@ def test_ligero_reentrena_si_falta_el_modelo(monkeypatch):
     # Falta el modelo 1X2 (solo hay manifiesto): debe entrenarse aunque sea ligero.
     datos = datos_en_memoria(modelos=('goals', 'goals/sin_cuotas'))
     old = pd.DataFrame(PARTIDO)
-    monkeypatch.setattr(descargar_laliga, 'actualizar_resultados', lambda raw: (old, False))
+    monkeypatch.setattr(descargar_laliga, 'actualizar_resultados', lambda raw, proveedor: (old, False))
     fake_trainer = Mock()
     fake_trainer.train_from_repository.return_value = {}
     entrenados = []
@@ -142,7 +142,8 @@ def test_ligero_reentrena_si_falta_el_modelo(monkeypatch):
     datos.modelos('1x2').save({}, {'name': 'existing', 'version': '2'})
     datos.modelos('1x2').store.objects.pop(datos.modelos('1x2').artifact)
 
-    pipeline.update(completo=False, datos=datos)
+    from tests.fakes import proveedores
+    pipeline.update(False, datos, proveedores())
 
     assert len(entrenados) == 2
 
@@ -189,7 +190,7 @@ def test_update_obedece_update_completo(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     Path('data').mkdir()
     llamadas = []
-    monkeypatch.setattr(update_mod, 'update', lambda completo, datos: llamadas.append(completo))
+    monkeypatch.setattr(update_mod, 'update', lambda completo, datos, proveedores: llamadas.append(completo))
     monkeypatch.setattr(update_mod, 'toca_completo', lambda *a, **k: True)  # diría completo
     monkeypatch.setenv('UPDATE_COMPLETO', 'false')
     update_mod.main()
@@ -205,9 +206,9 @@ def test_hay_que_actualizar_completa_siempre(tmp_path):
 def test_hay_que_actualizar_ligera_segun_novedades(tmp_path, monkeypatch):
     from football_project.deployment import service
 
-    monkeypatch.setattr(service, "hay_resultados_nuevos", lambda raw: True)
+    monkeypatch.setattr(service, "hay_resultados_nuevos", lambda raw, proveedor: True)
     assert service._hay_que_actualizar(tmp_path, completa=False) is True
-    monkeypatch.setattr(service, "hay_resultados_nuevos", lambda raw: False)
+    monkeypatch.setattr(service, "hay_resultados_nuevos", lambda raw, proveedor: False)
     assert service._hay_que_actualizar(tmp_path, completa=False) is False
 
 
@@ -215,7 +216,7 @@ def test_hay_que_actualizar_error_no_para_la_api(tmp_path, monkeypatch):
     """Si el pre-chequeo falla la ligera se salta el ciclo sin parar la API."""
     from football_project.deployment import service
 
-    def roto(raw):
+    def roto(raw, proveedor):
         raise RuntimeError("red caida")
 
     monkeypatch.setattr(service, "hay_resultados_nuevos", roto)

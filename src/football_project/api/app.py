@@ -11,6 +11,8 @@ from football_project.api import analytics, history as history_stats
 from football_project.api.deps import (
     get_analyst,
     get_goals_manifest,
+    get_calendario,
+    get_hoy,
     get_goals_predictor,
     get_llm_client,
     get_next_matches_repository,
@@ -288,11 +290,13 @@ def create_app() -> FastAPI:
         predictor=Depends(get_goals_predictor),
         repository=Depends(get_repository),
         raw=Depends(get_raw_repository),
+        calendario=Depends(get_calendario),
+        hoy=Depends(get_hoy),
     ):
         """Montecarlo de lo que queda de liga con el calendario real y el modelo de goles."""
         n = max(1_000, min(n, liga_cache.MAX_SIMULACIONES))
         try:
-            return liga_cache.simulacion(repository, raw, predictor, n)
+            return liga_cache.simulacion(repository, raw, predictor, n, calendario, hoy)
         except Exception as exc:
             raise HTTPException(status_code=503, detail=f"Simulación no disponible: {exc}") from exc
 

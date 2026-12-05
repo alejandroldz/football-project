@@ -72,3 +72,45 @@ class FakeR2:
         if info is not None and (actual is None or actual["ETag"] != info["ETag"]):
             raise RuntimeError("PreconditionFailed: IfMatch")
         self.objects[key] = bytes(body)
+
+
+class FakeRespuesta:
+    """Respuesta HTTP de mentira."""
+
+    def __init__(self, datos=None, texto=""):
+        self._datos = datos
+        self.text = texto
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self._datos
+
+
+class FakeSesion:
+    """Sesión HTTP de mentira: devuelve siempre la misma respuesta y guarda las llamadas."""
+
+    def __init__(self, respuesta):
+        self.respuesta = respuesta
+        self.llamadas = []
+
+    def get(self, url, **opciones):
+        self.llamadas.append((url, opciones))
+        return self.respuesta
+
+
+def reloj(fecha):
+    """Reloj fijo en UTC."""
+    import pandas as pd
+
+    return lambda: pd.Timestamp(fecha, tz="UTC")
+
+
+def proveedores(**partes):
+    """Proveedores de mentira: lo que no se indica no se usa."""
+    from football_project.composicion import Proveedores
+
+    base = dict(partidos=None, resultados=None, proximos=None, cuotas=None,
+                reloj=reloj("2026-12-05 12:00"), anio_inicio=2014)
+    return Proveedores(**{**base, **partes})
