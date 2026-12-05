@@ -235,44 +235,18 @@ def _chips(items: Sequence[tuple[str, str]]) -> str:
 
 
 def topbar(connected: bool | None = None) -> None:
-    """Barra fina superior: marca a la izquierda, estado y Actualizar a la derecha."""
-    if connected is None:
-        connected = bool(st.session_state.get("_health_ok"))
-    dot = "lali-dot-ok" if connected else "lali-dot-off"
-    label = "Servicio conectado" if connected else "Sin conexión"
-    left, right = st.columns([3, 1], vertical_alignment="center")
-    with left:
-        st.html(
-            """
-            <div class="lali-topbar" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
-              <div class="lali-brand">
-                <div class="mark">LI</div>
-                <div class="name">LaLiga <span>Intelligence</span></div>
-              </div>
-            </div>
-            """
-        )
-    with right:
-        c1, c2 = st.columns([1.4, 1], vertical_alignment="center")
-        with c1:
-            st.html(
-                f'<div class="lali-status"><i class="{dot}"></i><span class="lbl">{label}</span></div>'
-            )
-        with c2:
-            st.button(
-                "Actualizar",
-                icon=":material/refresh:",
-                key="topbar_refresh",
-                width="stretch",
-                on_click=_request_cache_clear,
-            )
+    """Barra fina superior: marca a la izquierda, sin acciones a la derecha."""
+    st.html(
+        """
+        <div class="lali-topbar" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
+          <div class="lali-brand">
+            <div class="mark">LI</div>
+            <div class="name">LaLiga <span>Intelligence</span></div>
+          </div>
+        </div>
+        """
+    )
     st.html('<div style="border-bottom:1px solid var(--border-1);margin:.2rem 0 .8rem;"></div>')
-
-
-def _request_cache_clear() -> None:
-    from common import clear_cache  # import perezoso para evitar ciclos
-
-    clear_cache()
 
 
 def page_header(
