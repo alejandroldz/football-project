@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import pandas as pd
 import pytest
 
-from football_project.analitica import cache
+from football_project.analitica.cache import Cache
 from football_project.next_matches import next_matches_generator as next_matches
 from football_project.repositories import factory
 
@@ -19,6 +19,7 @@ def frame():
 
 @pytest.mark.parametrize('kind', ['metrics', 'seasons', 'overview'])
 def test_summary_de_archivo_y_de_memoria_es_igual(tmp_path, kind):
+    cache = Cache()
     df = frame()
     path = tmp_path / 'matches.csv'
     df.to_csv(path, index=False)
@@ -32,6 +33,7 @@ def test_summary_de_archivo_y_de_memoria_es_igual(tmp_path, kind):
 
 
 def test_cached_metrics_read_once_and_preserve_original_columns(tmp_path, monkeypatch):
+    cache = Cache()
     path = tmp_path / 'matches.csv'
     # prepare() can add columns; metrics must continue to report raw columns.
     df = frame().drop(columns='temporada')

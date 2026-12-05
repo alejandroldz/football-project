@@ -2,7 +2,7 @@ from datetime import date
 from contextlib import asynccontextmanager
 from asyncio import to_thread
 
-from football_project.analitica.cache import history as _history, summary
+from football_project.analitica.cache import Cache
 
 import pandas as pd
 from fastapi import FastAPI, Depends, HTTPException
@@ -75,8 +75,11 @@ def _to_date(value) -> date:
     return pd.to_datetime(value).date()
 
 
-def create_app(datos, llm) -> FastAPI:
-    """La API. `datos` (repositorios) y `llm` los compone api/main; aquí solo se usan."""
+def create_app(datos, llm, calendario=None) -> FastAPI:
+    """La API. `datos` (repositorios), `llm` y `calendario` los compone api/main; aquí solo se usan."""
+    analisis = Cache()
+    simulaciones = liga_cache.Simulaciones(analisis)
+    _history, summary = analisis.history, analisis.summary
 
     @asynccontextmanager
     async def lifespan(app):
@@ -88,6 +91,7 @@ def create_app(datos, llm) -> FastAPI:
     app.state.datos = datos
     app.state.llm = llm
     app.state.analyst = FootballAnalyst(llm)
+    app.state.calendario = calendario
 
     @app.get("/", tags=["health"])
     @app.get("/health", tags=["health"])
@@ -298,7 +302,7 @@ def create_app(datos, llm) -> FastAPI:
         """Montecarlo de lo que queda de liga con el calendario real y el modelo de goles."""
         n = max(1_000, min(n, liga_cache.MAX_SIMULACIONES))
         try:
-            return liga_cache.simulacion(repository, raw, predictor, n, calendario, hoy)
+            return simulaciones.simulacion(repository, raw, predictor, n, calendario, hoy)
         except Exception as exc:
             raise HTTPException(status_code=503, detail=f"Simulación no disponible: {exc}") from exc
 
