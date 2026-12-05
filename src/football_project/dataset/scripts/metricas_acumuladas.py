@@ -599,7 +599,7 @@ def main():
     df = repository.get_all()
     df = calcular_metricas(df)
 
-    repository.save(df, OUTPUT_FILE)
+    create_repository(path=OUTPUT_FILE).save(df)
 
     print(f"Archivo generado: {OUTPUT_FILE}")
 

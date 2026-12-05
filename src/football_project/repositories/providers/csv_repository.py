@@ -1,36 +1,33 @@
 from datetime import date
-from pathlib import Path
+from io import BytesIO
 
 import pandas as pd
 
+from football_project.repositories.interfaces.blob_store import BlobStore
+
 
 class CsvMatchRepository:
-    """Reads match data from a CSV file."""
+    """Partidos en un CSV guardado en cualquier almacén."""
 
-    def __init__(self, path: str | Path):
-        self.path = Path(path)
+    def __init__(self, store: BlobStore, key: str):
+        self.store = store
+        self.key = str(key)
+
+    def stamp(self):
+        return self.key, self.store.stamp(self.key)
 
     def get_all(self) -> pd.DataFrame:
-        if not self.path.is_file():
-            raise FileNotFoundError(f"CSV file not found at {self.path}")
-        df = pd.read_csv(self.path)
+        data = self.store.read(self.key)
+        if data is None:
+            raise FileNotFoundError(f"CSV file not found at {self.key}")
+        df = pd.read_csv(BytesIO(data), encoding="utf-8-sig")
         if df.empty:
-            raise ValueError(f"CSV file at {self.path} is empty")
+            raise ValueError(f"CSV file at {self.key} is empty")
         return df
 
-    def save(self, df: pd.DataFrame, ruta: Path | str | None = None) -> Path:
-        if ruta is None:
-            ruta = self.path
-        ruta = Path(ruta)
-        ruta.parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(
-            ruta,
-            index=False,
-            encoding="utf-8-sig",
-            date_format="%Y-%m-%d",
-        )
-        print(f"Archivo generado: {ruta}")
-        return ruta
+    def save(self, df: pd.DataFrame) -> None:
+        csv = df.to_csv(index=False, date_format="%Y-%m-%d")
+        self.store.write(self.key, csv.encode("utf-8-sig"))
 
     def get_match(self, local: str, visitante: str, fecha: str | date) -> pd.Series:
         matches = self.get_all()
@@ -45,5 +42,4 @@ class CsvMatchRepository:
         return match.iloc[0]
 
     def get_random_match(self) -> pd.Series:
-        matches = self.get_all()
-        return matches.sample(n=1).iloc[0]
+        return self.get_all().sample(n=1).iloc[0]

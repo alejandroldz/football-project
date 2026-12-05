@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 
 from football_project.pipeline import update
-from football_project.repositories.factory import create_datos, create_model_repository
+from football_project.repositories.factory import create_datos
 
 load_dotenv()
 
@@ -58,7 +58,7 @@ def main():
     if modo is not None:
         completo = modo.lower() == "true"
     else:
-        completo = os.getenv("FORCE_FULL", "").lower() == "true" or toca_completo(datos.estado, create_model_repository("models"))
+        completo = os.getenv("FORCE_FULL", "").lower() == "true" or toca_completo(datos.estado, datos.modelos("models"))
     logging.getLogger(__name__).info(
         "Actualización %s", "completa" if completo else "ligera"
     )

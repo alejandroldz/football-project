@@ -120,7 +120,6 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     monkeypatch.setattr(trainer, 'Trainer', factory)
     def fixtures(self, limite=None, despues_de=None, guardar_como_defecto=False):
         assert limite == pipeline.PROXIMOS_PARTIDOS
-        assert guardar_como_defecto is True
         assert len(self._historico.get_all()) == len(data)
         events.append('fixtures')
         path = Path('data/next/next_matches.csv')
@@ -130,7 +129,7 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
     model = Mock()
     model.manifest = {'feature_columns':['feature']}
     model.predict.return_value = type('Prediction', (), dict(probabilidad_local=.5, probabilidad_empate=.3, probabilidad_visitante=.2))()
-    monkeypatch.setattr(predictor, 'Predictor', lambda *a: model)
+    monkeypatch.setattr(predictor, 'Predictor', lambda *a, **k: model)
     fake_goals_trainer = Mock()
     fake_goals_trainer.train_from_repository.side_effect = lambda repo, **kw: events.append('train_goles') or {}
     fake_goals_trainer.save_bundle.side_effect = lambda result, repository: events.append('save_goles')
@@ -141,17 +140,15 @@ def test_worker_uses_services_in_order(tmp_path, monkeypatch, changed):
         local='Barcelona', visitante='Real Madrid', fecha=date(2025, 1, 3),
         marcadores_probables={"1-1": .1}, total_mas={'0.5': .9, '1.5': .7, '2.5': .6, '3.5': .3, '4.5': .1}, local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
         goles_esperados_local=1.5, goles_esperados_visitante=1.1))()
-    monkeypatch.setattr(goals_predictor, 'Predictor', lambda *a: goals_model)
-    from football_project.repositories.providers.csv_prediction_history_repository import (
-        CsvPredictionHistoryRepository,
-    )
-    historial = CsvPredictionHistoryRepository(tmp_path / 'historial', hoy=lambda: date(2025, 1, 2))
+    monkeypatch.setattr(goals_predictor, 'Predictor', lambda *a, **k: goals_model)
+    from tests.fakes import history_repo
+    historial = history_repo(tmp_path / 'historial', hoy=lambda: date(2025, 1, 2))
     historial.save([MatchPrediction(local='Barcelona', visitante='Real Madrid', fecha=date(2025, 1, 3),
                                     probabilidad_local=.5, probabilidad_empate=.3,
                                     probabilidad_visitante=.2, prediction='H')])
     monkeypatch.setattr(
         'football_project.repositories.factory.create_prediction_history_repository',
-        lambda: historial,
+        lambda **k: historial,
     )
     pipeline.update()
     fila = historial.get().iloc[0]
@@ -202,15 +199,15 @@ def test_goals_failure_does_not_block_the_1x2(tmp_path, monkeypatch, caplog):
             guardados.append(destino)
 
     monkeypatch.setattr(goals_trainer, 'Trainer', Roto)
-    pipeline._entrenar_goles(Mock(), True, 10, tmp_path)
+    pipeline._entrenar_goles(Mock(), True, 10, tmp_path, lambda d: Mock())
     assert guardados == []
     assert 'el entrenamiento falló' in caplog.text
 
-    def predictor_roto(*a):
+    def predictor_roto(*a, **k):
         raise FileNotFoundError('sin modelo')
 
     monkeypatch.setattr(goals_predictor, 'Predictor', predictor_roto)
-    pipeline._guardar_goles(pd.DataFrame({'x': [1]}), tmp_path)
+    pipeline._guardar_goles(pd.DataFrame({'x': [1]}), tmp_path, Mock())
     assert 'la validación o el guardado falló' in caplog.text
 
 
@@ -263,7 +260,7 @@ def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(tmp_path, monk
     model.manifest = {'feature_columns': ['feature']}
     model.predict.return_value = type('Prediction', (), dict(
         probabilidad_local=.5, probabilidad_empate=.3, probabilidad_visitante=.2))()
-    monkeypatch.setattr(predictor, 'Predictor', lambda *a: model)
+    monkeypatch.setattr(predictor, 'Predictor', lambda *a, **k: model)
     goals_model = Mock()
     goals_model.predict.side_effect = lambda row: type('G', (), dict(
         local='barcelona', visitante='real madrid', fecha=date(2025, 1, 3),
@@ -271,7 +268,7 @@ def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(tmp_path, monk
         total_mas={'0.5': .9, '1.5': .7, '2.5': .6, '3.5': .3, '4.5': .1},
         local_mas={'1.5': .4}, visitante_mas={'1.5': .3},
         goles_esperados_local=1.5, goles_esperados_visitante=1.1))()
-    monkeypatch.setattr(goals_predictor, 'Predictor', lambda *a: goals_model)
+    monkeypatch.setattr(goals_predictor, 'Predictor', lambda *a, **k: goals_model)
 
     pipeline.update(completo=False)
 

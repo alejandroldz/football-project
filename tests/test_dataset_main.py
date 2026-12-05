@@ -2,17 +2,9 @@ from unittest.mock import MagicMock, patch
 
 import pandas as pd
 
-from football_project.dataset.main import argumentos, main
+from types import SimpleNamespace
 
-
-def test_argumentos_defaults(monkeypatch):
-    import sys
-
-    monkeypatch.setattr(sys, "argv", ["dataset-main"])
-    ns = argumentos()
-    from football_project.dataset.config import DatasetConfig
-
-    assert str(ns.output).replace("\\", "/") == DatasetConfig.OUTPUT_FEATURES
+from football_project.dataset.main import main
 
 
 def test_main_monkeypatched(monkeypatch, tmp_path):
@@ -44,10 +36,10 @@ def test_main_monkeypatched(monkeypatch, tmp_path):
         "football_project.dataset.main.calcular_metricas", fake_calcular_metricas
     )
     monkeypatch.setattr(
-        "football_project.dataset.main.create_repository", lambda: fake_repo
+        "football_project.dataset.main.create_datos", lambda: SimpleNamespace(raw=None, features=fake_repo)
     )
 
-    monkeypatch.setattr("sys.argv", ["dataset-main", "--output", str(tmp_path / "out.csv")])
+    monkeypatch.setattr("sys.argv", ["dataset-main"])
     try:
         main()
     except SystemExit:

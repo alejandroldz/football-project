@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from collections import deque
-from pathlib import Path
-
 import pandas as pd
 
 from football_project.dataset.config import DatasetConfig
@@ -59,10 +57,17 @@ class NextMatchesGenerator:
         self,
         limite: int | None = None,
         despues_de: pd.Timestamp | None = None,
-        guardar_como_defecto: bool = False,
-    ) -> Path:
-        """Obtiene los próximos partidos ordenados por fecha, les computa ELO y
-        métricas acumuladas y los guarda por el repositorio. Devuelve la ruta.
+    ) -> None:
+        """Calcula los próximos partidos y los guarda por el repositorio."""
+        self._repositorio.save(self.calcular(limite, despues_de))
+
+    def calcular(
+        self,
+        limite: int | None = None,
+        despues_de: pd.Timestamp | None = None,
+    ) -> pd.DataFrame:
+        """Obtiene los próximos partidos ordenados por fecha y les computa ELO y
+        métricas acumuladas.
 
         `limite` es el número máximo de partidos a devolver (None = todos los
         disponibles en la fuente).
@@ -70,10 +75,6 @@ class NextMatchesGenerator:
         `despues_de`, si se indica, descarta los partidos con fecha menor o
         igual a esa marca y solo devuelve los partidos jugados a partir de ese
         momento (útil para saltarse el histórico ya procesado).
-
-        `guardar_como_defecto` guarda el resultado en el archivo por defecto
-        (next_matches.csv) aunque haya `limite`, en vez del archivo con el
-        sufijo del límite.
         """
         # Si filtramos por fecha, no limitamos en el proveedor: así no perdemos
         # partidos futuros que queden por detrás de partidos pasados en el CSV
@@ -106,9 +107,7 @@ class NextMatchesGenerator:
         if self._proveedor_cuotas is not None:
             df_out = self._agregar_cuotas(df_out)
 
-        return self._repositorio.save(
-            df_out, limite=None if guardar_como_defecto else limite
-        )
+        return df_out
 
     def _agregar_cuotas(self, partidos: pd.DataFrame) -> pd.DataFrame:
         """Añade las cuotas 1X2 y las probabilidades de mercado a los partidos."""
@@ -257,39 +256,22 @@ class NextMatchesGenerator:
 
 
 def generar_next_matches(
-    proveedor: NextMatchesProvider | None = None,
-    limite: int | None = None,
-    repositorio: NextMatchesRepository | None = None,
-    historico: MatchRepository | None = None,
+    proveedor: NextMatchesProvider | None,
+    limite: int | None,
+    repositorio: NextMatchesRepository,
+    historico: MatchRepository,
     despues_de: pd.Timestamp | None = None,
-    guardar_como_defecto: bool = False,
     proveedor_cuotas: OddsProvider | None = None,
-) -> Path:
+) -> None:
     """Función de conveniencia: construye el generador y ejecuta la jornada."""
     if proveedor is None:
         from football_project.next_matches.factory import create_next_matches_provider
 
         proveedor = create_next_matches_provider()
 
-    if repositorio is None:
-        from football_project.repositories.factory import (
-            create_next_matches_repository,
-        )
-
-        repositorio = create_next_matches_repository()
-
-    if historico is None:
-        from football_project.repositories.factory import create_datos
-
-        historico = create_datos().raw
-
-    return NextMatchesGenerator(
+    NextMatchesGenerator(
         proveedor,
         repositorio,
         historico=historico,
         proveedor_cuotas=proveedor_cuotas,
-    ).generar(
-        limite=limite,
-        despues_de=despues_de,
-        guardar_como_defecto=guardar_como_defecto,
-    )
+    ).generar(limite=limite, despues_de=despues_de)

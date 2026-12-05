@@ -1,7 +1,6 @@
 """Caché por versión del fichero, sin caducidad arbitraria."""
 from copy import deepcopy
 from functools import lru_cache
-from pathlib import Path
 from threading import RLock
 
 from football_project.api import analytics
@@ -10,15 +9,7 @@ _lock = RLock()
 
 
 def version(repository):
-    stamp = getattr(repository, 'stamp', None)
-    if stamp is not None:
-        return stamp()
-    path = getattr(repository, 'path', None)
-    if path is None:
-        return None
-    path = Path(path)
-    stat = path.stat()
-    return (str(path.resolve()), stat.st_mtime_ns, stat.st_size, stat.st_ino)
+    return repository.stamp()
 
 
 @lru_cache(maxsize=8)

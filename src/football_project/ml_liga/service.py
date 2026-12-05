@@ -14,11 +14,6 @@ class _Pendientes:
         return self.df
 
 
-class _EnMemoria:
-    def save(self, df, limite=None):
-        self.df = df
-
-
 def partidos_pendientes(historico, calendario):
     """Calendario menos lo ya jugado esta temporada (por pareja local-visitante)."""
     jugados = analytics.season_frame(historico, analytics.latest_season(historico))
@@ -29,8 +24,7 @@ def partidos_pendientes(historico, calendario):
 
 def goles_esperados(pendientes, predictor, raw):
     """Goles esperados de cada pendiente con el estado actual de los equipos."""
-    memoria = _EnMemoria()
-    NextMatchesGenerator(_Pendientes(pendientes), memoria, historico=raw).generar()
+    calculados = NextMatchesGenerator(_Pendientes(pendientes), None, historico=raw).calcular()
     return [
         (
             str(fila["equipo_local"]),
@@ -38,7 +32,7 @@ def goles_esperados(pendientes, predictor, raw):
             (p := predictor.predict(fila)).goles_esperados_local,
             p.goles_esperados_visitante,
         )
-        for _, fila in memoria.df.iterrows()
+        for _, fila in calculados.iterrows()
     ]
 
 
