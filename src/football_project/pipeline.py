@@ -105,6 +105,11 @@ def update(completo: bool = True):
         return set(values.astype(str).itertuples(index=False, name=None))
     old_keys, new_keys = match_keys(old), match_keys(data)
     if len(data) < len(old) or data.duplicated(keys).any() or not old_keys <= new_keys:
+        for fila in data[data.duplicated(keys, keep=False)].itertuples(index=False):
+            log.error(
+                'Partido duplicado: %s %s-%s',
+                fila.fecha_partido, fila.equipo_local, fila.equipo_visitante,
+            )
         raise ValueError('Histórico reducido o con partidos duplicados')
     if changed:
         raw_repository.save(data)

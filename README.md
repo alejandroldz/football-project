@@ -19,19 +19,22 @@ Los datos de xG pueden completarse con [Understat](https://understat.com/).
 
 Si ya existen datos, el dataset se descarga de manera incremental por defecto. (DATASET_INCREMENTAL=true en .env)
 
-### Actualización diaria
+### Actualización continua
 
-El despliegue se actualiza solo cada día en dos modos:
+El despliegue se actualiza solo en dos modos:
 
-- **Ligera** (a diario): solo añade los resultados con marcador, recalcula
-  Elo y predicciones con los modelos ya entrenados y las cuotas guardadas.
-  No descarga de Football-Data ni reentrena. Los resultados salen de
-  football-data.org (requiere `FOOTBALL_DATA_API_KEY`; sin clave se
-  omite) y, si falla, de fixturedownload.
+- **Ligera** (cada `MINUTOS_ENTRE_LIGERAS` minutos, 30 por defecto): solo
+  añade los resultados con marcador, recalcula Elo y predicciones con los
+  modelos ya entrenados y las cuotas guardadas. No descarga de
+  Football-Data ni reentrena. Los resultados salen de football-data.org
+  (requiere `FOOTBALL_DATA_API_KEY`; sin clave se omite) y, si falla o
+  responde vacío, de fixturedownload. Corre con la web en marcha (solo se
+  para la API, que se recupera sola): si nada cambió, no publica nada.
 - **Completa** (semanal): cada `DIAS_REENTRENO` días desde la última,
   descarga la temporada actual de Football-Data (estadísticas y xG incluidos), reentrena
-  los modelos y renueva las cuotas. Cadencia configurable con
-  `DIAS_REENTRENO` (7 por defecto) y forzable con `FORCE_FULL=true`.
+  los modelos y renueva las cuotas. Es la única que muestra el aviso de
+  mantenimiento. Cadencia configurable con `DIAS_REENTRENO` (7 por
+  defecto) y forzable con `FORCE_FULL=true`.
 
 Los datos nuevos nunca pisan los guardados: un partido existente solo rellena
 valores vacíos; si el marcador difiere, gana Football-Data en la descarga
