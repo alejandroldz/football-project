@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import streamlit as st
 
-from common import anim_cls, chat_agent, mark_seen, mobile_nav, page_header, topbar
+from common import anim_cls, chat_agent, mark_seen, mobile_nav, page_header, stream_out, topbar
+import streamlit.components.v1 as components
 
 PAGE = "chat"
 ANIM = anim_cls(PAGE)
@@ -73,7 +74,7 @@ if prompt:
         thinking.empty()
         if response:
             texto = response.get("response", "") if isinstance(response, dict) else str(response)
-            st.markdown(texto)
+            stream_out(texto)
             st.session_state.messages.append(
                 {"role": "assistant", "content": texto}
             )
@@ -81,6 +82,13 @@ if prompt:
             st.error(
                 "El analista no ha podido responder ahora mismo. Inténtalo de nuevo en unos segundos."
             )
+
+    components.html(
+        "<script>const d = window.parent.document;"
+        "const m = d.querySelector('[data-testid=\"stAppViewContainer\"]') || d.querySelector('section.main');"
+        "if (m) { m.scrollTo({top: m.scrollHeight, behavior: 'smooth'}); }</script>",
+        height=0,
+    )
 
 if st.session_state.messages:
     if st.button("Limpiar conversación", icon=":material/delete_sweep:", key="chat_clear"):

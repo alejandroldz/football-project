@@ -620,13 +620,59 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   [data-testid="stBaseButton-primary"] { min-height: 38px; }
 }
 
+/* --- Tanda 2: micro-animaciones ------------------------------------------------------------ */
+@keyframes kpi-pop {
+  0% { transform: scale(0.55); opacity: 0; }
+  60% { transform: scale(1.07); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.lali-anim .lali-kpi b { animation: kpi-pop var(--d-med) var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--stagger) + 0.2s); }
+
+/* Hover en tarjetas: escudo escala y rota, pills de forma suben en escalonado */
+.lali-match .lali-crest img { transition: transform var(--d-fast) var(--ease-out); }
+.lali-match:hover .lali-crest img { animation: none; transform: scale(1.12) rotate(-4deg); }
+.lali-match .lali-form span { transition: transform var(--d-fast) var(--ease-out); }
+.lali-match:hover .lali-form span { transform: translateY(-2px); }
+.lali-match:hover .lali-form span:nth-child(2) { transition-delay: 45ms; }
+.lali-match:hover .lali-form span:nth-child(3) { transition-delay: 90ms; }
+.lali-match:hover .lali-form span:nth-child(4) { transition-delay: 135ms; }
+.lali-match:hover .lali-form span:nth-child(5) { transition-delay: 180ms; }
+
+/* Glow pulsante en el segmento ganador de la barra 1X2 */
+.lali-tri i.win { animation: tri-glow 1.8s ease-in-out infinite; }
+@keyframes tri-glow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.5); } }
+
+/* Entrada animada de los diálogos IA */
+[data-testid="stDialog"] > div { animation: dialog-in var(--d-med) var(--ease-out); }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+
+/* Historial: pulso verde una vez en acierto, fundido rojo tenue en fallo */
+@keyframes hist-win-pulse { 0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.45); } 100% { box-shadow: 0 0 0 18px rgba(74, 222, 128, 0); } }
+@keyframes hist-fail-fade { 0% { box-shadow: inset 0 0 60px rgba(248, 113, 113, 0.22); } 100% { box-shadow: inset 0 0 60px rgba(248, 113, 113, 0); } }
+.lali-in.hist-win { animation: lali-in var(--d-med) var(--ease-out) both, hist-win-pulse 1.4s ease-out 0.6s 1; }
+.lali-in.hist-fail { animation: lali-in var(--d-med) var(--ease-out) both, hist-fail-fade 1.6s ease-out 0.4s 1; }
+
+/* Selector de partido pegajoso bajo la topbar */
+.st-key-lali-pills {
+  position: sticky;
+  top: 112px;
+  z-index: 900;
+  background: rgba(9, 14, 11, 0.85);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  padding: 0.3rem 0;
+  margin: -0.3rem 0 0.2rem;
+}
+
 /* --- Movimiento reducido -------------------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .stApp::before { display: none; }
   .lali-in, .lali-anim .lali-track i, .lali-anim .lali-tri i,
   .lali-count, .lali-dot-ok, .lali-skel, .lali-msg,
   .lali-crest img, .lali-crest-bg,
-  .lali-loading-card .mark-img {
+  .lali-loading-card .mark-img,
+  .lali-anim .lali-kpi b, .lali-tri i.win,
+  [data-testid="stDialog"] > div, .lali-in.hist-win, .lali-in.hist-fail {
     animation: none !important;
   }
   .lali-match, .stButton button { transition: none !important; }

@@ -185,7 +185,8 @@ elif "goles_pills" not in st.session_state:
     qp = st.query_params.get("partido")
     if qp in by_key:
         st.session_state["goles_pills"] = by_key[qp]
-elegida = st.pills("Partido", etiquetas, key="goles_pills", label_visibility="collapsed")
+with st.container(key="lali-pills"):
+    elegida = st.pills("Partido", etiquetas, key="goles_pills", label_visibility="collapsed")
 if not elegida:
     elegida = etiquetas[0]
 indice = etiquetas.index(elegida)

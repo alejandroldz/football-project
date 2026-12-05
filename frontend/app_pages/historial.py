@@ -151,6 +151,11 @@ def lista_partidos() -> None:
                     probs=(item["probabilidad_local"], item["probabilidad_empate"], item["probabilidad_visitante"]),
                     meta=meta,
                     extra=insignia(item),
+                    anim=(
+                        f"{ANIM} hist-win" if item["acierto"] is True
+                        else f"{ANIM} hist-fail" if item["acierto"] is False
+                        else ANIM
+                    ),
                 )
             )
             if item.get("goles_detalle"):

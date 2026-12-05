@@ -29,6 +29,7 @@ from common import (
     num,
     page_header,
     section,
+    stream_out,
     short_date,
     team,
     topbar,
@@ -74,7 +75,8 @@ def match_key(item: dict) -> str:
 @st.dialog("Análisis táctico", icon=":material/insights:")
 def analysis_dialog(item: dict) -> None:
     key = match_key(item)
-    if key not in st.session_state.analysis:
+    fresh = key not in st.session_state.analysis
+    if fresh:
         with st.spinner("El analista está escribiendo…"):
             result, failure = analyze_match(
                 item["local"], item["visitante"], str(item["fecha"])[:10]
@@ -91,13 +93,18 @@ def analysis_dialog(item: dict) -> None:
         + crest(item["visitante"], 30)
         + "</div>"
     )
-    st.markdown(st.session_state.analysis[key])
+    if fresh:
+        stream_out(st.session_state.analysis[key])
+        st.toast("Análisis listo", icon=":material/check_circle:")
+    else:
+        st.markdown(st.session_state.analysis[key])
 
 
 @st.dialog("Estrategia de apuestas", icon=":material/attach_money:")
 def bets_dialog(item: dict) -> None:
     key = match_key(item)
-    if key not in st.session_state.bets:
+    fresh = key not in st.session_state.bets
+    if fresh:
         with st.spinner("Evaluando mercados…"):
             result, failure = bets_match(
                 item["local"], item["visitante"], str(item["fecha"])[:10]
@@ -114,7 +121,11 @@ def bets_dialog(item: dict) -> None:
         + crest(item["visitante"], 30)
         + "</div>"
     )
-    st.markdown(st.session_state.bets[key])
+    if fresh:
+        stream_out(st.session_state.bets[key])
+        st.toast("Estrategia lista", icon=":material/check_circle:")
+    else:
+        st.markdown(st.session_state.bets[key])
 
 
 # ---------------------------------------------------------------------------
