@@ -22,6 +22,7 @@ from common import (
     error_banner,
     initials,
     kpi_row,
+    kv_list,
     load_jornada,
     mark_seen,
     mobile_nav,
@@ -146,7 +147,7 @@ for index, item in enumerate(partidos):
     pronostico = item.get("pronostico")
     badge = OUTCOME_LABELS.get(str(pronostico), "Sin pronóstico")
     extra = (
-        '<div style="margin-top:.7rem;display:flex;justify-content:space-between;'
+        '<div class="lali-jornada-veredicto" style="margin-top:.7rem;display:flex;justify-content:space-between;'
         'align-items:center;gap:.5rem;">'
         '<span class="lali-badge" style="background:var(--accent-soft);'
         'color:var(--accent);">Pronóstico · '
@@ -154,6 +155,20 @@ for index, item in enumerate(partidos):
         f'<span class="lali-muted" style="font-size:.75rem;">Confianza '
         f"{best * 100:.0f}%</span></div>"
     )
+    meta = [
+        (
+            "Elo",
+            f"{num(item.get('elo_local'), 0)} · {num(item.get('elo_visitante'), 0)}",
+        ),
+        (
+            "Racha",
+            f"{item.get('racha_local') or '—'} · {item.get('racha_visitante') or '—'}",
+        ),
+        (
+            "xG últimos 5",
+            f"{num(item.get('xg_local'))} · {num(item.get('xg_visitante'))}",
+        ),
+    ]
     with columns[index % 2]:
         st.html(
             match_card(
@@ -161,20 +176,7 @@ for index, item in enumerate(partidos):
                 item["visitante"],
                 item["fecha"],
                 probs=(prob_local, prob_empate, prob_visitante),
-                meta=[
-                    (
-                        "Elo",
-                        f"{num(item.get('elo_local'), 0)} · {num(item.get('elo_visitante'), 0)}",
-                    ),
-                    (
-                        "Racha",
-                        f"{item.get('racha_local') or '—'} · {item.get('racha_visitante') or '—'}",
-                    ),
-                    (
-                        "xG últimos 5",
-                        f"{num(item.get('xg_local'))} · {num(item.get('xg_visitante'))}",
-                    ),
-                ],
+                meta=meta,
                 extra=extra,
                 i=index,
                 anim=ANIM,
@@ -207,6 +209,11 @@ for index, item in enumerate(partidos):
                 icon=":material/attach_money:",
             ):
                 bets_dialog(item)
+        st.html(
+            '<details class="lali-jornada-contexto"><summary>Contexto del partido</summary>'
+            + kv_list(meta)
+            + '</details>'
+        )
 
 st.write("")
 

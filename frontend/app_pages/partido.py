@@ -31,7 +31,7 @@ from common import (
     load_team,
     mark_seen,
     match_key_of,
-    match_pill,
+    select_match,
     mobile_nav,
     num,
     page_skeleton,
@@ -72,28 +72,7 @@ if not partidos:
     mark_seen(PAGE)
     st.stop()
 
-options = {match_pill(item): item for item in partidos}
-by_key = {match_key_of(item): label for label, item in options.items()}
-labels = list(options)
-
-preseleccion = st.session_state.pop("match_center_preselect", None)
-if preseleccion in by_key:
-    st.session_state["match_center_pills"] = by_key[preseleccion]
-elif "match_center_pills" not in st.session_state:
-    qp = st.query_params.get("partido")
-    if qp in by_key:
-        st.session_state["match_center_pills"] = by_key[qp]
-
-with st.container(key="lali-pills"):
-    selected = st.pills(
-        "Partido",
-        labels,
-        key="match_center_pills",
-        label_visibility="collapsed",
-    )
-if not selected:
-    selected = labels[0]
-item = options[selected]
+item = select_match(partidos, "match_center", "match_center_preselect")
 
 local = item["local"]
 visitante = item["visitante"]

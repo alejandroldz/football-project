@@ -283,6 +283,51 @@ def match_pill(item: dict) -> str:
     )
 
 
+def select_match(matches: Sequence[dict], key: str, preselect_key: str) -> dict:
+    options = {match_key_of(item): item for item in matches}
+    desktop_key, mobile_key = f"{key}_pills", f"{key}_select"
+    selected = st.session_state.pop(preselect_key, None)
+    if selected not in options:
+        selected = st.session_state.get(key, st.query_params.get("partido"))
+    if selected not in options:
+        selected = next(iter(options))
+
+    def select(widget_key):
+        st.session_state[key] = st.session_state[widget_key]
+
+    st.session_state[desktop_key] = selected
+    st.session_state[mobile_key] = selected
+    with st.container(key="lali-pills"):
+        st.pills(
+            "Partido", list(options), key=desktop_key, label_visibility="collapsed",
+            format_func=lambda value: match_pill(options[value]),
+            on_change=select, args=(desktop_key,),
+        )
+        st.selectbox(
+            "Partido", list(options), index=None, key=mobile_key,
+            format_func=lambda value: (
+                f"{team(options[value]['local'])} – {team(options[value]['visitante'])}"
+                f" · {short_day(options[value]['fecha'])}"
+            ),
+            on_change=select, args=(mobile_key,),
+        )
+    st.session_state[key] = selected
+    return options[selected]
+
+
+def rounded_1x2(local, empate, visitante) -> tuple[int, int, int]:
+    values = [max(0.0, float(value or 0)) for value in (local, empate, visitante)]
+    total = sum(values)
+    if not total:
+        return 0, 0, 0
+    shares = [100 * value / total for value in values]
+    whole = [int(share) for share in shares]
+    order = sorted(range(3), key=lambda index: shares[index] - whole[index], reverse=True)
+    for index in order[:100 - sum(whole)]:
+        whole[index] += 1
+    return whole[0], whole[1], whole[2]
+
+
 def pct(value: float | None, digits: int = 0) -> str:
     if value is None:
         return "—"
@@ -351,10 +396,17 @@ def topbar(connected: bool | None = None) -> None:
 
 _MOBILE_NAV = [
     ("liga", "app_pages/liga.py", "Panel", ":material/insights:"),
-    ("clasificacion", "app_pages/clasificacion.py", "Clasi", ":material/leaderboard:"),
+    ("clasificacion", "app_pages/clasificacion.py", "Tabla", ":material/leaderboard:"),
     ("jornada", "app_pages/jornada.py", "Jornada", ":material/calendar_month:"),
-    ("partido", "app_pages/partido.py", "Partido", ":material/stadium:"),
     ("chat", "app_pages/chat.py", "Analista", ":material/forum:"),
+]
+_MOBILE_MORE = [
+    ("partido", "Centro de partido", ":material/stadium:"),
+    ("goles", "Goles", ":material/sports_score:"),
+    ("historial", "Historial", ":material/history:"),
+    ("equipos", "Equipos", ":material/shield:"),
+    ("simulador", "Simulador", ":material/casino:"),
+    ("modelo", "Modelo", ":material/memory:"),
 ]
 _MOBILE_NAV_HREFS = [(slug, "" if slug == "liga" else slug) for slug, *_ in _MOBILE_NAV]
 
@@ -362,11 +414,14 @@ _MOBILE_NAV_HREFS = [(slug, "" if slug == "liga" else slug) for slug, *_ in _MOB
 def mobile_nav(active: str) -> None:
     """Barra inferior fija (solo visible en móvil, vía CSS) con páginas clave."""
     with st.container(key="lali-mnav"):
-        for col, (_slug, path, label, icon) in zip(
-            st.columns(len(_MOBILE_NAV), gap="small"), _MOBILE_NAV
-        ):
+        columns = st.columns(len(_MOBILE_NAV) + 1, gap="small")
+        for col, (_slug, path, label, icon) in zip(columns, _MOBILE_NAV):
             with col:
                 st.page_link(path, label=label, icon=icon)
+        with columns[-1]:
+            with st.popover("Más", icon=":material/more_horiz:", width="stretch"):
+                for slug, label, icon in _MOBILE_MORE:
+                    st.page_link(f"app_pages/{slug}.py", label=label, icon=icon)
     href = next((h for slug, h in _MOBILE_NAV_HREFS if slug == active), None)
     if href is not None:
         st.html(
@@ -517,6 +572,7 @@ def prob_bars(
 ) -> str:
     """Tres barras con los colores 1X2 (local verde, empate naranja, visitante azul); la más probable al 100%."""
     values = [float(v or 0) for v in (local, empate, visitante)]
+    percentages = rounded_1x2(*values)
     winner = values.index(max(values)) if any(values) else -1
     rows = []
     for index, (label, value) in enumerate(zip(labels, values)):
@@ -527,7 +583,7 @@ def prob_bars(
             f'<div class="lali-prob-row"><span>{html.escape(label)}</span>'
             f'<div class="lali-track"><i style="width:{share:.1f}%;opacity:{opacity};'
             f'background:linear-gradient(90deg,{color}cc,{color});"></i></div>'
-            f"<b>{share:.0f}%</b></div>"
+            f"<b>{percentages[index]}%</b></div>"
         )
     return f'<div class="lali-prob">{"".join(rows)}</div>'
 
@@ -549,8 +605,8 @@ def tri_bar(
         )
     )
     labels = "".join(
-        f"<span>{label} <b>{value:.0f}%</b></span>"
-        for label, value in zip(("1", "X", "2"), values)
+        f"<span>{label} <b>{value}%</b></span>"
+        for label, value in zip(("1", "X", "2"), rounded_1x2(local, empate, visitante))
     )
     return f'<div class="lali-tri">{segments}</div><div class="lali-tri-labels">{labels}</div>'
 

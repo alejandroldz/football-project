@@ -75,6 +75,8 @@ from components import (  # noqa: F401,E402
     pct,
     prob_bars,
     results_ribbon,
+    rounded_1x2,
+    select_match,
     section,
     short_date,
     sparkline,

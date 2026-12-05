@@ -13,6 +13,9 @@ ANIM = anim_cls(PAGE)
 topbar()
 mobile_nav(PAGE)
 
+with st.container(key="lali-chat-back"):
+    st.page_link("app_pages/liga.py", label="Volver al panel", icon=":material/arrow_back:")
+
 st.session_state.setdefault("messages", [])
 
 page_header(
