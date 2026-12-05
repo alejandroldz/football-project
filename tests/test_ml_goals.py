@@ -10,9 +10,11 @@ from football_project.ml_goals.contracts.contracts import GoalsPrediction, Goals
 from football_project.ml_goals.predictor import Predictor
 from football_project.ml_goals.predictors.goals_predictor import GoalsPredictor
 from football_project.ml_goals.trainer import Trainer
-from football_project.ml_goals.trainers.goals_trainer import FEATURES, MERCADO, GoalsTrainer
-from football_project.repositories.factory import create_model_repository
-from football_project.repositories.providers.joblib_model_repository import JoblibModelRepository
+from football_project.columnas import MERCADO
+from football_project.ml_goals.contracts.contracts import FEATURES
+from football_project.ml_goals.trainers.goals_trainer import GoalsTrainer
+from football_project.ml_goals.predictor import cargar_predictor
+from tests.fakes import model_repo
 
 
 def test_contract_matches_trainer_features():
@@ -90,10 +92,10 @@ def test_predictor_accepts_missing_odds_and_rejects_missing_columns(goles_entren
 
 def test_wrappers_and_odds_fallback(tmp_path, partidos_goles):
     d = partidos_goles
-    for con_cuotas, carpeta in ((True, tmp_path), (False, tmp_path / "sin_cuotas")):
+    for con_cuotas, prefijo in ((True, "goals"), (False, "goals/sin_cuotas")):
         trainer = Trainer(name="goles", version="1", con_cuotas=con_cuotas)
-        trainer.save_bundle(trainer.train(d), create_model_repository(carpeta))
-    predictor = Predictor(tmp_path)
+        trainer.save_bundle(trainer.train(d), model_repo(tmp_path, prefijo))
+    predictor = cargar_predictor(lambda modelo: model_repo(tmp_path, modelo))
     row = d.iloc[0].copy()
     assert predictor.modelo(row) is predictor.predictor
     row[MERCADO] = np.nan
@@ -103,7 +105,7 @@ def test_wrappers_and_odds_fallback(tmp_path, partidos_goles):
 
 
 def test_model_repository_factory_and_stamp(tmp_path):
-    repo = create_model_repository(tmp_path / "m")
+    repo = model_repo(tmp_path)
     assert not repo.exists()
     with pytest.raises(FileNotFoundError):
         repo.load()
@@ -112,8 +114,6 @@ def test_model_repository_factory_and_stamp(tmp_path):
     assert repo.load() == ({"x": 1}, {"name": "n"})
     repo.save({"x": list(range(500))}, {"name": "n"})
     assert repo.stamp() != antes
-    with pytest.raises(ValueError):
-        create_model_repository(tmp_path, provider="s3")
 
 
 def test_ml_goals_does_no_file_io():
@@ -165,3 +165,13 @@ def test_predictor_wrapper_requires_odds_model_when_odds_are_missing(goles_entre
     solo_con_cuotas = Predictor(predictor=GoalsPredictor(repo))
     with pytest.raises(ValueError, match="cuotas"):
         solo_con_cuotas.modelo({c: np.nan for c in MERCADO})
+
+
+def test_formato_del_bundle_de_goles(goles_entrenado):
+    """Contrato: el modelo guardado es {'local': [...], 'visitante': [...]} y el manifiesto
+    declara las columnas y los objetivos que el predictor necesita."""
+    _, repo = goles_entrenado
+    modelo, manifest = repo.load()
+    assert set(modelo) == {"local", "visitante"}
+    assert all(isinstance(lado, list) and lado for lado in modelo.values())
+    assert {"name", "version", "feature_columns", "targets", "metrics"} <= set(manifest)

@@ -1,3 +1,4 @@
+from tests.fakes import datos_modelos
 import pandas as pd
 import json
 from pathlib import Path
@@ -5,7 +6,7 @@ from pathlib import Path
 import joblib
 from sklearn.linear_model import LogisticRegression
 
-from football_project.ml_1x2.predictor import Predictor
+from football_project.ml_1x2.predictor import cargar_predictor
 from football_project.ml_1x2.predictors.match_predictor import MatchPredictor
 
 
@@ -19,7 +20,7 @@ def test_predictor_wraps_match_predictor(tmp_path):
         encoding="utf-8",
     )
 
-    predictor = Predictor(tmp_path / "model.joblib", tmp_path / "manifest.json")
+    predictor = cargar_predictor(datos_modelos(tmp_path))
     assert isinstance(predictor.predictor, MatchPredictor)
     assert predictor.manifest["feature_columns"] == ["elo_local_pre"]
 
@@ -37,7 +38,7 @@ def test_predictor_usa_modelo_sin_cuotas_si_faltan_cuotas(tmp_path):
 
     guardar(tmp_path, ["elo_local_pre", "prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"], "con")
     guardar(tmp_path / "sin_cuotas", ["elo_local_pre"], "sin")
-    predictor = Predictor(tmp_path / "model.joblib", tmp_path / "manifest.json")
+    predictor = cargar_predictor(datos_modelos(tmp_path))
     assert predictor.sin_cuotas is not None
 
     fila = {"elo_local_pre": 1, "equipo_local": "A", "equipo_visitante": "B", "fecha_partido": "2024-08-01"}

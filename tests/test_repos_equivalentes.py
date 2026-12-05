@@ -254,3 +254,38 @@ def test_r2_repository_real_con_cliente_s3_simulado(monkeypatch):
     assert almacen.read("data/a.csv") == b"dos"
     assert list(s3.objetos) == ["v1/data/a.csv"]
     assert almacen.read("data/otro.csv") is None
+
+
+def test_contrato_de_modelos_en_todos_los_almacenes(store):
+    from football_project.repositories.factory import create_model_repository
+    from football_project.repositories.modelos import CARPETAS
+
+    for modelo in CARPETAS:
+        repo = create_model_repository(modelo, store=store)
+        assert not repo.exists()
+        with pytest.raises(FileNotFoundError):
+            repo.load()
+        with pytest.raises(FileNotFoundError):
+            repo.load_manifest()
+        repo.save({"x": 1}, {"name": "n"})
+        antes = repo.stamp()
+        assert repo.exists()
+        assert repo.load() == ({"x": 1}, {"name": "n"})
+        assert repo.artifact == f"{CARPETAS[modelo]}/model.joblib"
+        repo.save({"x": list(range(500))}, {"name": "n"})
+        assert repo.stamp() != antes
+
+
+def test_entrenar_guardar_y_predecir_en_todos_los_almacenes(store, goles_entrenado, partidos_goles):
+    """El mismo modelo entrenado se guarda y se carga igual en carpeta, R2 y memoria."""
+    from football_project.ml_goals.predictor import cargar_predictor
+    from football_project.repositories.factory import create_model_repository
+
+    resultados, _ = goles_entrenado
+    from football_project.ml_goals.trainers.goals_trainer import GoalsTrainer
+
+    GoalsTrainer("goles", "1").save_bundle(resultados, create_model_repository("goals", store=store))
+    predictor = cargar_predictor(lambda modelo: create_model_repository(modelo, store=store))
+    fila = partidos_goles.iloc[0]
+    esperado = cargar_predictor(lambda modelo: goles_entrenado[1] if modelo == "goals" else create_model_repository(modelo, store=store)).predict(fila)
+    assert predictor.predict(fila) == esperado

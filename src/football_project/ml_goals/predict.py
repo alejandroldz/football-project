@@ -1,9 +1,7 @@
 import argparse
 import logging
-from pathlib import Path
 
-from football_project.ml_goals.config import MODELS_DIR as MODEL_DIR
-from football_project.ml_goals.predictor import Predictor
+from football_project.ml_goals.predictor import cargar_predictor
 from football_project.repositories.factory import create_datos
 
 logger = logging.getLogger(__name__)
@@ -13,13 +11,12 @@ def run():
     parser = argparse.ArgumentParser(
         description="Predice los goles de los proximos partidos de LaLiga."
     )
-    parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()
 
-    predictor = Predictor(model_dir=args.model_dir)
-    repository = create_datos().proximos
-    matches = repository.get(args.limit)
+    datos = create_datos()
+    predictor = cargar_predictor(datos.modelos)
+    matches = datos.proximos.get(args.limit)
 
     for _, row in matches.iterrows():
         prediction = predictor.predict(row)

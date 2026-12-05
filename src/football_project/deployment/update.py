@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 
 from football_project.pipeline import update
 from football_project.repositories.factory import create_datos
+from football_project.repositories.modelos import MODELO_1X2
 
 load_dotenv()
 
@@ -58,7 +59,7 @@ def main():
     if modo is not None:
         completo = modo.lower() == "true"
     else:
-        completo = os.getenv("FORCE_FULL", "").lower() == "true" or toca_completo(datos.estado, datos.modelos("models"))
+        completo = os.getenv("FORCE_FULL", "").lower() == "true" or toca_completo(datos.estado, datos.modelos(MODELO_1X2))
     logging.getLogger(__name__).info(
         "Actualización %s", "completa" if completo else "ligera"
     )

@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 
 from football_project.repositories.interfaces.match_repository import MatchRepository
 from football_project.repositories.interfaces.model_repository import ModelRepository
@@ -23,4 +22,4 @@ class Datos:
     proximos: NextMatchesRepository
     estado: StateRepository
     historial: PredictionHistoryRepository
-    modelos: Callable[[str | Path], ModelRepository]
+    modelos: Callable[[str], ModelRepository]

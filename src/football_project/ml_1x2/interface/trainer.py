@@ -29,5 +29,5 @@ class Trainer(Protocol):
     def prepare(self, df: Any, test_size: float = 0.2, min_matches: int = 3) -> tuple:
         ...
 
-    def save_bundle(self, results: dict, output_path: Any) -> None:
+    def save_bundle(self, results: dict, repository: Any) -> None:
         ...

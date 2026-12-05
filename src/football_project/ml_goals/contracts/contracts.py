@@ -28,7 +28,6 @@ class GoalsRequest(BaseModel):
 
 # Una sola fuente de verdad de las columnas del modelo de goles.
 FEATURES = list(GoalsRequest.model_fields)
-MERCADO = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
 
 
 class GoalsPrediction(BaseModel):

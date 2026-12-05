@@ -7,29 +7,11 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBRegressor
 
 from football_project.ml_goals import scoreline
-from football_project.ml_goals.contracts.contracts import FEATURES, MERCADO
+from football_project.columnas import MERCADO
+from football_project.ml_goals.contracts.contracts import FEATURES
 from football_project.ml_goals.scoreline import goles_esperados
 from football_project.repositories.interfaces.match_repository import MatchRepository
 from football_project.repositories.interfaces.model_repository import ModelRepository
-
-MERCADO = ["prob_local_mercado", "prob_empate_mercado", "prob_visitante_mercado"]
-
-FEATURES = [
-    "elo_diferencia_ajustada_pre",
-    *MERCADO,
-    "goles_favor_media_10_local_pre",
-    "goles_contra_media_10_local_pre",
-    "goles_favor_media_10_visitante_pre",
-    "goles_contra_media_10_visitante_pre",
-    "xg_favor_media_10_local_pre",
-    "xg_contra_media_10_local_pre",
-    "xg_favor_media_10_visitante_pre",
-    "xg_contra_media_10_visitante_pre",
-    "goles_favor_media_casa_5_local_pre",
-    "goles_contra_media_casa_5_local_pre",
-    "goles_favor_media_fuera_5_visitante_pre",
-    "goles_contra_media_fuera_5_visitante_pre",
-]
 
 # Un modelo por equipo (goles_local, goles_visitante). Cada uno promedia una
 # regresión de Poisson regularizada y un XGBoost de Poisson (ver manifest).
@@ -81,7 +63,8 @@ def _log_loss(p, y):
 
 
 class GoalsTrainer:
-    def __init__(self, name, version, con_cuotas=True):
+    def __init__(self, name, version, con_cuotas=True, estimadores=_estimadores):
+        self.estimadores = estimadores
         self.name = name
         self.version = version
         self.features = [f for f in FEATURES if con_cuotas or f not in MERCADO]
@@ -137,7 +120,7 @@ class GoalsTrainer:
 
         def ajustar(X, y):
             return {
-                lado: [m.fit(X, y[col]) for m in _estimadores(params, random_state)]
+                lado: [m.fit(X, y[col]) for m in self.estimadores(params, random_state)]
                 for lado, col in TARGETS.items()
             }
 

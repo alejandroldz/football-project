@@ -7,14 +7,13 @@ import pytest
 
 from football_project.deployment import update as update_mod
 from football_project.deployment.update import toca_completo
-from football_project.repositories.factory import create_model_repository
-from tests.fakes import state_repo
+from tests.fakes import model_repo, state_repo
 
 
 def _toca(root):
     return toca_completo(
         state_repo(Path(root) / "data"),
-        create_model_repository(Path(root) / "models"),
+        model_repo(root, "models"),
     )
 
 
@@ -110,47 +109,42 @@ def test_cuotas_guardadas():
     assert len(cuotas) == 1
 
 
-def test_ligero_reentrena_si_falta_el_modelo(tmp_path, monkeypatch):
+def test_ligero_reentrena_si_falta_el_modelo(monkeypatch):
     """El modo ligero no reentrena por cambios, pero sí si falta un modelo."""
     from unittest.mock import Mock
 
+    from football_project import pipeline
     from football_project.dataset import descargar_laliga
-    from football_project.dataset.config import DatasetConfig
     from football_project.ml_1x2 import predictor, trainer
     from football_project.ml_goals import predictor as goals_predictor, trainer as goals_trainer
     from football_project.next_matches import next_matches_generator
-    from football_project.repositories.factory import create_model_repository
+    from tests.memoria import PARTIDO, datos_en_memoria
 
-    monkeypatch.chdir(tmp_path)
-    for path in ('data/raw', 'data/processed', 'data/next', 'models'):
-        Path(path).mkdir(parents=True)
-    Path('models/manifest.json').write_text('{"name":"existing", "version":"2"}')
-    for carpeta in ('models/goals', 'models/goals/sin_cuotas'):
-        create_model_repository(carpeta).save({}, {})
-    # Falta models/model.joblib: el 1X2 debe entrenarse aunque sea ligero.
-    old = pd.DataFrame({'fecha_partido': ['2025-01-01'], 'equipo_local': ['barcelona'],
-                        'equipo_visitante': ['real madrid'], 'resultado_final': ['H'],
-                        'goles_local': [1], 'goles_visitante': [0], 'temporada': ['2024/2025']})
-    old.to_csv(DatasetConfig.OUTPUT_RAW, index=False)
-    old.to_csv(DatasetConfig.OUTPUT_FEATURES, index=False)
+    # Falta el modelo 1X2 (solo hay manifiesto): debe entrenarse aunque sea ligero.
+    datos = datos_en_memoria(modelos=('goals', 'goals/sin_cuotas'))
+    old = pd.DataFrame(PARTIDO)
     monkeypatch.setattr(descargar_laliga, 'actualizar_resultados', lambda raw: (old, False))
     fake_trainer = Mock()
     fake_trainer.train_from_repository.return_value = {}
     entrenados = []
-    fake_trainer.save_bundle.side_effect = lambda result, path: entrenados.append(str(path))
+    fake_trainer.save_bundle.side_effect = lambda result, repo: entrenados.append(repo)
     monkeypatch.setattr(trainer, 'Trainer', Mock(return_value=fake_trainer))
     monkeypatch.setattr(goals_trainer, 'Trainer', Mock())
     model = Mock()
     model.manifest = {'feature_columns': ['x']}
-    monkeypatch.setattr(predictor, 'Predictor', lambda *a, **k: model)
-    monkeypatch.setattr(goals_predictor, 'Predictor', Mock(side_effect=FileNotFoundError))
+    model.predict.return_value = type('P', (), dict(
+        probabilidad_local=.5, probabilidad_empate=.3, probabilidad_visitante=.2))()
+    monkeypatch.setattr(predictor, 'cargar_predictor', lambda d: predictor.Predictor(model, Mock()))
+    monkeypatch.setattr(goals_predictor, 'cargar_predictor', Mock(side_effect=FileNotFoundError))
     monkeypatch.setattr(next_matches_generator.NextMatchesGenerator, 'generar',
-                        lambda self, **kw: Path('data/next/next_matches.csv').write_text('x\n') or Path('data/next/next_matches.csv'))
+                        lambda self, **kw: datos.proximos.save(pd.DataFrame({'x': [1]})))
+    # El nombre del modelo viene del manifiesto del 1X2 existente.
+    datos.modelos('1x2').save({}, {'name': 'existing', 'version': '2'})
+    datos.modelos('1x2').store.objects.pop(datos.modelos('1x2').artifact)
 
-    from football_project import pipeline
-    pipeline.update(completo=False)
+    pipeline.update(completo=False, datos=datos)
 
-    assert any('sin_cuotas' in p or p == 'models' for p in entrenados)
+    assert len(entrenados) == 2
 
 
 def test_toca_completo_fichero_corrupto_usa_manifest(tmp_path):
