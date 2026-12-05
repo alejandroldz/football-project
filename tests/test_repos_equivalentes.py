@@ -9,6 +9,7 @@ from football_project.dataset import descargar_laliga
 from football_project.deployment.update import ULTIMA_COMPLETA, toca_completo
 from football_project.next_matches.next_matches_generator import generar_next_matches
 from football_project.pipeline import actualizar_datos
+from tests.fakes import proveedores
 from football_project.repositories.datos import Datos
 from football_project.repositories.providers.csv_next_matches_repository import (
     CsvNextMatchesRepository,
@@ -87,8 +88,7 @@ def _ejecutar(datos, monkeypatch):
     previo = REAL.iloc[:-5]
     datos.raw.save(previo)
     datos.features.save(previo)
-    monkeypatch.setattr(descargar_laliga, "create_results_provider", lambda: Resultados())
-    _, _, changed = actualizar_datos(datos, completo=False)
+    _, _, changed = actualizar_datos(datos, False, proveedores(resultados=Resultados()))
     generar_next_matches(Proximos(), 2, datos.proximos, datos.raw)
     ahora = datetime.now(timezone.utc)
     datos.estado.write(ULTIMA_COMPLETA, (ahora - timedelta(days=8)).isoformat())

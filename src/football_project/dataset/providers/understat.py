@@ -3,10 +3,8 @@ from datetime import date
 import pandas as pd
 import requests
 
-from football_project.dataset.providers.football_data import FootballDataMatchProvider
-from football_project.dataset.scripts.equipos import normalizar_equipo
-
-ANIO_INICIO = 2014
+from football_project.dataset.interfaces.match_data_provider import MatchDataProvider
+from football_project.dataset.scripts.equipos import Equipos
 
 
 class UnderstatMatchProvider:
@@ -17,16 +15,10 @@ class UnderstatMatchProvider:
     Sirve como proveedor de referencia para descarga completa única.
     """
 
-    def __init__(
-        self,
-        sesion: requests.Session | None = None,
-        anio_inicio: int = ANIO_INICIO,
-        base: FootballDataMatchProvider | None = None,
-    ):
-        self._sesion = sesion or requests.Session()
-        self._base = base or FootballDataMatchProvider(
-            sesion=self._sesion, anio_inicio=anio_inicio
-        )
+    def __init__(self, base: MatchDataProvider, sesion: requests.Session, equipos: Equipos):
+        self._base = base
+        self._sesion = sesion
+        self._equipos = equipos
 
     def descargar(self, anio_inicio: int, anio_fin: int) -> pd.DataFrame:
         df = self._base.descargar(anio_inicio, anio_fin)
@@ -61,8 +53,8 @@ class UnderstatMatchProvider:
 
             clave = (
                 pd.Timestamp(partido["datetime"]).normalize(),
-                normalizar_equipo(partido["h"]["title"]),
-                normalizar_equipo(partido["a"]["title"]),
+                self._equipos.normalizar(partido["h"]["title"]),
+                self._equipos.normalizar(partido["a"]["title"]),
             )
             indice[clave] = {
                 "goles_local": int(goles["h"]),

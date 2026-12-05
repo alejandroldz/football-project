@@ -227,3 +227,16 @@ def equipos_desconocidos(nombres) -> set[str]:
         if normalizado not in EQUIPOS_CONOCIDOS:
             desconocidos.add(str(nombre).strip())
     return desconocidos
+
+
+class Equipos:
+    """Normalizador de nombres de equipo que reciben los proveedores."""
+
+    def normalizar(self, nombre: object) -> str:
+        return normalizar_equipo(nombre)
+
+    def es_conocido(self, nombre: object) -> bool:
+        return es_equipo_conocido(nombre)
+
+    def desconocidos(self, nombres) -> set[str]:
+        return equipos_desconocidos(nombres)
