@@ -54,6 +54,7 @@ from components import (  # noqa: F401,E402
     anim_cls,
     best_probability,
     counter,
+    claves_partido,
     crest,
     crest_bg,
     form_pills,

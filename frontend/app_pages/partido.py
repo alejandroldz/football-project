@@ -18,6 +18,7 @@ from common import (
     chart_donut,
     chart_line,
     chart_radar,
+    claves_partido,
     crest,
     crest_bg,
     error_banner,
@@ -149,6 +150,14 @@ st.html(
     </div>
     """
 )
+
+claves = claves_partido(item, local_profile, visitante_profile)
+if claves:
+    st.html(
+        f'<div class="lali-claves {ANIM}">'
+        + "".join(f'<span class="lali-clave">{html.escape(clave)}</span>' for clave in claves)
+        + "</div>"
+    )
 
 st.write("")
 
