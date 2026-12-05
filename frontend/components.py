@@ -7,6 +7,7 @@ través de `common.py`, que reexporta todo.
 
 from __future__ import annotations
 
+import base64
 import html
 from datetime import datetime
 from pathlib import Path
@@ -338,14 +339,40 @@ def section(title: str, caption: str = "") -> None:
 # ---------------------------------------------------------------------------
 
 
+_CREST_DIR = Path(__file__).with_name("assets") / "crests"
+_crest_cache: dict[str, str] = {}
+
+
+def _crest_b64(name: str | None) -> str:
+    """Escudo real en base64, cacheado; '' si el equipo no tiene archivo."""
+    key = str(name or "").strip().lower()
+    if key not in _crest_cache:
+        path = _CREST_DIR / f"{key}.png"
+        _crest_cache[key] = (
+            base64.b64encode(path.read_bytes()).decode("ascii") if path.exists() else ""
+        )
+    return _crest_cache[key]
+
+
 def crest(name: str | None, size: int = 46) -> str:
     tint = team_tint(name)
-    return (
+    base = (
         f'<span class="lali-crest" style="width:{size}px;height:{size}px;'
         f"font-size:{max(11, int(size * 0.32))}px;"
         f"background:linear-gradient(150deg,{tint}40,{tint}12);"
         f"border:1px solid {tint}59;"
-        f'color:{tint};">{html.escape(initials(name))}</span>'
+        f'color:{tint};">'
+    )
+    img = _crest_b64(name)
+    if not img:
+        return base + html.escape(initials(name)) + "</span>"
+    # Iniciales debajo como fallback: si la imagen falla, el onerror la retira.
+    return (
+        base
+        + html.escape(initials(name))
+        + f'<img src="data:image/png;base64,{img}" alt="{html.escape(str(name or ""))}" '
+        f'style="position:absolute;inset:0;margin:auto;width:82%;height:82%;object-fit:contain;" '
+        f'onerror="this.remove()"/></span>'
     )
 
 
@@ -462,7 +489,7 @@ def goals_detail_html(item: dict) -> str:
         )
 
     chips = "".join(
-        f'<span style="border:1px solid rgba(163,230,53,.25);border-radius:12px;padding:.25rem .7rem;'
+        f'<span style="border:1px solid rgba(163,217,158,.25);border-radius:12px;padding:.25rem .7rem;'
         f'margin:0 .4rem .4rem 0;display:inline-block;font-size:.8rem;color:#F2F7F3;">'
         f"<b>{html.escape(m)}</b> "
         f'<span style="color:{TEXT_2};">{pct(p * 100, 1)}</span></span>'

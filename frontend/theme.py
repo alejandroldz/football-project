@@ -1,18 +1,18 @@
 """Tokens de diseño de LaLiga Intelligence.
 
 Fuente única de color y tipografía para el frontend. Para volver al verde
-anterior basta cambiar ACCENT de "#A3E635" a "#a3d99e" (y su gemelo en
+anterior basta cambiar ACCENT de "#A3D99E" a "#a3d99e" (y su gemelo en
 `.streamlit/config.toml`); todo lo demás se deriva de aquí.
 """
 
 from __future__ import annotations
 
 # --- Acento único -----------------------------------------------------------
-ACCENT = "#A3E635"  # lima broadcast; verde anterior: #a3d99e
+ACCENT = "#A3D99E"  # lima broadcast; verde anterior: #a3d99e
 ACCENT_2 = "#4ADE80"
-ACCENT_INK = "#0D1A05"
-ACCENT_SOFT = "rgba(163, 230, 53, 0.12)"
-BORDER_ACCENT = "rgba(163, 230, 53, 0.22)"
+ACCENT_INK = "#08130B"
+ACCENT_SOFT = "rgba(163, 217, 158, 0.12)"
+BORDER_ACCENT = "rgba(163, 217, 158, 0.22)"
 
 # --- Superficies y texto -----------------------------------------------------
 BG = "#070B08"
@@ -38,7 +38,7 @@ PRIMARY = ACCENT
 PRIMARY_SOFT = ACCENT_2
 TEXT = TEXT_1
 MUTED = TEXT_2
-GRID = "rgba(163, 230, 53, 0.10)"
+GRID = "rgba(163, 217, 158, 0.10)"
 
 PALETTE = [ACCENT, BLUE, ORANGE, RED, VIOLET, TEAL, YELLOW]
 
