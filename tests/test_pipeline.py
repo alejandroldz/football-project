@@ -142,7 +142,7 @@ def test_update_ligero_sin_descarga_ni_reentreno_ni_cuotas_nuevas(monkeypatch):
     entrenador_goles = Mock()
     monkeypatch.setattr(goals_trainer, 'Trainer', entrenador_goles)
 
-    def fixtures(self, limite=None, despues_de=None):
+    def fixtures(self, limite=None):
         datos.proximos.save(pd.DataFrame({'feature': [1]}))
     monkeypatch.setattr(next_matches_generator.NextMatchesGenerator, 'generar', fixtures)
     model = Mock()
@@ -180,7 +180,7 @@ def test_worker_registra_la_clave_del_partido_duplicado(tmp_path, monkeypatch, c
     monkeypatch.chdir(tmp_path)
     for path in ('data/raw', 'data/processed'):
         Path(path).mkdir(parents=True)
-    old = pd.DataFrame({'fecha_partido': ['2025-01-01'], 'equipo_local': ['A'], 'equipo_visitante': ['B']})
+    old = pd.DataFrame({'temporada': ['2024/2025'], 'fecha_partido': ['2025-01-01'], 'equipo_local': ['A'], 'equipo_visitante': ['B']})
     old.to_csv(DatasetConfig.OUTPUT_RAW, index=False)
     old.to_csv(DatasetConfig.OUTPUT_FEATURES, index=False)
     duplicado = pd.concat([old, old], ignore_index=True)

@@ -107,7 +107,9 @@ def texto_de_bytes(data: bytes | None) -> str | None:
 
 
 # --- Historial de predicciones --------------------------------------------------
-# La clave es (fecha, local, visitante). Mientras el partido no se ha jugado la
+# La clave es (fecha, local, visitante) y no (temporada, local, visitante): cada predicción
+# es de un partido en una fecha, y si se aplaza se predice de nuevo para la fecha nueva.
+# Mientras el partido no se ha jugado la
 # predicción se actualiza si cambia; una vez pasada su fecha, o si no cambia, se
 # conserva la fila original (con su predicted_at).
 
