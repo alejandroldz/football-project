@@ -663,6 +663,79 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
     _render_chart(option, height=height, alt="Evolución de la posición de cada equipo por jornada")
 
 
+def chart_sim_boxplot(equipos: list[dict], height: int = 560) -> None:
+    """Velas P5-P95 de la posición final simulada de cada equipo.
+
+    Los percentiles salen de la distribución de posiciones que devuelve la
+    API; la vela marca P25-P75, los bigotes P5-P95 y el punto la media.
+    """
+    if not equipos:
+        return
+
+    def q(dist: list[float], quantil: float) -> int:
+        cum = 0.0
+        for i, p in enumerate(dist, 1):
+            cum += p
+            if cum >= quantil - 1e-12:
+                return i
+        return len(dist)
+
+    filas = [
+        (
+            team(f["equipo"]),
+            [q(f["posiciones"], p) for p in (0.05, 0.25, 0.5, 0.75, 0.95)],
+            round(f["posicion_media"], 1),
+        )
+        for f in equipos
+    ]
+    option = _base(legend=False, tooltip="item")
+    option["grid"] = {"left": 8, "right": 30, "top": 16, "bottom": 34, "containLabel": True}
+    option["xAxis"] = {
+        "type": "value",
+        "min": 0.5,
+        "max": len(filas) + 0.5,
+        "interval": 1,
+        "name": "Posición final",
+        "nameLocation": "middle",
+        "nameGap": 28,
+        "nameTextStyle": {"color": MUTED},
+        **_axis(),
+    }
+    option["yAxis"] = {
+        "type": "category",
+        "inverse": True,
+        "data": [nombre for nombre, _, _ in filas],
+        **_axis(TEXT),
+        "axisLabel": {"color": TEXT, "fontSize": 11},
+    }
+    option["series"] = [
+        {
+            "name": "Rango P5-P95",
+            "type": "boxplot",
+            "data": [
+                {
+                    "value": velas,
+                    "itemStyle": {
+                        "color": "rgba(163,217,158,0.14)",
+                        "borderColor": ACCENT,
+                        "borderWidth": 1.6,
+                    },
+                }
+                for _, velas, _ in filas
+            ],
+            "boxWidth": [8, 16],
+        },
+        {
+            "name": "Posición media",
+            "type": "scatter",
+            "symbolSize": 7,
+            "data": [[media, i] for i, (_, _, media) in enumerate(filas)],
+            "itemStyle": {"color": "#F6E05E", "borderColor": "#06120a", "borderWidth": 1},
+        },
+    ]
+    _render_chart(option, height=height, alt="Rango P5-P95 de la posición final simulada")
+
+
 def chart_race(series: list[dict], height: int = 520) -> None:
     """Carrera de barras animada: la clasificación jornada a jornada.
 
