@@ -4,33 +4,45 @@ from __future__ import annotations
 
 import streamlit as st
 
-from common import chat_agent, hero
+from common import anim_cls, chat_agent, footer, mark_seen, mobile_nav, page_header, stream_out, topbar
+import streamlit.components.v1 as components
+
+PAGE = "chat"
+ANIM = anim_cls(PAGE)
+
+topbar()
+mobile_nav(PAGE)
 
 st.session_state.setdefault("messages", [])
 
-hero(
+page_header(
     "Analista IA",
     "Habla con el",
     "analista",
-    (
-        "Pregunta por el estado de forma de un equipo, el pronóstico de un "
-        "partido, una comparación histórica o la mejor apuesta de la jornada. "
-        "El agente consulta los datos y el modelo en tiempo real."
-    ),
-    chips=[
-        ("Motor", "IA"),
-        ("Datos", "Histórico completo"),
-        ("Modelo", "XGBoost 1X2"),
-    ],
+    "Pregunta por el estado de forma de un equipo, el pronóstico de un "
+    "partido, una comparación histórica o la mejor apuesta de la jornada. "
+    "El agente consulta los datos y el modelo en tiempo real.",
+    anim=ANIM,
 )
 
 st.write("")
 
 for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
+    avatar = (
+        ":material/psychology:"
+        if message["role"] == "assistant"
+        else ":material/sports_soccer:"
+    )
+    with st.chat_message(message["role"], avatar=avatar):
         st.markdown(message["content"])
 
 prompt: str | None = None
+
+# Llegada desde "Preguntar sobre este partido": pregunta prellenada por URL.
+pregunta_url = st.query_params.get("pregunta")
+if pregunta_url:
+    st.query_params.clear()
+    prompt = pregunta_url
 
 if not st.session_state.messages:
     suggestions = {
@@ -54,15 +66,21 @@ if typed:
 
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar=":material/sports_soccer:"):
         st.write(prompt)
 
-    with st.chat_message("assistant"):
-        with st.spinner("Consultando el histórico y el modelo…"):
-            response, failure = chat_agent(st.session_state.messages)
+    with st.chat_message("assistant", avatar=":material/psychology:"):
+        thinking = st.empty()
+        thinking.html(
+            '<div class="lali-typing"><i></i><i></i><i></i>'
+            '<span class="lali-muted" style="font-size:.78rem;margin-left:.4rem;">'
+            "Consultando el histórico y el modelo…</span></div>"
+        )
+        response, failure = chat_agent(st.session_state.messages)
+        thinking.empty()
         if response:
             texto = response.get("response", "") if isinstance(response, dict) else str(response)
-            st.markdown(texto)
+            stream_out(texto)
             st.session_state.messages.append(
                 {"role": "assistant", "content": texto}
             )
@@ -71,8 +89,19 @@ if prompt:
                 "El analista no ha podido responder ahora mismo. Inténtalo de nuevo en unos segundos."
             )
 
+    components.html(
+        "<script>const d = window.parent.document;"
+        "const m = d.querySelector('[data-testid=\"stMain\"]') || d.querySelector('section.main');"
+        "if (m) { m.scrollTo({top: m.scrollHeight, behavior: 'smooth'}); }</script>",
+        height=0,
+    )
+
 if st.session_state.messages:
     if st.button("Limpiar conversación", icon=":material/delete_sweep:", key="chat_clear"):
         st.session_state.messages = []
         st.rerun()
 
+
+footer()
+
+mark_seen(PAGE)
