@@ -1,4 +1,4 @@
-"""Repositorios en memoria, para tests: cada clase guarda sus propios bytes."""
+"""Repositorios en memoria, para tests: los bytes viven en un dict clave -> bytes compartido."""
 from datetime import date
 from typing import Callable, Sequence
 
@@ -15,17 +15,18 @@ from football_project.repositories.interfaces.state_repository import StateRepos
 
 
 class MemoryMatchRepository(MatchRepository):
-    def __init__(self):
-        self.data = None
+    def __init__(self, key: str, objetos: dict):
+        self.key = key
+        self.objetos = objetos
 
     def stamp(self):
-        return "memoria", formato.sello_de_bytes(self.data)
+        return self.key, formato.sello_de_bytes(self.objetos.get(self.key))
 
     def get_all(self) -> pd.DataFrame:
-        return formato.partidos_de_bytes(self.data, "memoria")
+        return formato.partidos_de_bytes(self.objetos.get(self.key), self.key)
 
     def save(self, df: pd.DataFrame) -> None:
-        self.data = formato.tabla_a_bytes(df)
+        self.objetos[self.key] = formato.tabla_a_bytes(df)
 
     def get_match(self, local: str, visitante: str, fecha: str | date) -> pd.Series:
         return formato.buscar_partido(self.get_all(), local, visitante, fecha)
@@ -35,73 +36,78 @@ class MemoryMatchRepository(MatchRepository):
 
 
 class MemoryNextMatchesRepository(NextMatchesRepository):
-    def __init__(self):
-        self.data = None
+    def __init__(self, key: str, objetos: dict):
+        self.key = key
+        self.objetos = objetos
 
     def save(self, df: pd.DataFrame) -> None:
-        self.data = formato.tabla_a_bytes(df)
+        self.objetos[self.key] = formato.tabla_a_bytes(df)
 
     def get(self, limite: int | None = None) -> pd.DataFrame:
-        return formato.proximos_de_bytes(self.data, "memoria", limite)
+        return formato.proximos_de_bytes(self.objetos.get(self.key), self.key, limite)
 
     def exists(self) -> bool:
-        return self.data is not None
+        return self.key in self.objetos
 
 
 class MemoryPredictionHistoryRepository(PredictionHistoryRepository):
-    def __init__(self, hoy: Callable[[], date] = formato.hoy_madrid):
-        self.data = None
+    def __init__(self, key: str, objetos: dict, hoy: Callable[[], date] = formato.hoy_madrid):
+        self.key = key
+        self.objetos = objetos
         self.hoy = hoy
 
     def exists(self) -> bool:
-        return self.data is not None
+        return self.key in self.objetos
 
     def get(self, desde: date | None = None, hasta: date | None = None) -> pd.DataFrame:
-        return formato.historial_de_bytes(self.data, desde, hasta)
+        return formato.historial_de_bytes(self.objetos.get(self.key), desde, hasta)
 
     def save(self, predictions: Sequence[MatchPrediction]) -> None:
         df = formato.historial_con_1x2(self.get(), predictions, self.hoy())
-        self.data = formato.historial_a_bytes(df)
+        self.objetos[self.key] = formato.historial_a_bytes(df)
 
     def save_goals(self, predictions: Sequence[GoalsPrediction]) -> None:
         df = formato.historial_con_goles(self.get(), predictions, self.hoy())
         if df is not None:
-            self.data = formato.historial_a_bytes(df)
+            self.objetos[self.key] = formato.historial_a_bytes(df)
 
 
 class MemoryStateRepository(StateRepository):
-    def __init__(self):
-        self.documentos = {}
+    def __init__(self, key: str, objetos: dict):
+        self.key = key
+        self.objetos = objetos
 
     def read(self, name: str) -> str | None:
-        return formato.texto_de_bytes(self.documentos.get(name))
+        return formato.texto_de_bytes(self.objetos.get(f"{self.key}/{name}"))
 
     def write(self, name: str, text: str) -> None:
-        self.documentos[name] = formato.texto_a_bytes(text)
+        self.objetos[f"{self.key}/{name}"] = formato.texto_a_bytes(text)
 
     def stamp(self, name: str):
-        return formato.sello_de_bytes(self.documentos.get(name))
+        return formato.sello_de_bytes(self.objetos.get(f"{self.key}/{name}"))
 
 
 class MemoryModelRepository(ModelRepository):
-    def __init__(self, key: str):
+    """Un modelo (model.joblib) y su manifiesto (manifest.json) bajo una clave."""
+
+    def __init__(self, key: str, objetos: dict):
+        self.objetos = objetos
         self.artifact = f"{key}/model.joblib"  # el nombre que se anota en el manifiesto
-        self.datos_modelo = None
-        self.datos_manifiesto = None
+        self.manifest = f"{key}/manifest.json"
 
     def save(self, model, manifest: dict) -> None:
-        self.datos_modelo = formato.modelo_a_bytes(model)
-        self.datos_manifiesto = formato.manifiesto_a_bytes(manifest)
+        self.objetos[self.artifact] = formato.modelo_a_bytes(model)
+        self.objetos[self.manifest] = formato.manifiesto_a_bytes(manifest)
 
     def load(self):
-        modelo = formato.modelo_de_bytes(self.datos_modelo, self.artifact)
+        modelo = formato.modelo_de_bytes(self.objetos.get(self.artifact), self.artifact)
         return modelo, self.load_manifest()
 
     def load_manifest(self) -> dict:
-        return formato.manifiesto_de_bytes(self.datos_manifiesto, "memoria")
+        return formato.manifiesto_de_bytes(self.objetos.get(self.manifest), self.manifest)
 
     def exists(self) -> bool:
-        return self.datos_modelo is not None and self.datos_manifiesto is not None
+        return self.artifact in self.objetos and self.manifest in self.objetos
 
     def stamp(self) -> tuple:
-        return formato.sello_de_bytes(self.datos_modelo), formato.sello_de_bytes(self.datos_manifiesto)
+        return formato.sello_de_bytes(self.objetos.get(self.artifact)), formato.sello_de_bytes(self.objetos.get(self.manifest))

@@ -1,11 +1,9 @@
 """Datos completamente en memoria: la lógica se prueba sin ficheros ni chdir."""
-from dataclasses import replace
 from datetime import date
 
 import pandas as pd
 
 from football_project.repositories.factory import create_datos
-from football_project.repositories.memory import MemoryPredictionHistoryRepository
 
 PARTIDO = {
     "fecha_partido": ["2025-01-01"], "equipo_local": ["barcelona"], "equipo_visitante": ["real madrid"],
@@ -16,10 +14,11 @@ PARTIDO = {
 def datos_en_memoria(hoy=date(2025, 1, 2), historico=None, modelos=()):
     """Datos con un histórico sembrado y los modelos indicados (ids) ya guardados."""
     datos = create_datos("memory")
-    datos = replace(datos, historial=MemoryPredictionHistoryRepository(hoy=lambda: hoy))
+    datos = create_datos("memory")
+    datos.historial.hoy = lambda: hoy
     frame = pd.DataFrame(PARTIDO) if historico is None else historico
     datos.raw.save(frame)
     datos.features.save(frame)
     for modelo in modelos:
-        datos.modelos(modelo).save({}, {"name": "existing", "version": "2"})
+        datos.modelo(modelo).save({}, {"name": "existing", "version": "2"})
     return datos

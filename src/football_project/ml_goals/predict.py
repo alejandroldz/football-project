@@ -15,7 +15,7 @@ def run():
     args = parser.parse_args()
 
     datos = create_datos()
-    predictor = cargar_predictor(datos.modelos)
+    predictor = cargar_predictor(datos.modelo)
     matches = datos.proximos.get(args.limit)
 
     for _, row in matches.iterrows():

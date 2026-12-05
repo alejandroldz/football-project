@@ -18,8 +18,8 @@ from football_project.repositories.interfaces.prediction_history_repository impo
 )
 from football_project.repositories.interfaces.state_repository import StateRepository
 from football_project.repositories.modelos import CARPETAS
-from football_project.repositories.snapshot import SnapshotStore
 from football_project.repositories.r2_client import R2Client
+from football_project.repositories.snapshot import SnapshotStore
 
 CLAVE_PROXIMOS = "data/next/next_matches.csv"
 CLAVE_HISTORIAL = "data/history/predictions.csv"
@@ -58,13 +58,14 @@ def _r2(client) -> Medio:
 
 
 def _memoria() -> Medio:
-    """Solo para tests: cada repositorio guarda lo suyo en memoria y no necesita ruta."""
+    """Solo para tests: los cinco repositorios comparten un dict clave -> bytes."""
+    objetos = {}
     return Medio(
-        partidos=lambda key: memory.MemoryMatchRepository(),
-        proximos=lambda key: memory.MemoryNextMatchesRepository(),
-        historial=lambda key, **opciones: memory.MemoryPredictionHistoryRepository(**opciones),
-        estado=lambda key: memory.MemoryStateRepository(),
-        modelo=lambda key: memory.MemoryModelRepository(key),
+        partidos=partial(memory.MemoryMatchRepository, objetos=objetos),
+        proximos=partial(memory.MemoryNextMatchesRepository, objetos=objetos),
+        historial=partial(memory.MemoryPredictionHistoryRepository, objetos=objetos),
+        estado=partial(memory.MemoryStateRepository, objetos=objetos),
+        modelo=partial(memory.MemoryModelRepository, objetos=objetos),
     )
 
 
@@ -95,25 +96,20 @@ def _ruta(ruta: str) -> str:
     return ruta.as_posix()
 
 
+def _medio_real(provider: str | None, **medio) -> Medio:
+    """El medio de producción: la memoria es solo de tests y no se pide suelta."""
+    if (provider or DatabaseConfig.PROVIDER) == "memory":
+        raise ValueError("El medio memory solo se usa a través de create_datos")
+    return create_medio(provider, **medio)
+
+
 def create_repository(path: str | Path | None = None, provider: str | None = None, **medio) -> MatchRepository:
-    return create_medio(provider, **medio).partidos(str(path or DatabaseConfig.PATH))
+    return _medio_real(provider, **medio).partidos(str(path or DatabaseConfig.PATH))
 
 
 def create_model_repository(modelo: str, provider: str | None = None, **medio) -> ModelRepository:
-    """Repositorio de un modelo entrenado, por identificador (ver `repositories.modelos`)."""
-    return create_medio(provider, **medio).modelo(CARPETAS[modelo])
-
-
-def _modelos(medio: Medio):
-    """Función que abre el repositorio de un modelo por id (siempre el mismo para cada id)."""
-    abiertos = {}
-
-    def modelo(id: str) -> ModelRepository:
-        if id not in abiertos:
-            abiertos[id] = medio.modelo(CARPETAS[id])
-        return abiertos[id]
-
-    return modelo
+    """Repositorio de un modelo entrenado, por identificador (ver `repositories.modelo`)."""
+    return _medio_real(provider, **medio).modelo(CARPETAS[modelo])
 
 
 def create_datos(provider: str | None = None, root: str | Path = ".", client=None) -> Datos:
@@ -131,5 +127,5 @@ def create_datos(provider: str | None = None, root: str | Path = ".", client=Non
         proximos=medio.proximos(CLAVE_PROXIMOS),
         estado=medio.estado(CARPETA_ESTADO),
         historial=medio.historial(CLAVE_HISTORIAL),
-        modelos=_modelos(medio),
+        modelo=lambda id: medio.modelo(CARPETAS[id]),
     )

@@ -50,7 +50,7 @@ def get_prediction_history_repository():
 def get_predictor():
     """Predictor del modelo ML (recarga cuando el modelo cambia)."""
     datos = get_datos()
-    return _load_predictor(datos.modelos(MODELO_1X2).stamp())
+    return _load_predictor(datos.modelo(MODELO_1X2).stamp())
 
 
 @lru_cache(maxsize=2)
@@ -63,7 +63,7 @@ get_predictor.cache_clear = _load_predictor.cache_clear
 
 def get_goals_predictor():
     """Predictor del modelo de goles (503 si aún no existe)."""
-    repository = get_datos().modelos(MODELO_GOLES)
+    repository = get_datos().modelo(MODELO_GOLES)
     if not repository.exists():
         raise HTTPException(status_code=503, detail="Modelo de goles no disponible")
     return _load_goals_predictor(repository.stamp())
@@ -71,14 +71,14 @@ def get_goals_predictor():
 
 def get_goals_manifest():
     try:
-        return get_datos().modelos(MODELO_GOLES).load_manifest()
+        return get_datos().modelo(MODELO_GOLES).load_manifest()
     except FileNotFoundError as error:
         raise HTTPException(status_code=503, detail="Modelo de goles no disponible") from error
 
 
 @lru_cache(maxsize=2)
 def _load_goals_predictor(stamp):
-    return cargar_predictor_goles(get_datos().modelos)
+    return cargar_predictor_goles(get_datos().modelo)
 
 
 get_goals_predictor.cache_clear = _load_goals_predictor.cache_clear

@@ -101,19 +101,19 @@ def update(completo, datos, proveedores):
     # Se entrena también si aún no existe.
     modelos = [(True, MODELO_1X2), (False, MODELO_1X2_SIN_CUOTAS)]
     pendientes = [(c, m) for c, m in modelos
-                  if (completo and changed) or not datos.modelos(m).exists()]
+                  if (completo and changed) or not datos.modelo(m).exists()]
     if pendientes:
         log.info('2/4 Reentrenamiento con %s partidos', len(data))
-        manifest = datos.modelos(MODELO_1X2).load_manifest()
+        manifest = datos.modelo(MODELO_1X2).load_manifest()
         version = datetime.now(timezone.utc).strftime('%Y.%m.%d.%H%M%S%f')
         for con_cuotas, modelo in pendientes:
             trainer = Trainer(name=manifest['name'], version=version, con_cuotas=con_cuotas)
-            trainer.save_bundle(trainer.train_from_repository(repository), datos.modelos(modelo))
+            trainer.save_bundle(trainer.train_from_repository(repository), datos.modelo(modelo))
     elif not completo:
         log.info('2/4 Actualización ligera: no se reentrena')
     else:
         log.info('2/4 Sin partidos nuevos: no se reentrena')
-    _entrenar_goles(repository, changed and completo, len(data), datos.modelos)
+    _entrenar_goles(repository, changed and completo, len(data), datos.modelo)
     log.info('3/4 Próximos partidos con histórico actualizado')
 
     despues_de = None
@@ -138,7 +138,7 @@ def update(completo, datos, proveedores):
         if not all(0 <= p <= 1 for p in probs) or abs(sum(probs) - 1) > 1e-5:
             raise ValueError('Probabilidades inválidas')
     predictor.guardar(predictions)
-    _guardar_goles(fixtures, datos.modelos, datos.historial)
+    _guardar_goles(fixtures, datos.modelo, datos.historial)
     log.info('4/4 Validado: %s próximos partidos', len(fixtures))
 
 
