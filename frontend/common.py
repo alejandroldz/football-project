@@ -100,6 +100,7 @@ from charts import (  # noqa: F401,E402
     chart_grouped_bars,
     chart_line,
     chart_probabilities,
+    chart_leader_bands,
     chart_race,
     chart_sim_boxplot,
     chart_score_heatmap,

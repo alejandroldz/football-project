@@ -12,6 +12,7 @@ from common import (
     anim_cls,
     chart_donut,
     chart_evolution,
+    chart_leader_bands,
     chart_ranking,
     chart_scatter,
     chart_season_goals,
@@ -268,6 +269,8 @@ with st.expander("Evolución de la clasificación", icon=":material/trending_up:
         take = {"Top 6": 6, "Top 10": 10, "Todos": None}.get(limit or "Top 6", 6)
         series = evolution["series"][:take]
         chart_evolution(series, evolution["jornadas"], height=360)
+        st.write("")
+        chart_leader_bands(evolution["series"], height=340)
     else:
         st.caption("No se pudo cargar la evolución de la clasificación.")
 
