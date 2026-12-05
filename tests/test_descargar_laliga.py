@@ -175,7 +175,7 @@ def test_hay_resultados_nuevos_sin_historico(tmp_path):
 def test_hay_resultados_nuevos_sin_cambios(tmp_path):
     output = tmp_path / "laliga.csv"
     existente = _canonico([("2026-11-29", "celta", "villarreal", 1, 2, "A", 0.9, 1.1, "2026/2027")])
-    existente["hora_inicio"] = "18:30"
+    existente["hora_inicio"] = "21:00"
     _guardar(existente, output)
     mismo = _resultados([("2026/2027", "2026-11-29", "celta", "villarreal", 1, 2, "A")])
 
@@ -206,7 +206,7 @@ def test_hay_resultados_nuevos_marcador_distinto_no_dispara(tmp_path):
     actualizar_resultados conserva el guardado, asi que el chequeo lo imita."""
     output = tmp_path / "laliga.csv"
     existente = _canonico([("2026-11-29", "celta", "villarreal", 1, 2, "A", 0.9, 1.1, "2026/2027")])
-    existente["hora_inicio"] = "18:30"
+    existente["hora_inicio"] = "21:00"
     _guardar(existente, output)
     corregido = _resultados([("2026/2027", "2026-11-29", "celta", "villarreal", 2, 2, "D")])
 

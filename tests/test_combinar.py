@@ -103,3 +103,35 @@ def test_sin_cambios():
     df, cambios = combinar(existente, existente, marcador=CONSERVAR_MARCADOR)
     assert cambios is False
     assert len(df) == 1
+
+
+def test_partido_aplazado_es_el_mismo_partido():
+    existente = pd.DataFrame([_base()])
+    movido = pd.DataFrame([_base(fecha_partido=pd.Timestamp("2026-12-20"))])
+    df, cambios = combinar(existente, movido, marcador=SOBRESCRIBIR_MARCADOR)
+    assert cambios is True and len(df) == 1
+    assert df.iloc[0]["fecha_partido"] == pd.Timestamp("2026-12-20")
+    # La ligera también corrige la fecha: el calendario de la fuente manda, el marcador no.
+    df, cambios = combinar(existente, movido, marcador=CONSERVAR_MARCADOR)
+    assert cambios is True and len(df) == 1
+    assert df.iloc[0]["fecha_partido"] == pd.Timestamp("2026-12-20")
+
+
+def test_la_hora_aplazada_se_corrige_con_cualquier_politica_y_el_marcador_se_conserva():
+    existente = pd.DataFrame([_base(hora_inicio="18:30", goles_local=1, goles_visitante=0)])
+    fuente = pd.DataFrame([_base(hora_inicio="21:00", goles_local=3, goles_visitante=3)])
+    for politica in (CONSERVAR_MARCADOR, SOBRESCRIBIR_MARCADOR):
+        df, cambios = combinar(existente, fuente, marcador=politica)
+        assert cambios is True and df.iloc[0]["hora_inicio"] == "21:00"
+    df, _ = combinar(existente, fuente, marcador=CONSERVAR_MARCADOR)
+    assert (df.iloc[0]["goles_local"], df.iloc[0]["goles_visitante"]) == (1, 0)
+
+
+def test_hora_de_football_data_co_uk_pasa_de_hora_uk_a_hora_de_madrid():
+    from football_project.dataset.esquema import hora_uk_a_madrid
+
+    fechas = pd.Series(pd.to_datetime(["2025-05-11", "2025-01-12", "2025-03-30", "2025-01-12"]))
+    horas = pd.Series(["15:15", "20:00", "15:00", None], dtype="string")
+    # Madrid va siempre una hora por delante de UK, también el día del cambio de hora.
+    assert hora_uk_a_madrid(fechas, horas).tolist()[:3] == ["16:15", "21:00", "16:00"]
+    assert pd.isna(hora_uk_a_madrid(fechas, horas).iloc[3])

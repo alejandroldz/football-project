@@ -55,6 +55,6 @@ def test_convenience_generator_forwards_custom_history(tmp_path, monkeypatch):
     constructor.assert_called_once_with(
         provider, repository, historico=history, proveedor_cuotas=None
     )
-    generator.generar.assert_called_once_with(limite=3, despues_de=None)
+    generator.generar.assert_called_once_with(limite=3)
     assert result is None
 
