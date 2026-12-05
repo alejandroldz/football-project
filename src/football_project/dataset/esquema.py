@@ -38,6 +38,14 @@ def a_madrid(utc):
     return utc.tz_convert("Europe/Madrid").tz_localize(None)
 
 
+def hora_uk_a_madrid(fecha, hora):
+    """Hora de inicio 'HH:MM' de football-data.co.uk (hora de Reino Unido, el día `fecha`)
+    -> 'HH:MM' en hora de Madrid. Vacía donde falta la hora."""
+    inicio = pd.to_datetime(fecha.dt.strftime("%Y-%m-%d") + " " + hora, errors="coerce")
+    madrid = inicio.dt.tz_localize("Europe/London", ambiguous="NaT", nonexistent="NaT").dt.tz_convert("Europe/Madrid")
+    return madrid.dt.strftime("%H:%M").astype("string")
+
+
 def fijar_tipos(df: pd.DataFrame) -> pd.DataFrame:
     for columna in ENTERAS:
         if columna in df.columns:

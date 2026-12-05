@@ -3,7 +3,7 @@ from io import StringIO
 import pandas as pd
 import requests
 
-from football_project.dataset.esquema import a_madrid, fijar_tipos
+from football_project.dataset.esquema import a_madrid, fijar_tipos, hora_uk_a_madrid
 from football_project.dataset.scripts.equipos import normalizar_equipo
 
 COLUMNAS = [
@@ -112,6 +112,9 @@ class FootballDataMatchProvider:
 
         if df["Date"].isna().any():
             raise ValueError(f"{anio}: hay fechas inválidas.")
+
+        if "Time" in df.columns:  # co.uk da la hora de Reino Unido; el resto del proyecto usa Madrid
+            df["Time"] = hora_uk_a_madrid(df["Date"], df["Time"])
 
         numericas = [
             "FTHG", "FTAG", "HTHG", "HTAG", "HxG", "AxG",
