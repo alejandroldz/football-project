@@ -77,6 +77,7 @@ from components import (  # noqa: F401,E402
     results_ribbon,
     section,
     short_date,
+    sparkline,
     short_day,
     signed,
     stream_out,

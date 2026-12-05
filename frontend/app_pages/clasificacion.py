@@ -22,6 +22,7 @@ from common import (
     page_header,
     page_skeleton,
     section,
+    sparkline,
     team,
     topbar,
 )
@@ -97,7 +98,7 @@ st.html(
     .cl-table { display:grid; gap:.3rem; }
     .cl-row {
       display:grid;
-      grid-template-columns: 2rem minmax(140px,1.6fr) 2.6rem minmax(90px,1fr) 3rem 6.4rem;
+      grid-template-columns: 2rem minmax(140px,1.6fr) 2.6rem minmax(90px,1fr) 3rem 6.4rem 5.5rem;
       align-items:center; gap:.6rem;
       padding:.42rem .8rem; border-radius:12px;
       border:1px solid var(--border-1);
@@ -117,6 +118,7 @@ st.html(
     .cl-pts b { color:var(--text-1); font-size:.92rem; min-width:1.6rem; text-align:right; font-variant-numeric:tabular-nums; }
     .cl-pts .bar { flex:1; height:6px; border-radius:999px; background:rgba(255,255,255,.06); overflow:hidden; }
     .cl-pts .bar i { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg, rgba(163,230,53,.5), var(--accent)); }
+    .cl-spark { display:block; margin-left:auto; opacity:.9; }
     .cl-z1 { border-left-color: #63B3ED; }
     .cl-z2 { border-left-color: #F6AD55; }
     .cl-z3 { border-left-color: #B794F4; }
@@ -145,6 +147,13 @@ def tabla_y_carrera(tabla: pd.DataFrame, season: str) -> None:
             return "cl-z4"
         return ""
 
+    evolution, ev_error = load_evolution(season)
+    evo_posiciones = (
+        {item["equipo"]: item["posiciones"] for item in evolution.get("series", [])}
+        if evolution
+        else {}
+    )
+
     vista = st.segmented_control(
         "Vista de la tabla",
         ["Compacta", "Completa"],
@@ -156,7 +165,7 @@ def tabla_y_carrera(tabla: pd.DataFrame, season: str) -> None:
     filas = [
         '<div class="cl-row head"><span></span><span>Equipo</span>'
         '<span class="cl-num">PJ</span><span>Pts</span><span class="cl-num hide-m">DG</span>'
-        '<span class="hide-m">Forma</span></div>'
+        '<span class="hide-m">Forma</span><span class="cl-num hide-m">Tendencia</span></div>'
     ]
     for _, row in tabla.iterrows():
         pos = int(row["posicion"])
@@ -171,6 +180,7 @@ def tabla_y_carrera(tabla: pd.DataFrame, season: str) -> None:
             f'<span class="cl-pts"><b>{pts}</b><span class="bar"><i style="width:{pts / max_pts * 100:.1f}%"></i></span></span>'
             f'<span class="cl-num hide-m">{dg_txt}</span>'
             f'<span class="hide-m">{form_pills(row["forma"])}</span>'
+            f'<span class="hide-m">{sparkline(evo_posiciones.get(row["equipo"]), menor_mejor=True)}</span>'
             "</div>"
         )
     st.html(
@@ -224,7 +234,6 @@ def tabla_y_carrera(tabla: pd.DataFrame, season: str) -> None:
     # Carrera de la clasificación + bump chart
     # ------------------------------------------------------------------
 
-    evolution, ev_error = load_evolution(season)
     if evolution and evolution.get("series"):
         section("Carrera de la clasificación", "Dale al play y mira quién mandaba en cada jornada")
         chart_race(evolution["series"], height=max(420, 24 * len(evolution["series"]) + 80))

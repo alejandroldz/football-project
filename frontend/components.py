@@ -20,6 +20,7 @@ from theme import (
     BLUE,
     GRAY,
     OUTCOME_COLORS,
+    RED,
     RESULT_COLORS,
     TEXT_2,
     team_tint,
@@ -545,6 +546,43 @@ def tri_bar(
         for label, value in zip(("1", "X", "2"), values)
     )
     return f'<div class="lali-tri">{segments}</div><div class="lali-tri-labels">{labels}</div>'
+
+
+def sparkline(valores, menor_mejor: bool = False, width: int = 84, height: int = 22) -> str:
+    """Mini gráfico de tendencia como <img> con SVG data-URI.
+
+    valores: serie numérica (None se ignora). menor_mejor=True invierte el
+    eje (posiciones: el 1 arriba). Color según tendencia primero→último.
+    """
+    from urllib.parse import quote
+
+    vals = [float(v) for v in (valores or []) if v]
+    if len(vals) < 2:
+        return ""
+    lo, hi = min(vals), max(vals)
+    rango = max(hi - lo, 1e-9)
+    n = len(vals)
+    puntos = []
+    for i, v in enumerate(vals):
+        x = 2 + i * (width - 4) / (n - 1)
+        ratio = (hi - v) / rango if menor_mejor else (v - lo) / rango
+        y = (height - 3) - ratio * (height - 6)
+        puntos.append((x, y))
+    mejora = vals[-1] < vals[0] if menor_mejor else vals[-1] > vals[0]
+    igual = vals[-1] == vals[0]
+    color = GRAY if igual else (ACCENT if mejora else RED)
+    linea = " ".join(f"{x:.1f},{y:.1f}" for x, y in puntos)
+    lx, ly = puntos[-1]
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">'
+        f'<polyline points="{linea}" fill="none" stroke="{color}" stroke-width="1.6" '
+        f'stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>'
+        f'<circle cx="{lx:.1f}" cy="{ly:.1f}" r="2.4" fill="{color}"/></svg>'
+    )
+    return (
+        f'<img class="cl-spark" alt="" width="{width}" height="{height}" '
+        f'src="data:image/svg+xml;utf8,{quote(svg)}"/>'
+    )
 
 
 def results_ribbon(partidos: Sequence[dict]) -> str:
