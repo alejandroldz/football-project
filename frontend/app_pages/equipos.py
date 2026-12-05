@@ -289,7 +289,7 @@ def ficha(equipos: list, nombres: list) -> None:
             chart_elo_history(
                 elo,
                 height=340,
-                alt=f"Elo histórico de {team(selected)} en todas las temporadas del dataset",
+                alt=f"Elo histórico de {team(selected)} en todas las temporadas",
             )
         else:
             st.caption("Sin serie Elo disponible.")
