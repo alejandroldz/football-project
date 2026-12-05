@@ -8,7 +8,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('frontend_common', ROOT / 'frontend/common.py')
 common = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(common)
+with pytest.MonkeyPatch.context() as monkeypatch:
+    monkeypatch.syspath_prepend(str(ROOT / "frontend"))
+    spec.loader.exec_module(common)
 
 @pytest.fixture(autouse=True)
 def reset():
@@ -138,8 +140,7 @@ def test_clear_cache_forces_new_data(monkeypatch):
     assert request.call_count == 2
 
 
-@pytest.mark.parametrize("button_label", ["Reintentar conexión", "Actualizar datos"])
-def test_click_runs_only_one_readiness_batch(monkeypatch, clock, button_label):
+def test_retry_connection_runs_only_one_readiness_batch(monkeypatch, clock):
     import sys
     from streamlit.testing.v1 import AppTest
 
@@ -151,7 +152,7 @@ def test_click_runs_only_one_readiness_batch(monkeypatch, clock, button_label):
     assert not app.exception
     assert request.call_count == 48
     request.reset_mock()
-    next(button for button in app.button if button.label == button_label).click().run(timeout=10)
+    next(button for button in app.button if button.label == "Reintentar conexión").click().run(timeout=10)
     assert not app.exception
     assert request.call_count == 48
     assert all(call.args[1].endswith("/health") for call in request.call_args_list)

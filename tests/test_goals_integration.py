@@ -139,37 +139,35 @@ def test_predict_cli(monkeypatch, prediccion_goles):
     predict.run()
 
 
-def test_frontend_goals_page_renders(monkeypatch, prediccion_goles):
-    from streamlit.testing.v1 import AppTest
-
-    root = Path(__file__).resolve().parents[1] / "frontend"
-    monkeypatch.syspath_prepend(str(root))
-    import common
-
-    datos = [prediccion_goles().model_dump(mode="json") | {"total_mas": {"0.5": 0.9, "1.5": 0.7, "2.5": 0.5}}]
-    monkeypatch.setattr(common, "_call", lambda *a, **k: (datos, None))
-    common.load_goles.clear()
-    at = AppTest.from_file(str(root / "app_pages/goles.py"), default_timeout=30).run()
+def test_frontend_goals_page_renders(frontend_page, prediccion_goles):
+    datos = [
+        prediccion_goles("barcelona", "espanyol").model_dump(mode="json"),
+        prediccion_goles("real madrid", "getafe").model_dump(mode="json"),
+    ]
+    at = frontend_page("goles", {
+        "/next-matches/goals": (datos, None),
+        "/next-matches/summary": ({"partidos": []}, None),
+    })
     assert not at.exception
-    assert at.selectbox
-    common.load_goles.clear()
+    selector = at.selectbox(key="goles_match_select")
+    assert len(selector.options) == 2
+    assert at.get("echarts_chart")
+
+    anterior = at.query_params["partido"]
+    selector.select_index(1).run()
+    assert not at.exception
+    assert at.query_params["partido"] != anterior
+    assert at.pills(key="goles_match_pills").value == at.selectbox(key="goles_match_select").value
 
 
-def test_frontend_goals_page_states(monkeypatch):
-    from streamlit.testing.v1 import AppTest
-
-    root = Path(__file__).resolve().parents[1] / "frontend"
-    monkeypatch.syspath_prepend(str(root))
-    import common
-
-    for respuesta, texto in (([], "No hay próximos partidos"), (None, "aún no está disponible")):
-        error = "503" if respuesta is None else None
-        monkeypatch.setattr(common, "_call", lambda *a, _r=respuesta, _e=error, **k: (_r, _e))
-        common.load_goles.clear()
-        at = AppTest.from_file(str(root / "app_pages/goles.py"), default_timeout=30).run()
-        assert not at.exception
-        assert any(texto in m.value for m in [*at.warning, *at.info])
-    common.load_goles.clear()
+@pytest.mark.parametrize(("respuesta", "alerta", "texto"), [
+    (([], None), "info", "No hay próximos partidos"),
+    ((None, "503"), "warning", "aún no está disponible"),
+])
+def test_frontend_goals_page_states(frontend_page, respuesta, alerta, texto):
+    at = frontend_page("goles", {"/next-matches/goals": respuesta})
+    assert not at.exception
+    assert any(texto in mensaje.value for mensaje in at.get(alerta))
 
 
 def test_frontend_only_talks_to_the_api():

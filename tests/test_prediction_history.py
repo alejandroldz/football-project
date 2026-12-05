@@ -158,26 +158,17 @@ def test_history_endpoint_empty(tmp_path):
     assert body["partidos"] == [] and body["resumen"]["total"] == 0
 
 
-def test_frontend_history_page_renders(monkeypatch, tmp_path):
-    from pathlib import Path
-
-    from streamlit.testing.v1 import AppTest
-
+def test_frontend_history_page_renders(frontend_page, tmp_path):
     df = history.resolver(historial(tmp_path).get(), PARTIDOS)
     payload = {"partidos": history.registros(df), "resumen": history.resumen(df)}
-    root = Path(__file__).resolve().parents[1] / "frontend"
-    import sys
 
-    monkeypatch.syspath_prepend(str(root))
-    import common
+    at = frontend_page("historial", {"/history": (payload, None)})
+    assert not at.exception
+    assert any(caption.value == "4 partidos" for caption in at.caption)
 
-    monkeypatch.setattr(common, "_call", lambda *a, **k: (payload, None))
-    common.load_history.clear()
-    at = AppTest.from_file(str(root / "app_pages/historial.py"), default_timeout=30).run()
+    at.pills(key="historial_estado").set_value("Fallados").run()
     assert not at.exception
-    at.selectbox(key="historial_estado").select("Fallados").run()
-    assert not at.exception
-    common.load_history.clear()
+    assert any(caption.value == "2 partidos" for caption in at.caption)
 
 
 def test_unchanged_future_prediction_keeps_original_row(tmp_path):

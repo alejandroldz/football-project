@@ -5,6 +5,7 @@ desarrollador cambia de proveedor de cuotas).
 """
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -19,6 +20,28 @@ os.environ.update(ENTORNO_FIJO)
 def _entorno_de_pruebas(monkeypatch):
     for nombre, valor in ENTORNO_FIJO.items():
         monkeypatch.setenv(nombre, valor)
+
+
+@pytest.fixture
+def frontend_page(monkeypatch):
+    """Abre una página desde la entrada real de Streamlit con la API simulada."""
+    from streamlit.testing.v1 import AppTest
+
+    frontend = Path(__file__).resolve().parents[1] / "frontend"
+    monkeypatch.syspath_prepend(str(frontend))
+    import common
+
+    def open_page(page, responses):
+        routes = {"/health": ({"status": "ok"}, None), "/league/overview": (None, None)}
+        routes.update(responses)
+        monkeypatch.setattr(common, "_call", lambda path, **kwargs: routes[path])
+        app = AppTest.from_file(str(frontend / "streamlit_app.py"), default_timeout=30).run()
+        assert not app.exception
+        return app.switch_page(f"app_pages/{page}.py").run()
+
+    common.clear_cache()
+    yield open_page
+    common.clear_cache()
 
 
 # --- Fixtures compartidas del modelo de goles ---------------------------------
