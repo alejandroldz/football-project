@@ -151,6 +151,9 @@ def lista_partidos() -> None:
         def marca(ok) -> str:
             return "✔" if ok is True else ("✘" if ok is False else "·")
 
+        def color_marca(ok) -> str:
+            return "#4ADE80" if ok is True else ("#F87171" if ok is False else "#9AA4B2")
+
         filas_html = []
         for item in filtrados:
             fecha = str(item.get("fecha", ""))
@@ -165,7 +168,8 @@ def lista_partidos() -> None:
                 if item.get("goles_local") is not None
                 else "—"
             )
-            color = "#4ADE80" if item["acierto"] is True else ("#F87171" if item["acierto"] is False else "#9AA4B2")
+            color = color_marca(item["acierto"])
+            color_goles = color_marca(item.get("acierto_goles"))
             filas_html.append(
                 "<tr>"
                 f'<td style="text-align:left;">{html.escape(fecha_txt)}</td>'
@@ -175,7 +179,7 @@ def lista_partidos() -> None:
                 f"<td>{html.escape(OUTCOME_LABELS[item['prediction']])}</td>"
                 f"<td>{resultado}</td>"
                 f'<td style="color:{color};font-weight:800;">{marca(item["acierto"])}</td>'
-                f'<td style="color:{color};">{marca(item.get("acierto_goles"))}</td>'
+                f'<td style="color:{color_goles};">{marca(item.get("acierto_goles"))}</td>'
                 "</tr>"
             )
         st.html(
