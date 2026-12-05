@@ -168,6 +168,23 @@ def ficha(equipos: list, nombres: list) -> None:
     )
 
     extras = team_extras(profile.get("historial"))
+    historial = profile.get("historial") or []
+    records = []
+    if historial:
+        mejor = max(historial, key=lambda p: (p.get("goles_favor") or 0) - (p.get("goles_contra") or 0))
+        peor = min(historial, key=lambda p: (p.get("goles_favor") or 0) - (p.get("goles_contra") or 0))
+        locura = max(historial, key=lambda p: (p.get("goles_favor") or 0) + (p.get("goles_contra") or 0))
+        mejor_xg = max(historial, key=lambda p: p.get("xg_favor") or 0)
+        records = [
+            ("Mayor victoria", f"{mejor.get('goles_favor')}-{mejor.get('goles_contra')}",
+             f"vs {team(mejor.get('rival'))} · {short_date(mejor.get('fecha'))}"),
+            ("Mayor derrota", f"{peor.get('goles_favor')}-{peor.get('goles_contra')}",
+             f"vs {team(peor.get('rival'))} · {short_date(peor.get('fecha'))}"),
+            ("Partido con más goles", f"{locura.get('goles_favor')}-{locura.get('goles_contra')}",
+             f"vs {team(locura.get('rival'))} · {short_date(locura.get('fecha'))}"),
+            ("Mejor xG", num(mejor_xg.get("xg_favor")),
+             f"vs {team(mejor_xg.get('rival'))} · {short_date(mejor_xg.get('fecha'))}"),
+        ]
     st.html(
         kpi_row(
             [
@@ -182,6 +199,10 @@ def ficha(equipos: list, nombres: list) -> None:
             ]
         )
     )
+
+    if records:
+        section("Récords de la temporada", "Los extremos del año, calculados partido a partido")
+        st.html(kpi_row(records))
 
     st.write("")
 
