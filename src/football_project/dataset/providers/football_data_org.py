@@ -11,14 +11,13 @@ from football_project.dataset.scripts.equipos import (
     es_equipo_conocido,
     normalizar_equipo,
 )
-from football_project.next_matches.providers.fixture_download import COLUMNAS_RESULTADOS
+from football_project.dataset.interfaces.results_data_provider import (
+    COLUMNAS_RESULTADOS,
+)
 
 log = logging.getLogger(__name__)
 
 URL = "https://api.football-data.org/v4/competitions/PD/matches"
-GANADOR = {"HOME_TEAM": "H", "AWAY_TEAM": "A", "DRAW": "D"}
-
-
 class FootballDataOrgResultsProvider:
     """Partidos jugados de LaLiga (competición PD) en el esquema canónico.
 
@@ -65,6 +64,7 @@ class FootballDataOrgResultsProvider:
                 continue
             inicio = pd.Timestamp(p["utcDate"]).tz_convert("Europe/Madrid").tz_localize(None)
             anio = int(p["season"]["startDate"][:4])
+            gl, gv = marcador["home"], marcador["away"]
             filas.append(
                 {
                     "temporada": f"{anio}/{anio + 1}",
@@ -72,9 +72,9 @@ class FootballDataOrgResultsProvider:
                     "hora_inicio": inicio.strftime("%H:%M"),
                     "equipo_local": normalizar_equipo(local),
                     "equipo_visitante": normalizar_equipo(visitante),
-                    "goles_local": marcador["home"],
-                    "goles_visitante": marcador["away"],
-                    "resultado_final": GANADOR.get(p["score"].get("winner"), "D"),
+                    "goles_local": gl,
+                    "goles_visitante": gv,
+                    "resultado_final": "H" if gl > gv else ("A" if gl < gv else "D"),
                 }
             )
         if not filas:

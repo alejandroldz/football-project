@@ -16,6 +16,11 @@ OUTPUT_FILE = Path(DatasetConfig.OUTPUT_RAW)
 
 CLAVES = ["fecha_partido", "equipo_local", "equipo_visitante"]
 MARCADOR = ["goles_local", "goles_visitante"]
+DESCANSO = ["goles_local_descanso", "goles_visitante_descanso"]
+
+
+def _resultado(gl, gv):
+    return "H" if gl > gv else ("A" if gl < gv else "D")
 
 
 def combinar(
@@ -73,6 +78,20 @@ def combinar(
                     if sobrescribir_marcador:
                         log.info("Marcador corregido %s", mensaje)
                         existente.at[i, MARCADOR[0]], existente.at[i, MARCADOR[1]] = nuevo
+                        if "resultado_final" in existente.columns:
+                            existente.at[i, "resultado_final"] = _resultado(*nuevo)
+                        # El descanso coherente con el nuevo marcador, si la
+                        # fuente lo trae; si no, se deja como estaba.
+                        if all(c in nuevos.columns for c in DESCANSO):
+                            descanso = [getattr(fila, c) for c in DESCANSO]
+                            if not any(pd.isna(g) for g in descanso):
+                                existente.at[i, DESCANSO[0]], existente.at[i, DESCANSO[1]] = [
+                                    int(g) for g in descanso
+                                ]
+                                if "resultado_descanso" in existente.columns:
+                                    existente.at[i, "resultado_descanso"] = _resultado(
+                                        int(descanso[0]), int(descanso[1])
+                                    )
                         cambios = True
                     else:
                         log.warning("Marcador distinto %s; se conserva el guardado", mensaje)

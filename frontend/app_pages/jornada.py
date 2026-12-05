@@ -314,10 +314,6 @@ with st.expander("Vista de la jornada", icon=":material/bar_chart:"):
         )
         st.caption("Códigos del eje X: iniciales del equipo local y del visitante.")
 
-# Auto-refresh: solo si hoy hay partido (en curso o por empezar), cada 2 min.
-from datetime import date as _date
-
-_hoy = _date.today().isoformat()
 footer()
 
 mark_seen(PAGE)

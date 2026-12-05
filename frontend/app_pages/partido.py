@@ -416,10 +416,6 @@ with b2:
     ):
         bets_dialog()
 
-# Auto-refresh: solo si hoy hay partido (en curso o por empezar), cada 2 min.
-from datetime import date as _date
-
-_hoy = _date.today().isoformat()
 footer()
 
 mark_seen(PAGE)

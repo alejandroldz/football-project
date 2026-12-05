@@ -190,14 +190,15 @@ def test_fdo_resultados_canonicos():
 
 
 def test_fdo_los_20_equipos_tienen_correspondencia():
-    """Nombres documentados de la API v4 de football-data.org para LaLiga:
+    """Nombres reales de la API v4 de football-data.org (temporada 2026/27, consulta del 5 dic 2026):
     cada uno normaliza a un equipo canónico de football-data."""
     nombres_fdo = [
-        "Deportivo Alavés", "Athletic Club", "Club Atlético de Madrid",
-        "FC Barcelona", "Real Betis Balompié", "RC Celta de Vigo", "Elche CF",
-        "RCD Espanyol de Barcelona", "Getafe CF", "Levante UD", "Málaga CF",
-        "CA Osasuna", "Racing de Santander", "Rayo Vallecano de Madrid",
-        "Real Madrid CF", "Real Sociedad de Fútbol", "RC Deportivo de La Coruña",
+        "Athletic Club", "CA Osasuna", "Club Atlético de Madrid",
+        "Deportivo Alavés", "Elche CF", "FC Barcelona", "Getafe CF",
+        "Levante UD", "Málaga CF", "RC Celta de Vigo", "RC Deportivo La Coruña",
+        "RCD Espanyol de Barcelona", "Rayo Vallecano de Madrid",
+        "Real Betis Balompié", "Real Madrid CF",
+        "Real Racing Club de Santander", "Real Sociedad de Fútbol",
         "Sevilla FC", "Valencia CF", "Villarreal CF",
     ]
     normalizados = {normalizar_equipo(nombre) for nombre in nombres_fdo}

@@ -1,8 +1,8 @@
 """Actualiza la copia de trabajo preparada por el servicio.
 
-Decide el modo: completo (descarga football-data y reentrena) cuando el modelo
-tiene 7 días o más, o si FORCE_FULL=true; ligero (solo resultados y
-predicciones al día) el resto de días.
+Decide el modo: completo (descarga football-data y reentrena) cada
+DIAS_REENTRENO días desde la última completa, o si FORCE_FULL=true;
+ligero (solo resultados y predicciones al día) el resto de días.
 """
 import json
 import logging
@@ -11,23 +11,45 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from dotenv import load_dotenv
+
 from football_project.cache_config import CACHE_VERSION_PATH
 from football_project.pipeline import update
 
-DIAS_REENTRENO = int(os.getenv("DIAS_REENTRENO", "7"))
+load_dotenv()
+
+ULTIMA_COMPLETA = Path("data/ultima_completa.txt")
 
 
-def toca_completo(model_dir: Path = Path("models"), ahora: datetime | None = None) -> bool:
-    """True si el modelo 1X2 tiene DIAS_REENTRENO días o más (su versión es la
-    fecha de entrenamiento). Sin manifest legible, toca completo."""
+def _dias_reentreno() -> int:
+    return int(os.getenv("DIAS_REENTRENO", "7"))
+
+
+def _fecha_ultima_completa() -> datetime | None:
+    try:
+        return datetime.fromisoformat(ULTIMA_COMPLETA.read_text().strip())
+    except Exception:
+        return None
+
+
+def _fecha_manifest(model_dir: Path) -> datetime | None:
     try:
         manifest = json.loads((model_dir / "manifest.json").read_text(encoding="utf-8"))
         entrenado = datetime.strptime(manifest["version"], "%Y.%m.%d.%H%M%S%f")
-        entrenado = entrenado.replace(tzinfo=timezone.utc)
+        return entrenado.replace(tzinfo=timezone.utc)
     except Exception:
-        return True
+        return None
+
+
+def toca_completo(model_dir: Path = Path("models"), ahora: datetime | None = None) -> bool:
+    """True si la última actualización completa tiene DIAS_REENTRENO días o
+    más. Sin registro de completa, se usa la fecha del modelo; si tampoco hay
+    manifest legible, toca completo."""
     ahora = ahora or datetime.now(timezone.utc)
-    return ahora - entrenado >= timedelta(days=DIAS_REENTRENO)
+    referencia = _fecha_ultima_completa() or _fecha_manifest(model_dir)
+    if referencia is None:
+        return True
+    return ahora - referencia >= timedelta(days=_dias_reentreno())
 
 
 def main():
@@ -37,6 +59,8 @@ def main():
         "Actualización %s", "completa" if completo else "ligera"
     )
     update(completo=completo)
+    if completo:
+        ULTIMA_COMPLETA.write_text(datetime.now(timezone.utc).isoformat())
     CACHE_VERSION_PATH.write_text(json.dumps({"version": uuid4().hex}), encoding="utf-8")
 
 

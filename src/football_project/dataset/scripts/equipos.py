@@ -119,6 +119,7 @@ EQUIVALENCIAS = {
     "deportivo de la coruna": "deportivo la coruna",
     "la coruna": "deportivo la coruna",
     "rc deportivo": "deportivo la coruna",
+    "rc deportivo la coruna": "deportivo la coruna",
     "rc deportivo de la coruna": "deportivo la coruna",
     "rcd la coruna": "deportivo la coruna",
     # Sporting Gijon
