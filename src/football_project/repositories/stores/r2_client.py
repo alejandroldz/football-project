@@ -1,16 +1,14 @@
 """Acceso a objetos persistentes de Cloudflare R2."""
 import os
 import shutil
-from contextlib import closing, contextmanager
-from pathlib import Path
-from tempfile import TemporaryDirectory
+from contextlib import closing
 
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
 
-class R2Repository:
+class R2Client:
     def __init__(self, prefix=None):
         self.prefix = os.getenv("R2_PREFIX", "") if prefix is None else prefix
         self.bucket = os.environ["R2_BUCKET"]
@@ -63,11 +61,3 @@ class R2Repository:
     def upload(self, key, path, info):
         with path.open("rb") as file:
             return self.put(key, file, info)
-
-@contextmanager
-def local_file(storage, key, *, download=True):
-    """Materializa un objeto temporalmente para reutilizar las reglas del CSV."""
-    with TemporaryDirectory() as directory:
-        path = Path(directory) / Path(key).name
-        info = storage.download(key, path) if download else storage.head(key)
-        yield path, info

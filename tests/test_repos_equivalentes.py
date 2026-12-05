@@ -11,16 +11,8 @@ from football_project.next_matches.next_matches_generator import generar_next_ma
 from football_project.pipeline import actualizar_datos
 from tests.fakes import proveedores
 from football_project.repositories.datos import Datos
-from football_project.repositories.providers.csv_next_matches_repository import (
-    CsvNextMatchesRepository,
-)
-from football_project.repositories.providers.csv_prediction_history_repository import (
-    CsvPredictionHistoryRepository,
-)
-from football_project.repositories.providers.csv_repository import CsvMatchRepository
-from football_project.repositories.providers.store_state_repository import (
-    StoreStateRepository,
-)
+from football_project.repositories.factory import create_medio
+from football_project.repositories.modelos import CARPETAS
 from football_project.repositories.stores.local import LocalStore
 from football_project.repositories.stores.memory import MemoryStore
 from football_project.repositories.stores.r2 import R2Store
@@ -49,17 +41,18 @@ class Proximos:
         })
 
 
-def _almacenes(tmp_path):
+def _medios(tmp_path):
+    """Los tres medios, siempre elegidos por la factory."""
     return {
-        "carpeta": lambda: LocalStore(tmp_path),
-        "r2": lambda: R2Store(FakeR2()),
-        "memoria": MemoryStore,
+        "carpeta": lambda: create_medio("csv", root=tmp_path),
+        "r2": lambda: create_medio("r2", client=FakeR2()),
+        "memoria": lambda: create_medio("memory", memoria=MemoryStore()),
     }
 
 
 @pytest.fixture(params=["carpeta", "r2", "memoria"])
-def store(request, tmp_path):
-    return _almacenes(tmp_path)[request.param]()
+def medio(request, tmp_path):
+    return _medios(tmp_path)[request.param]()
 
 
 class _SinModelo:
@@ -67,14 +60,14 @@ class _SinModelo:
         raise FileNotFoundError
 
 
-def _datos(store):
+def _datos(medio):
     return Datos(
-        raw=CsvMatchRepository(store, "data/raw/laliga.csv"),
-        elo=CsvMatchRepository(store, "data/raw/laliga_elo.csv"),
-        features=CsvMatchRepository(store, "data/processed/laliga_features.csv"),
-        proximos=CsvNextMatchesRepository(store, "data/next/next_matches.csv"),
-        estado=StoreStateRepository(store, "data"),
-        historial=CsvPredictionHistoryRepository(store, "data/history/predictions.csv"),
+        raw=medio.partidos("data/raw/laliga.csv"),
+        elo=medio.partidos("data/raw/laliga_elo.csv"),
+        features=medio.partidos("data/processed/laliga_features.csv"),
+        proximos=medio.proximos("data/next/next_matches.csv"),
+        estado=medio.estado("data"),
+        historial=medio.historial("data/history/predictions.csv"),
         modelos=lambda carpeta: _SinModelo(),
     )
 
@@ -103,7 +96,7 @@ def _ejecutar(datos, monkeypatch):
 
 
 def test_misma_logica_en_todos_los_almacenes(tmp_path, monkeypatch):
-    resultados = {nombre: _ejecutar(_datos(crear()), monkeypatch) for nombre, crear in _almacenes(tmp_path).items()}
+    resultados = {nombre: _ejecutar(_datos(crear()), monkeypatch) for nombre, crear in _medios(tmp_path).items()}
     base = resultados["memoria"]
     assert base["changed"] is True and base["toca"] is True
     assert len(base["raw"]) == len(REAL)
@@ -113,11 +106,11 @@ def test_misma_logica_en_todos_los_almacenes(tmp_path, monkeypatch):
         assert (otro["changed"], otro["toca"]) == (base["changed"], base["toca"])
 
 
-def test_contrato_de_repositorios_de_partidos(store):
+def test_contrato_de_repositorios_de_partidos(medio):
     frame = pd.DataFrame({
         "fecha_partido": ["2026-12-05"], "equipo_local": ["A"], "equipo_visitante": ["B"],
     })
-    repo = CsvMatchRepository(store, "data/matches.csv")
+    repo = medio.partidos("data/matches.csv")
     with pytest.raises(FileNotFoundError):
         repo.get_all()
     assert repo.stamp()[1] is None
@@ -129,25 +122,25 @@ def test_contrato_de_repositorios_de_partidos(store):
     assert repo.stamp() != antes
 
 
-def test_contrato_de_proximos_historial_y_estado(store):
+def test_contrato_de_proximos_historial_y_estado(medio):
     frame = pd.DataFrame({
         "fecha_partido": ["2026-12-05", "2026-12-06"], "equipo_local": ["A", "C"], "equipo_visitante": ["B", "D"],
     })
-    proximos = CsvNextMatchesRepository(store, "data/next/next_matches.csv")
+    proximos = medio.proximos("data/next/next_matches.csv")
     assert not proximos.exists()
     proximos.save(frame)
     assert proximos.exists()
     pd.testing.assert_frame_equal(proximos.get(), frame)
     assert len(proximos.get(1)) == 1
 
-    historial = CsvPredictionHistoryRepository(store, "data/history/predictions.csv", hoy=lambda: date(2026, 12, 5))
+    historial = medio.historial("data/history/predictions.csv", hoy=lambda: date(2026, 12, 5))
     assert historial.get().empty and not historial.exists()
     historial.save_goals([])
     assert not historial.exists()
     historial.save([])
     assert historial.exists() and historial.get().empty
 
-    estado = StoreStateRepository(store, "data")
+    estado = medio.estado("data")
     assert estado.read("a.txt") is None and estado.stamp("a.txt") is None
     estado.write("a.txt", "uno")
     primero = estado.stamp("a.txt")
@@ -166,7 +159,7 @@ def _goles(fecha, local, visitante, mas):
     )
 
 
-def test_reglas_del_historial_en_todos_los_almacenes(store):
+def test_reglas_del_historial_en_todos_los_almacenes(medio):
     from football_project.ml_1x2.contracts.contracts import MatchPrediction
 
     def pred(fecha, local, p):
@@ -176,7 +169,7 @@ def test_reglas_del_historial_en_todos_los_almacenes(store):
         )
 
     hoy = date(2026, 12, 5)
-    historial = CsvPredictionHistoryRepository(store, "data/history/predictions.csv", hoy=lambda: hoy)
+    historial = medio.historial("data/history/predictions.csv", hoy=lambda: hoy)
     pasado, futuro = date(2026, 12, 1), date(2026, 12, 9)
     historial.save([pred(pasado, "A", .5), pred(futuro, "B", .5)])
     historial.save_goals([_goles(pasado, "A", "Z", .9), _goles(futuro, "B", "Z", .9)])
@@ -222,7 +215,7 @@ def test_r2_repository_real_con_cliente_s3_simulado(monkeypatch):
     import boto3
     from botocore.exceptions import ClientError
 
-    from football_project.repositories.providers.r2 import R2Repository
+    from football_project.repositories.stores.r2_client import R2Client
 
     class S3:
         def __init__(self):
@@ -248,7 +241,7 @@ def test_r2_repository_real_con_cliente_s3_simulado(monkeypatch):
         monkeypatch.setenv(nombre, "x")
     monkeypatch.setenv("R2_BUCKET", "b")
     monkeypatch.setattr(boto3, "client", lambda *a, **k: s3)
-    almacen = R2Store(R2Repository(prefix="v1/"))
+    almacen = R2Store(R2Client(prefix="v1/"))
     almacen.write("data/a.csv", b"uno")
     almacen.write("data/a.csv", b"dos")
     assert almacen.read("data/a.csv") == b"dos"
@@ -256,12 +249,10 @@ def test_r2_repository_real_con_cliente_s3_simulado(monkeypatch):
     assert almacen.read("data/otro.csv") is None
 
 
-def test_contrato_de_modelos_en_todos_los_almacenes(store):
-    from football_project.repositories.factory import create_model_repository
-    from football_project.repositories.modelos import CARPETAS
+def test_contrato_de_modelos_en_todos_los_almacenes(medio):
 
     for modelo in CARPETAS:
-        repo = create_model_repository(modelo, store=store)
+        repo = medio.modelo(CARPETAS[modelo])
         assert not repo.exists()
         with pytest.raises(FileNotFoundError):
             repo.load()
@@ -276,16 +267,15 @@ def test_contrato_de_modelos_en_todos_los_almacenes(store):
         assert repo.stamp() != antes
 
 
-def test_entrenar_guardar_y_predecir_en_todos_los_almacenes(store, goles_entrenado, partidos_goles):
+def test_entrenar_guardar_y_predecir_en_todos_los_almacenes(medio, goles_entrenado, partidos_goles):
     """El mismo modelo entrenado se guarda y se carga igual en carpeta, R2 y memoria."""
     from football_project.ml_goals.predictor import cargar_predictor
-    from football_project.repositories.factory import create_model_repository
 
     resultados, _ = goles_entrenado
     from football_project.ml_goals.trainers.goals_trainer import GoalsTrainer
 
-    GoalsTrainer("goles", "1").save_bundle(resultados, create_model_repository("goals", store=store))
-    predictor = cargar_predictor(lambda modelo: create_model_repository(modelo, store=store))
+    GoalsTrainer("goles", "1").save_bundle(resultados, medio.modelo(CARPETAS["goals"]))
+    predictor = cargar_predictor(lambda modelo: medio.modelo(CARPETAS[modelo]))
     fila = partidos_goles.iloc[0]
-    esperado = cargar_predictor(lambda modelo: goles_entrenado[1] if modelo == "goals" else create_model_repository(modelo, store=store)).predict(fila)
+    esperado = cargar_predictor(lambda modelo: goles_entrenado[1] if modelo == "goals" else medio.modelo(CARPETAS[modelo])).predict(fila)
     assert predictor.predict(fila) == esperado
