@@ -1,6 +1,7 @@
 import pandas as pd
 import pytest
 from pathlib import Path
+from football_project.repositories.providers.csv_repository import CsvMatchRepository
 
 from football_project.dataset.providers.mock import MockMatchDataProvider
 from football_project.next_matches.next_matches_generator import NextMatchesGenerator
@@ -63,7 +64,7 @@ def test_mock_next_matches_raises_configured_error():
 def test_generator_empty_next_matches_raises(tmp_path: Path):
     repo = CsvNextMatchesRepository(base_dir=tmp_path)
     provider = MockNextMatchesProvider(df=pd.DataFrame(columns=["fecha_partido", "equipo_local", "equipo_visitante"]))
-    gen = NextMatchesGenerator(provider, repo, historico=tmp_path / "hist.csv")
+    gen = NextMatchesGenerator(provider, repo, historico=CsvMatchRepository(tmp_path / "hist.csv"))
     # histórico mínimo válido
     hist = pd.DataFrame(
         {
@@ -101,7 +102,7 @@ def test_generator_handles_unknown_teams_without_crashing(tmp_path: Path):
     )
     repo = CsvNextMatchesRepository(base_dir=tmp_path)
     provider = MockNextMatchesProvider(df=prox)
-    gen = NextMatchesGenerator(provider, repo, historico=tmp_path / "hist.csv")
+    gen = NextMatchesGenerator(provider, repo, historico=CsvMatchRepository(tmp_path / "hist.csv"))
     out_path = gen.generar()
     assert out_path.exists()
 
@@ -127,7 +128,7 @@ def test_generator_breaks_on_malformed_next_matches(tmp_path: Path):
     )
     repo = CsvNextMatchesRepository(base_dir=tmp_path)
     provider = MockNextMatchesProvider(df=prox)
-    gen = NextMatchesGenerator(provider, repo, historico=tmp_path / "hist.csv")
+    gen = NextMatchesGenerator(provider, repo, historico=CsvMatchRepository(tmp_path / "hist.csv"))
     with pytest.raises(KeyError):
         gen.generar()
 
@@ -144,7 +145,7 @@ def test_generator_breaks_on_malformed_historico(tmp_path: Path):
     )
     repo = CsvNextMatchesRepository(base_dir=tmp_path)
     provider = MockNextMatchesProvider(df=prox)
-    gen = NextMatchesGenerator(provider, repo, historico=tmp_path / "hist.csv")
+    gen = NextMatchesGenerator(provider, repo, historico=CsvMatchRepository(tmp_path / "hist.csv"))
     with pytest.raises(KeyError):
         gen.generar()
 
@@ -181,7 +182,7 @@ def test_generator_agrega_cuotas_y_probabilidades(tmp_path: Path):
     gen = NextMatchesGenerator(
         MockNextMatchesProvider(df=prox),
         repo,
-        historico=tmp_path / "hist.csv",
+        historico=CsvMatchRepository(tmp_path / "hist.csv"),
         proveedor_cuotas=MockOddsProvider(cuotas),
     )
 
@@ -217,7 +218,7 @@ def test_generator_sin_cuotas_para_algun_partido(tmp_path: Path):
     gen = NextMatchesGenerator(
         MockNextMatchesProvider(df=prox),
         repo,
-        historico=tmp_path / "hist.csv",
+        historico=CsvMatchRepository(tmp_path / "hist.csv"),
         proveedor_cuotas=MockOddsProvider(),
     )
 

@@ -46,7 +46,7 @@ def test_cached_metrics_read_once_and_preserve_original_columns(tmp_path, monkey
 
 def test_convenience_generator_forwards_custom_history(tmp_path, monkeypatch):
     provider, repository = object(), object()
-    history = tmp_path / 'custom.csv'
+    history = object()
     generator = Mock()
     constructor = Mock(return_value=generator)
     monkeypatch.setattr(next_matches, 'NextMatchesGenerator', constructor)
@@ -63,13 +63,15 @@ def test_convenience_generator_keeps_existing_defaults(monkeypatch):
     from football_project.next_matches import factory as provider_factory
     monkeypatch.setattr(provider_factory, 'create_next_matches_provider', lambda: provider)
     monkeypatch.setattr(factory, 'create_next_matches_repository', lambda: repository)
+    datos = Mock()
+    monkeypatch.setattr(factory, 'create_datos', lambda: datos)
     constructor = Mock()
     monkeypatch.setattr(next_matches, 'NextMatchesGenerator', constructor)
     next_matches.generar_next_matches()
     constructor.assert_called_once_with(
         provider,
         repository,
-        historico=next_matches.HISTORICO,
+        historico=datos.raw,
         proveedor_cuotas=None,
     )
     constructor.return_value.generar.assert_called_once_with(limite=None, despues_de=None, guardar_como_defecto=False)

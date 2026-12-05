@@ -1,8 +1,6 @@
 """Actualización incremental aislada. Nada se publica hasta completar los pasos."""
 import argparse
 from datetime import datetime, timezone
-import hashlib
-import json
 import logging
 import os
 from pathlib import Path
@@ -11,7 +9,8 @@ import subprocess
 import sys
 import tempfile
 
-from football_project.cache_config import CACHE_VERSION_PATH
+import pandas as pd
+
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +43,6 @@ class _CuotasGuardadas:
 
 
 def _cuotas_guardadas(upcoming):
-    import pandas as pd
     from football_project.next_matches.interfaces.odds_provider import COLUMNAS_CUOTAS
     try:
         guardados = upcoming.get()
@@ -58,35 +56,14 @@ def _cuotas_guardadas(upcoming):
     return _CuotasGuardadas(cuotas)
 
 
-def update(completo: bool = True):
-    """Actualización diaria.
-
-    completo=True (semanal): descarga la temporada actual de football-data,
-    completa estadísticas y xG, reentrena los modelos y renueva las cuotas.
-    completo=False (ligero): solo resultados con marcador de la cadena de
-    resultados (football-data.org y, si falla, fixturedownload), Elo y métricas
-    al día y predicciones con los
-    modelos ya entrenados. No llama a football-data ni reentrena.
-    """
-    from football_project.dataset.config import DatasetConfig
+def actualizar_datos(datos, completo):
+    """Datos al día: resultados, Elo y métricas. Todo pasa por los repositorios de
+    `datos`, sea cual sea su implementación. Devuelve (partidos, métricas, hubo_cambios)."""
     from football_project.dataset.descargar_laliga import actualizar_resultados, descargar_dataset
     from football_project.dataset.scripts.elo import calcular_elo
     from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
-    from football_project.ml_1x2.trainer import Trainer
-    from football_project.ml_1x2.predictor import Predictor
-    from football_project.next_matches.factory import create_odds_provider
-    from football_project.next_matches.next_matches_generator import generar_next_matches
-    from football_project.repositories.factory import (
-        create_model_repository, create_next_matches_repository, create_repository,
-    )
 
-    raw = Path(DatasetConfig.OUTPUT_RAW)
-    features = Path(DatasetConfig.OUTPUT_FEATURES)
-    for path in (raw, features, Path(DatasetConfig.OUTPUT_ELO)):
-        if path.is_absolute() or '..' in path.parts:
-            raise ValueError('Las rutas del pipeline deben ser relativas al repositorio')
-    repository = create_repository(path=features)
-    raw_repository = create_repository(path=raw)
+    raw_repository, repository = datos.raw, datos.features
     try:
         old = raw_repository.get_all()
         features_data = repository.get_all()
@@ -94,11 +71,10 @@ def update(completo: bool = True):
         raise FileNotFoundError("Se requiere el histórico existente: no se permite descarga completa") from error
     log.info('1/4 Dataset incremental: %s partidos existentes', len(old))
     if completo:
-        data, changed = descargar_dataset(incremental=True)
+        data, changed = descargar_dataset(raw_repository, incremental=True)
     else:
-        data, changed = actualizar_resultados()
+        data, changed = actualizar_resultados(raw_repository)
     keys = ['fecha_partido', 'equipo_local', 'equipo_visitante']
-    import pandas as pd
     def match_keys(frame):
         values = frame[keys].copy()
         values['fecha_partido'] = pd.to_datetime(values['fecha_partido']).dt.strftime('%Y-%m-%d')
@@ -114,11 +90,34 @@ def update(completo: bool = True):
     if changed:
         raw_repository.save(data)
         elo = calcular_elo(data)
-        repository.save(elo, DatasetConfig.OUTPUT_ELO)
+        datos.elo.save(elo)
         features_data = calcular_metricas(elo)
         repository.save(features_data)
         del elo
         liberar_memoria()
+    return data, features_data, changed
+
+
+def update(completo: bool = True, datos=None):
+    """Actualización diaria.
+
+    completo=True (semanal): descarga la temporada actual de football-data,
+    completa estadísticas y xG, reentrena los modelos y renueva las cuotas.
+    completo=False (ligero): solo resultados con marcador de la cadena de
+    resultados (football-data.org y, si falla, fixturedownload), Elo y métricas
+    al día y predicciones con los
+    modelos ya entrenados. No llama a football-data ni reentrena.
+    """
+    from football_project.ml_1x2.trainer import Trainer
+    from football_project.ml_1x2.predictor import Predictor
+    from football_project.next_matches.factory import create_odds_provider
+    from football_project.next_matches.next_matches_generator import generar_next_matches
+    from football_project.repositories.factory import create_datos, create_model_repository
+
+    datos = datos or create_datos()
+    repository = datos.features
+    raw_repository = datos.raw
+    data, features_data, changed = actualizar_datos(datos, completo)
     model_dir = Path('models')
     # Modelo con cuotas (models/) y modelo sin cuotas (models/sin_cuotas/), que se
     # usa en los partidos sin cuotas. Se entrena también si aún no existe.
@@ -144,11 +143,11 @@ def update(completo: bool = True):
     if "fecha_partido" in features_data.columns:
         despues_de = pd.to_datetime(features_data["fecha_partido"], errors="coerce").max()
 
-    upcoming = create_next_matches_repository()
+    upcoming = datos.proximos
     proveedor_cuotas = create_odds_provider() if completo else _cuotas_guardadas(upcoming)
     generar_next_matches(
         repositorio=upcoming,
-        historico=raw,
+        historico=raw_repository,
         despues_de=despues_de,
         limite=PROXIMOS_PARTIDOS,
         guardar_como_defecto=True,
@@ -241,13 +240,6 @@ def run(root=Path.cwd(), timeout=1800):
         if not changes:
             log.info('Sin cambios: no se publica nada')
             return []
-        flag = CACHE_VERSION_PATH
-        digest = hashlib.sha256()
-        for p in sorted(changes):
-            digest.update(str(p).encode())
-            digest.update((stage / p).read_bytes())
-        (stage / flag).write_text(json.dumps({'version': digest.hexdigest()}) + '\n')
-        changes.append(flag)
         originals = {p: (root / p).read_bytes() if (root / p).exists() else None for p in changes}
         try:
             for p in changes:

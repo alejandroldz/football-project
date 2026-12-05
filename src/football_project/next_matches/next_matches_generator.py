@@ -5,8 +5,6 @@ from pathlib import Path
 
 import pandas as pd
 
-from football_project.repositories.factory import create_repository
-
 from football_project.dataset.config import DatasetConfig
 from football_project.dataset.devig import probabilidades
 from football_project.dataset.scripts.elo import (
@@ -36,11 +34,10 @@ from football_project.next_matches.interfaces.next_matches_provider import (
     NextMatchesProvider,
 )
 from football_project.next_matches.interfaces.odds_provider import OddsProvider
+from football_project.repositories.interfaces.match_repository import MatchRepository
 from football_project.repositories.interfaces.next_matches_repository import (
     NextMatchesRepository,
 )
-
-HISTORICO = Path("data/raw/laliga.csv")
 
 
 class NextMatchesGenerator:
@@ -50,7 +47,7 @@ class NextMatchesGenerator:
         self,
         proveedor: NextMatchesProvider,
         repositorio: NextMatchesRepository,
-        historico: Path = HISTORICO,
+        historico: MatchRepository,
         proveedor_cuotas: OddsProvider | None = None,
     ) -> None:
         self._proveedor = proveedor
@@ -138,7 +135,7 @@ class NextMatchesGenerator:
     def _cargar_estados(self):
         """Recorre el histórico jugado y deja el rating ELO y el estado de métricas
         acumuladas finales de cada equipo, más el historial de enfrentamientos."""
-        df = create_repository(path=self._historico).get_all()
+        df = self._historico.get_all()
         desconocidos = equipos_desconocidos(
             list(df.get("equipo_local", [])) + list(df.get("equipo_visitante", []))
         )
@@ -263,7 +260,7 @@ def generar_next_matches(
     proveedor: NextMatchesProvider | None = None,
     limite: int | None = None,
     repositorio: NextMatchesRepository | None = None,
-    historico: Path = HISTORICO,
+    historico: MatchRepository | None = None,
     despues_de: pd.Timestamp | None = None,
     guardar_como_defecto: bool = False,
     proveedor_cuotas: OddsProvider | None = None,
@@ -280,6 +277,11 @@ def generar_next_matches(
         )
 
         repositorio = create_next_matches_repository()
+
+    if historico is None:
+        from football_project.repositories.factory import create_datos
+
+        historico = create_datos().raw
 
     return NextMatchesGenerator(
         proveedor,

@@ -33,27 +33,13 @@ def test_cache_hits_and_csv_change(tmp_path, monkeypatch):
     assert counter.call_count == 2
 
 
-def test_flag_invalidates_history_and_summary(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / 'data').mkdir()
-    repository, _ = repo(tmp_path)
-    counter = Mock(wraps=repository.get_all)
-    monkeypatch.setattr(repository, 'get_all', counter)
-    cache.summary(repository, 'overview')
-    cache.summary(repository, 'overview')
-    assert counter.call_count == 1
-    Path('data/cache-version.json').write_text('{"version":"new"}')
-    cache.summary(repository, 'overview')
-    assert counter.call_count == 2
-
-
 def test_returned_summary_is_not_mutable_cache(tmp_path):
     repository, _ = repo(tmp_path)
     cache.summary(repository, 'seasons')['temporadas'].clear()
     assert cache.summary(repository, 'seasons')['temporadas']
 
 
-def test_predictor_reloaded_on_model_or_flag_change(tmp_path, monkeypatch):
+def test_predictor_reloaded_on_model_change(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     Path('models').mkdir(parents=True); Path('data').mkdir()
     Path('models/model.joblib').write_bytes(b'one')
@@ -66,9 +52,8 @@ def test_predictor_reloaded_on_model_or_flag_change(tmp_path, monkeypatch):
     Path('models/model.joblib').write_bytes(b'two longer')
     two = deps.get_predictor()
     assert two is not one
-    Path('data/cache-version.json').write_text('changed')
-    assert deps.get_predictor() is not two
-    assert factory.call_count == 3
+    assert deps.get_predictor() is two
+    assert factory.call_count == 2
 
 
 def test_model_is_warmed_at_startup():

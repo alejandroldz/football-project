@@ -2,7 +2,7 @@
 import pandas as pd
 
 from football_project.api import analytics
-from football_project.next_matches.next_matches_generator import HISTORICO, NextMatchesGenerator
+from football_project.next_matches.next_matches_generator import NextMatchesGenerator
 from football_project.ml_liga.season import simular
 
 
@@ -27,10 +27,10 @@ def partidos_pendientes(historico, calendario):
     return calendario[mask].reset_index(drop=True)
 
 
-def goles_esperados(pendientes, predictor, ruta_historico=HISTORICO):
+def goles_esperados(pendientes, predictor, raw):
     """Goles esperados de cada pendiente con el estado actual de los equipos."""
     memoria = _EnMemoria()
-    NextMatchesGenerator(_Pendientes(pendientes), memoria, historico=ruta_historico).generar()
+    NextMatchesGenerator(_Pendientes(pendientes), memoria, historico=raw).generar()
     return [
         (
             str(fila["equipo_local"]),
@@ -42,7 +42,7 @@ def goles_esperados(pendientes, predictor, ruta_historico=HISTORICO):
     ]
 
 
-def simular_temporada(historico, calendario, predictor, n=100_000, semilla=None, ruta_historico=HISTORICO):
+def simular_temporada(historico, calendario, predictor, raw, n=100_000, semilla=None):
     historico = analytics.prepare(historico)
     temporada = analytics.latest_season(historico)
     tabla = {
@@ -53,7 +53,7 @@ def simular_temporada(historico, calendario, predictor, n=100_000, semilla=None,
     pendientes = pendientes[
         pendientes["equipo_local"].isin(tabla) & pendientes["equipo_visitante"].isin(tabla)
     ]
-    partidos = goles_esperados(pendientes, predictor, ruta_historico)
+    partidos = goles_esperados(pendientes, predictor, raw)
     return {
         "temporada": temporada,
         "simulaciones": n,

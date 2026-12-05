@@ -8,7 +8,7 @@ from football_project.dataset.config import DatasetConfig
 from football_project.dataset.descargar_laliga import descargar_dataset
 from football_project.dataset.scripts.elo import calcular_elo
 from football_project.dataset.scripts.metricas_acumuladas import calcular_metricas
-from football_project.repositories.factory import create_repository
+from football_project.repositories.factory import create_datos, create_repository
 
 
 def argumentos() -> argparse.Namespace:
@@ -30,7 +30,8 @@ def main() -> None:
 
     # Descarga datos crudos usando el proveedor configurado (football_data por defecto).
     client = DatasetClient()
-    df_raw, hubo_cambios = descargar_dataset(client=client)
+    datos = create_datos()
+    df_raw, hubo_cambios = descargar_dataset(datos.raw, client=client)
 
     # Solo reescribir el CSV crudo si hubo partidos nuevos (evita tocar el disco si no hay nada nuevo).
     repositorio = create_repository()
