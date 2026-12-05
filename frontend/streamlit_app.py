@@ -21,7 +21,7 @@ from nav import navigation  # noqa: E402
 
 st.set_page_config(
     page_title="LaLiga Intelligence",
-    page_icon=":material/sports_soccer:",
+    page_icon=str(ROOT / "static" / "logo.png"),
     layout="wide",
     initial_sidebar_state="collapsed",
 )

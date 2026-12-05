@@ -70,7 +70,7 @@ def inject_css() -> None:
 LOADING_HTML = """
 <div class="lali-loading" role="status" aria-live="polite">
   <div class="lali-loading-card">
-    <div class="mark">LI</div>
+    <img class="mark-img" src="/app/static/logo.png" alt="LaLiga Intelligence" />
     <div class="name">LaLiga <span>Intelligence</span></div>
   </div>
   <div class="lali-skel"></div>
@@ -240,7 +240,7 @@ def topbar(connected: bool | None = None) -> None:
         """
         <div class="lali-topbar" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
           <div class="lali-brand">
-            <div class="mark">LI</div>
+            <img class="mark-img" src="/app/static/logo.png" alt="LaLiga Intelligence" />
             <div class="name">LaLiga <span>Intelligence</span></div>
           </div>
         </div>
