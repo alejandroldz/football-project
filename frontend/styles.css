@@ -1,0 +1,703 @@
+/* LaLiga Intelligence — sistema visual.
+   Tokens + fondo aurora + glass + componentes lali-*. Un solo acento (lima);
+   para volver al verde anterior cambiar --accent a #a3d99e. */
+
+:root {
+  --bg: #070B08;
+  --surface: #0D1510;
+  --surface-2: #121C16;
+  --glass: rgba(13, 21, 16, 0.55);
+  --border-1: rgba(255, 255, 255, 0.07);
+  --border-accent: rgba(163, 217, 158, 0.22);
+  --text-1: #F2F7F3;
+  --text-2: #A7B8AC;
+  --text-3: #6E7F73;
+  --accent: #A3D99E;
+  --accent-2: #4ADE80;
+  --accent-ink: #08130B;
+  --accent-soft: rgba(163, 217, 158, 0.12);
+  --v: #4ADE80;
+  --e: #9AA4B2;
+  --d: #F87171;
+  --grid: rgba(163, 217, 158, 0.10);
+
+  --font-display: "Saira Condensed", "Inter", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-io: cubic-bezier(.65, 0, .35, 1);
+  --d-fast: 160ms;
+  --d-med: 420ms;
+  --d-slow: 900ms;
+  --stagger: 55ms;
+}
+
+/* --- Fondo aurora (sutil, solo transform) -------------------------------- */
+.stApp::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 32% at 18% 22%, rgba(163, 217, 158, 0.10), transparent 70%),
+    radial-gradient(34% 30% at 82% 18%, rgba(79, 209, 197, 0.08), transparent 70%),
+    radial-gradient(40% 36% at 55% 88%, rgba(183, 148, 244, 0.07), transparent 72%);
+  animation: lali-aurora 44s var(--ease-io) infinite alternate;
+}
+@keyframes lali-aurora {
+  from { transform: translate3d(-2.5%, -1.5%, 0) scale(1); }
+  to   { transform: translate3d(2.5%, 2%, 0) scale(1.06); }
+}
+.stMain, .stMainBlockContainer, [data-testid="stAppViewContainer"] > section {
+  position: relative;
+  z-index: 1;
+}
+
+/* --- Chrome de Streamlit fuera ------------------------------------------- */
+#MainMenu, footer, .stDeployButton { visibility: hidden !important; }
+[data-testid="stAppDeployButton"],
+[data-testid="stMainMenu"],
+[data-testid="stToolbarActions"] { display: none !important; }
+header[data-testid="stHeader"] {
+  background: rgba(9, 14, 11, 0.88) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
+
+/* --- Selección, foco y scrollbar ------------------------------------------- */
+::selection { background: rgba(163, 217, 158, 0.3); color: var(--text-1); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+* { scrollbar-width: thin; scrollbar-color: rgba(163, 217, 158, 0.35) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(163, 217, 158, 0.28); border-radius: 999px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* --- Números tabulares en datos --------------------------------------------- */
+[data-testid="stDataFrame"], [data-testid="stTable"], [data-testid="stMetricValue"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Nav superior: página activa resaltada ------------------------------------ */
+a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
+  color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}
+
+/* --- Pills: una fila con scroll horizontal, selección con acento ----------------- */
+[data-testid="stButtonGroup"] [role="radiogroup"] {
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+[data-testid="stButtonGroup"] [role="radiogroup"]::-webkit-scrollbar { display: none; }
+[data-testid="stButtonGroup"] [role="radiogroup"] button { flex: 0 0 auto; max-width: none; }
+[data-testid="stButtonGroup"] button { white-space: nowrap; }
+[data-testid="stButtonGroup"] button p,
+[data-testid="stButtonGroup"] button span { overflow: visible !important; text-overflow: clip !important; }
+[data-testid="stButtonGroup"] button[aria-checked="true"] {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+
+/* --- Topbar pegajosa con blur ---------------------------------------------------- */
+.st-key-lali-topbar {
+  position: sticky;
+  top: 56px;
+  z-index: 990;
+  background: rgba(9, 14, 11, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  margin: -0.5rem -1rem 0.5rem;
+  padding: 0 1rem;
+}
+
+/* --- Tipografía ------------------------------------------------------------ */
+.stApp h1, .stApp h2, .stApp h3 {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+}
+.lali-num, .lali-kpi b, .lali-score, .lali-count {
+  font-variant-numeric: tabular-nums;
+}
+.lali-micro {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8A9B8F;
+  font-weight: 700;
+}
+
+/* --- Movimiento: entrada escalonada ---------------------------------------- */
+.lali-in {
+  animation: lali-in var(--d-med) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger));
+}
+@keyframes lali-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+.lali-anim .lali-track i {
+  transform-origin: left center;
+  animation: lali-bar var(--d-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger));
+}
+@keyframes lali-bar {
+  from { transform: scaleX(0); }
+}
+.lali-anim .lali-tri i {
+  transform-origin: left center;
+  animation: lali-bar var(--d-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger));
+}
+
+/* --- Cifras de marcador ----------------------------------------------------- */
+.lali-count { font-variant-numeric: tabular-nums; }
+
+/* --- Glass genérico ---------------------------------------------------------- */
+.lali-glass {
+  background: linear-gradient(160deg, rgba(18, 28, 21, 0.62), rgba(9, 14, 10, 0.68));
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+  border: 1px solid var(--border-1);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lali-glass { background: linear-gradient(160deg, #10190F, #0A100B); }
+}
+
+/* --- Hero ------------------------------------------------------------------- */
+.lali-hero {
+  position: relative;
+  border-radius: 26px;
+  padding: 2.1rem 2.4rem 2.2rem;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(163, 217, 158, 0.18) 0%, rgba(163, 217, 158, 0) 55%),
+    radial-gradient(90% 120% at 100% 0%, rgba(79, 209, 197, 0.14) 0%, rgba(79, 209, 197, 0) 60%),
+    linear-gradient(135deg, #0a1410 0%, #0d1b13 55%, #081009 100%);
+  border: 1px solid var(--border-accent);
+  box-shadow: 0 30px 60px -34px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.lali-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(163, 217, 158, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(163, 217, 158, 0.05) 1px, transparent 1px);
+  background-size: 46px 46px;
+  -webkit-mask-image: radial-gradient(circle at 78% 18%, black, transparent 72%);
+  mask-image: radial-gradient(circle at 78% 18%, black, transparent 72%);
+  pointer-events: none;
+}
+.lali-hero::after {
+  content: "";
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  right: -90px;
+  top: -150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(163, 217, 158, 0.28), transparent 70%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+.lali-eyebrow {
+  position: relative;
+  font-size: 0.7rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 700;
+  margin-bottom: 0.55rem;
+}
+.lali-hero h1 {
+  position: relative;
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: clamp(2.2rem, 5vw, 3.4rem);
+  line-height: 1.02;
+  color: var(--text-1);
+  margin: 0 0 0.65rem;
+}
+.lali-hero h1 .accent {
+  background: linear-gradient(92deg, #E4F9E5, var(--accent) 55%, var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.lali-hero p {
+  position: relative;
+  color: var(--text-2);
+  font-size: 0.98rem;
+  max-width: 62ch;
+  margin: 0 0 1.15rem;
+  line-height: 1.55;
+}
+
+/* --- Cabecera compacta de página -------------------------------------------- */
+.lali-pagehead { margin: 0.2rem 0 0.9rem; }
+.lali-pagehead h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: clamp(1.7rem, 3.4vw, 2.3rem);
+  line-height: 1.04;
+  color: var(--text-1);
+  margin: 0.15rem 0 0.3rem;
+}
+.lali-pagehead h1 .accent { color: var(--accent); }
+.lali-pagehead p { color: var(--text-2); font-size: 0.9rem; margin: 0 0 0.55rem; max-width: 70ch; }
+
+/* --- Topbar -------------------------------------------------------------------- */
+.lali-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0 0.75rem;
+  margin-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border-1);
+}
+.lali-brand { display: flex; align-items: center; gap: 0.6rem; }
+.lali-brand .mark-img {
+  width: 34px; height: 34px; border-radius: 10px;
+  display: block; object-fit: cover;
+  box-shadow: 0 12px 28px -14px rgba(163, 217, 158, 0.85);
+}
+.lali-brand .name { font-weight: 800; font-size: 14px; line-height: 1.05; color: var(--text-1); }
+.lali-brand .name span { color: var(--accent); display: block; }
+.lali-status {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.3rem 0.65rem; border-radius: 999px;
+  border: 1px solid var(--border-1);
+  background: var(--glass);
+  font-size: 0.74rem; font-weight: 600; color: var(--text-2);
+  white-space: nowrap;
+}
+.lali-status i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.lali-dot-ok { background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: lali-pulse 2.4s var(--ease-out) infinite; }
+.lali-dot-off { background: var(--d); box-shadow: 0 0 10px var(--d); }
+@keyframes lali-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(163, 217, 158, 0.45); }
+  70% { box-shadow: 0 0 0 8px rgba(163, 217, 158, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(163, 217, 158, 0); }
+}
+
+/* --- Chips ---------------------------------------------------------------------- */
+.lali-chips { position: relative; display: flex; gap: 0.55rem; flex-wrap: wrap; }
+.lali-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border-accent);
+  color: var(--text-1);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.lali-chip b { color: #fff; font-weight: 800; }
+.lali-chip .dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 10px var(--accent);
+}
+
+/* --- Secciones -------------------------------------------------------------------- */
+.lali-section {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 1rem; margin: 2.2rem 0 0.9rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, var(--accent-soft), transparent 70%) 1;
+}
+.lali-section h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--text-1);
+}
+.lali-section span { color: var(--text-2); font-size: 0.82rem; }
+
+/* --- Escudo (círculo con tinte de equipo) ------------------------------------------ */
+.lali-crest {
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  font-weight: 800; letter-spacing: 0.02em;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 10px 24px -16px rgba(0, 0, 0, 0.8);
+}
+.lali-crest img { animation: crest-in var(--d-slow) var(--ease-out) both; }
+@keyframes crest-in {
+  from { opacity: 0; transform: scale(0.6) rotate(-8deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+/* --- Escudo de fondo (marca de agua animada) --------------------------------- */
+.lali-crest-bg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.07;
+  filter: blur(2px) saturate(1.05);
+  -webkit-mask-image: radial-gradient(circle at center, black 35%, transparent 68%);
+  mask-image: radial-gradient(circle at center, black 35%, transparent 68%);
+  pointer-events: none;
+  user-select: none;
+  animation: crest-drift 26s ease-in-out infinite alternate;
+}
+@keyframes crest-drift {
+  from { transform: translateY(-52%) rotate(-4deg) scale(1); }
+  to { transform: translateY(-48%) rotate(5deg) scale(1.07); }
+}
+.lali-match .lali-crest-bg-hover { opacity: 0; transition: opacity var(--d-med) var(--ease-out); }
+.lali-match:hover .lali-crest-bg-hover { opacity: 0.08; }
+
+/* --- Chat del analista ------------------------------------------------------ */
+[data-testid="stChatMessage"] {
+  border: 1px solid var(--border-1);
+  border-radius: 18px;
+  padding: .85rem 1.1rem;
+  margin-bottom: .55rem;
+  background: linear-gradient(160deg, rgba(18, 28, 21, 0.62), rgba(9, 14, 10, 0.68));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: lali-in var(--d-med) var(--ease-out) both;
+}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+  border-color: var(--border-accent);
+  background: linear-gradient(160deg, rgba(163, 217, 158, 0.10), rgba(9, 14, 10, 0.68));
+}
+[data-testid="stChatMessageAvatarAssistant"] {
+  background: linear-gradient(145deg, #E4F9E5, var(--accent)) !important;
+  border-radius: 12px !important;
+}
+.lali-typing { display: inline-flex; gap: .35rem; align-items: center; padding: .3rem 0; }
+.lali-typing i {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+  animation: typing-bounce 1.2s var(--ease-io) infinite;
+}
+.lali-typing i:nth-child(2) { animation-delay: .15s; }
+.lali-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: .35; }
+  30% { transform: translateY(-5px); opacity: 1; }
+}
+
+/* --- Salidas de IA (diálogos de análisis y apuestas) ------------------------- */
+.ai-head {
+  display: flex; align-items: center; justify-content: center; gap: .7rem;
+  padding: .7rem .9rem; margin-bottom: .8rem;
+  border: 1px solid var(--border-accent); border-radius: 16px;
+  background: linear-gradient(160deg, rgba(163, 217, 158, 0.10), rgba(9, 14, 10, 0.5));
+  font-family: var(--font-display); font-weight: 700; text-transform: uppercase;
+  letter-spacing: .04em; color: var(--text-1);
+}
+[data-testid="stDialog"] .stMarkdown h2,
+[data-testid="stDialog"] .stMarkdown h3,
+[data-testid="stDialog"] .stMarkdown h4 {
+  color: var(--accent); font-family: var(--font-display); letter-spacing: .03em;
+}
+[data-testid="stDialog"] .stMarkdown strong { color: var(--text-1); }
+[data-testid="stDialog"] .stMarkdown li::marker { color: var(--accent); }
+
+/* --- Tarjetas ------------------------------------------------------------------------ */
+.lali-match {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-1);
+  border-radius: 18px;
+  padding: 1rem 1.1rem;
+  background: linear-gradient(160deg, rgba(18, 28, 21, 0.62), rgba(9, 14, 10, 0.68));
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: transform var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .lali-match:hover { transform: translateY(-2px); border-color: var(--border-accent); }
+}
+.lali-match:active { transform: scale(0.985); }
+.lali-match-team { min-width: 0; flex: 1; }
+.lali-match-team .lali-strong { overflow-wrap: anywhere; }
+
+/* --- Barras de probabilidad 1X2 ------------------------------------------------------- */
+.lali-prob { display: grid; gap: 0.4rem; margin-top: 0.6rem; }
+.lali-prob-row {
+  display: grid; grid-template-columns: 1.4rem 1fr 3.1rem;
+  align-items: center; gap: 0.55rem;
+  font-size: 0.78rem; color: var(--text-2);
+}
+.lali-prob-row b { text-align: right; color: var(--text-1); font-weight: 800; }
+.lali-track {
+  height: 8px; border-radius: 999px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+}
+.lali-track i { display: block; height: 100%; border-radius: 999px; }
+
+/* --- Barra tripartita H/E/A -------------------------------------------------------------- */
+.lali-tri { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,0.06); margin-top: 0.6rem; }
+.lali-tri i { display: block; height: 100%; }
+.lali-tri-labels { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-2); margin-top: 0.3rem; }
+.lali-tri-labels b { color: var(--text-1); font-weight: 800; }
+
+/* --- Forma V/E/D --------------------------------------------------------------------------- */
+.lali-form { display: inline-flex; gap: 0.28rem; }
+.lali-form span {
+  width: 20px; height: 20px; border-radius: 7px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.66rem; font-weight: 800; color: #06120a;
+}
+
+/* --- KV --------------------------------------------------------------------------------------- */
+.lali-kv { display: grid; gap: 0.35rem; margin-top: 0.7rem; }
+.lali-kv div {
+  display: flex; justify-content: space-between; gap: 1rem;
+  font-size: 0.82rem; color: var(--text-2);
+  border-bottom: 1px dashed var(--grid);
+  padding-bottom: 0.3rem;
+}
+.lali-kv b { color: var(--text-1); font-weight: 700; }
+
+/* --- Varios -------------------------------------------------------------------------------------- */
+.lali-badge {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.28rem 0.62rem; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.02em;
+}
+.lali-score {
+  font-family: var(--font-display);
+  font-size: 1.6rem; font-weight: 700; color: var(--text-1); letter-spacing: 0.02em;
+}
+.lali-muted { color: var(--text-2); }
+.lali-strong { color: var(--text-1); font-weight: 800; }
+
+/* --- Cabecera de partido ------------------------------------------------------------ */
+.lali-versus { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:1rem; position:relative; }
+.lali-versus-name {
+  font-family: var(--font-display); font-weight: 700; text-transform: uppercase;
+  font-size: clamp(1.05rem, 3vw, 2rem); color: var(--text-1); line-height: 1.05;
+}
+.lali-versus-date { text-align:center; color:var(--text-2); font-size:.82rem; }
+@media (max-width: 640px) {
+  .lali-versus { grid-template-columns: 1fr 1fr; }
+  .lali-versus-date { grid-column: 1 / -1; order: 3; }
+  .lali-versus .lali-crest { width: 52px !important; height: 52px !important; }
+}
+
+/* --- KPIs ----------------------------------------------------------------------------------------- */
+.lali-kpis { display: flex; gap: 0.7rem; flex-wrap: nowrap; }
+.lali-kpi {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  border: 1px solid var(--border-1);
+  background: linear-gradient(160deg, rgba(18, 28, 21, 0.62), rgba(9, 14, 10, 0.68));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: transform var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
+}
+.lali-kpi:hover { transform: translateY(-2px); border-color: var(--border-accent); }
+.lali-kpi .k { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-3); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lali-kpi b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--text-1);
+  margin-top: 0.25rem;
+}
+.lali-kpi small { color: var(--text-2); font-size: 0.72rem; display: block; margin-top: 0.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --- Barra inferior móvil ---------------------------------------------------- */
+.st-key-lali-mnav { display: none; }
+
+/* --- Píldoras de claves del partido ------------------------------------------------ */
+.lali-claves { display: flex; flex-wrap: wrap; gap: .5rem; margin: .1rem 0 .2rem; }
+.lali-clave-link { text-decoration: none; color: var(--accent); font-weight: 700; cursor: pointer;
+  transition: background var(--d-fast) var(--ease-out); }
+.lali-clave-link:hover { background: rgba(163, 217, 158, 0.16); }
+.lali-clave { border: 1px solid var(--border-accent); background: rgba(163, 217, 158, 0.07);
+  color: var(--text-1); border-radius: 999px; padding: .32rem .8rem; font-size: .78rem; line-height: 1.3; }
+
+/* --- Pie de marca ---------------------------------------------------------- */
+.lali-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  margin-top: 2.6rem; padding: .9rem .2rem 1.2rem; border-top: 1px solid var(--border-1);
+  font-size: .72rem; color: var(--text-3); letter-spacing: .04em; }
+.lali-footer b { color: var(--text-2); font-weight: 700; }
+
+/* --- Cinta V/E/D de la temporada ---------------------------------------------- */
+.lali-ribbon { display: flex; gap: 2px; align-items: stretch; margin: 0.5rem 0 0.1rem; }
+.lali-ribbon i { flex: 1 1 0; height: 10px; border-radius: 3px; min-width: 3px; opacity: 0.92; }
+
+/* --- Tabla con scroll horizontal y columnas fijas ------------------------------ */
+.lali-scroll { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border-1); }
+.lali-scroll table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 0.8rem; color: var(--text-2); }
+.lali-scroll th, .lali-scroll td { padding: 0.42rem 0.7rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lali-scroll thead th { font-size: 0.64rem; letter-spacing: 0.12em; text-transform: uppercase; color: #8A9B8F; background: #0D1510; }
+.lali-scroll tbody tr { border-top: 1px solid var(--border-1); }
+.lali-scroll tbody tr:hover { background: rgba(163, 217, 158, 0.04); }
+.lali-scroll .stk { position: sticky; left: 0; background: #0C120E; z-index: 1; text-align: center; min-width: 2.4rem; }
+.lali-scroll .stk2 { position: sticky; left: 2.4rem; background: #0C120E; z-index: 1; text-align: left; min-width: 10rem; }
+.lali-scroll .eq { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--text-1); }
+.lali-scroll .pts { color: var(--text-1); font-weight: 800; }
+
+/* --- Botones ----------------------------------------------------------------------------------------- */
+.stButton button { transition: transform var(--d-fast) var(--ease-out); }
+.stButton button:active { transform: scale(0.97); }
+
+/* --- Skeleton de carga (arranque en frío) -------------------------------------------------------------- */
+.lali-loading { padding: clamp(28px, 6vw, 64px) 20px; margin: 24px auto; max-width: 720px; text-align: center; }
+.lali-loading-card {
+  display: inline-flex; align-items: center; gap: 0.7rem;
+  padding: 0.8rem 1.2rem; border-radius: 18px;
+  border: 1px solid var(--border-accent);
+  background: var(--glass);
+  margin-bottom: 1.6rem;
+}
+.lali-loading-card .mark-img {
+  width: 38px; height: 38px; border-radius: 12px;
+  display: block; object-fit: cover;
+  animation: lali-breathe 2.2s var(--ease-io) infinite;
+}
+@keyframes lali-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+.lali-loading-card .name { font-weight: 800; font-size: 15px; color: var(--text-1); }
+.lali-loading-card .name span { color: var(--accent); }
+.lali-skel { border-radius: 14px; height: 14px; margin: 0.7rem auto; max-width: 460px;
+  background: linear-gradient(100deg, rgba(255,255,255,0.04) 40%, rgba(255,255,255,0.10) 50%, rgba(255,255,255,0.04) 60%);
+  background-size: 200% 100%;
+  animation: lali-shimmer 1.4s linear infinite;
+}
+.lali-skel.w60 { max-width: 300px; }
+.lali-skel.w40 { max-width: 200px; }
+@keyframes lali-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.lali-msgs { position: relative; height: 2.6em; margin-top: 1.1rem; }
+.lali-msg {
+  position: absolute; inset: 0;
+  color: var(--text-2); font-size: 0.92rem; line-height: 1.5;
+  opacity: 0;
+  animation: lali-msg 90s linear infinite both;
+}
+.lali-msg:nth-child(2) { animation-delay: 30s; }
+.lali-msg:nth-child(3) { animation-delay: 60s; }
+@keyframes lali-msg {
+  0% { opacity: 0; }
+  3% { opacity: 1; }
+  30% { opacity: 1; }
+  36% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+/* --- Móvil ------------------------------------------------------------------------------------------------ */
+@media (max-width: 640px) {
+  .stApp::before { display: none; }
+  .lali-hero { padding: 1.4rem 1.2rem; border-radius: 20px; }
+  .lali-hero h1 { font-size: clamp(1.65rem, 7.2vw, 2.4rem); overflow-wrap: anywhere; }
+  .lali-section { flex-direction: column; align-items: flex-start; gap: .25rem; }
+  .lali-section h3, .lali-section span { overflow-wrap: anywhere; }
+  .lali-chip { max-width: 100%; flex-wrap: wrap; }
+  .lali-match-header { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .lali-match-date { grid-column: 1 / -1; grid-row: 1; }
+  .lali-kv div { flex-wrap: wrap; gap: .3rem; }
+  .lali-topbar .lali-status span.lbl { display: none; }
+  .lali-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-testid="stMainBlockContainer"] { padding-bottom: 88px !important; }
+  .st-key-lali-mnav {
+    display: block;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 1001;
+    background: rgba(9, 14, 11, 0.92);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border-1);
+    padding: 0.2rem 0.4rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
+  }
+  .st-key-lali-mnav [data-testid="stHorizontalBlock"] { gap: 0.2rem; flex-wrap: nowrap; }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"] {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; padding: 0.3rem 0.1rem; border-radius: 10px;
+    font-size: 0.62rem; min-height: 44px;
+  }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"] p { margin: 0; font-size: 0.62rem; }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"][aria-current="page"] { color: var(--accent); }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"][aria-current="page"] svg { fill: var(--accent); }
+}
+
+/* --- Táctil: objetivos de al menos 36px --------------------------------------------------------------------- */
+@media (pointer: coarse) {
+  [data-testid="stButtonGroup"] button { min-height: 36px; }
+  [data-testid="stBaseButton-secondary"],
+  [data-testid="stBaseButton-primary"] { min-height: 38px; }
+}
+
+/* --- Tanda 2: micro-animaciones ------------------------------------------------------------ */
+@keyframes kpi-pop {
+  0% { transform: scale(0.55); opacity: 0; }
+  60% { transform: scale(1.07); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.lali-anim .lali-kpi b { animation: kpi-pop var(--d-med) var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--stagger) + 0.2s); }
+
+/* Hover en tarjetas: escudo escala y rota, pills de forma suben en escalonado */
+.lali-match .lali-crest img { transition: transform var(--d-fast) var(--ease-out); }
+.lali-match:hover .lali-crest img { animation: none; transform: scale(1.12) rotate(-4deg); }
+.lali-match .lali-form span { transition: transform var(--d-fast) var(--ease-out); }
+.lali-match:hover .lali-form span { transform: translateY(-2px); }
+.lali-match:hover .lali-form span:nth-child(2) { transition-delay: 45ms; }
+.lali-match:hover .lali-form span:nth-child(3) { transition-delay: 90ms; }
+.lali-match:hover .lali-form span:nth-child(4) { transition-delay: 135ms; }
+.lali-match:hover .lali-form span:nth-child(5) { transition-delay: 180ms; }
+
+/* Glow pulsante en el segmento ganador de la barra 1X2 */
+.lali-tri i.win { animation: tri-glow 1.8s ease-in-out infinite; }
+@keyframes tri-glow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.5); } }
+
+/* Entrada animada de los diálogos IA */
+[data-testid="stDialog"] > div { animation: dialog-in var(--d-med) var(--ease-out); }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+
+/* Historial: pulso verde una vez en acierto, fundido rojo tenue en fallo */
+@keyframes hist-win-pulse { 0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.45); } 100% { box-shadow: 0 0 0 18px rgba(74, 222, 128, 0); } }
+@keyframes hist-fail-fade { 0% { box-shadow: inset 0 0 60px rgba(248, 113, 113, 0.22); } 100% { box-shadow: inset 0 0 60px rgba(248, 113, 113, 0); } }
+.lali-in.hist-win { animation: lali-in var(--d-med) var(--ease-out) both, hist-win-pulse 1.4s ease-out 0.6s 1; }
+.lali-in.hist-fail { animation: lali-in var(--d-med) var(--ease-out) both, hist-fail-fade 1.6s ease-out 0.4s 1; }
+
+/* Selector de partido pegajoso bajo la topbar */
+.st-key-lali-pills {
+  position: sticky;
+  top: 112px;
+  z-index: 900;
+  background: rgba(9, 14, 11, 0.85);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  padding: 0.3rem 0;
+  margin: -0.3rem 0 0.2rem;
+}
+
+/* --- Movimiento reducido -------------------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .stApp::before { display: none; }
+  .lali-in, .lali-anim .lali-track i, .lali-anim .lali-tri i,
+  .lali-count, .lali-dot-ok, .lali-skel, .lali-msg,
+  .lali-crest img, .lali-crest-bg,
+  .lali-loading-card .mark-img,
+  .lali-anim .lali-kpi b, .lali-tri i.win,
+  [data-testid="stDialog"] > div, .lali-in.hist-win, .lali-in.hist-fail {
+    animation: none !important;
+  }
+  .lali-match, .stButton button { transition: none !important; }
+  .lali-msgs .lali-msg { display: none; }
+  .lali-msgs .lali-msg:first-child { display: block; opacity: 1; }
+}
