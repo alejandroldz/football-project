@@ -33,6 +33,7 @@ from common import (
     num,
     pct,
     section,
+    stream_out,
     short_date,
     team,
     topbar,
@@ -76,12 +77,13 @@ elif "match_center_pills" not in st.session_state:
     if qp in by_key:
         st.session_state["match_center_pills"] = by_key[qp]
 
-selected = st.pills(
-    "Partido",
-    labels,
-    key="match_center_pills",
-    label_visibility="collapsed",
-)
+with st.container(key="lali-pills"):
+    selected = st.pills(
+        "Partido",
+        labels,
+        key="match_center_pills",
+        label_visibility="collapsed",
+    )
 if not selected:
     selected = labels[0]
 item = options[selected]
@@ -317,7 +319,8 @@ section("Lectura del analista", "Informe táctico y estrategia de mercados")
 
 @st.dialog("Análisis táctico", icon=":material/insights:")
 def analysis_dialog() -> None:
-    if key not in st.session_state.analysis:
+    fresh = key not in st.session_state.analysis
+    if fresh:
         with st.spinner("El analista está preparando el informe…"):
             result, failure = analyze_match(local, visitante, fecha)
         if result:
@@ -332,12 +335,17 @@ def analysis_dialog() -> None:
         + crest(visitante, 30)
         + "</div>"
     )
-    st.markdown(st.session_state.analysis[key])
+    if fresh:
+        stream_out(st.session_state.analysis[key])
+        st.toast("Análisis listo", icon=":material/check_circle:")
+    else:
+        st.markdown(st.session_state.analysis[key])
 
 
 @st.dialog("Estrategia de apuestas", icon=":material/attach_money:")
 def bets_dialog() -> None:
-    if key not in st.session_state.bets:
+    fresh = key not in st.session_state.bets
+    if fresh:
         with st.spinner("Evaluando mercados…"):
             result, failure = bets_match(local, visitante, fecha)
         if result:
@@ -352,7 +360,11 @@ def bets_dialog() -> None:
         + crest(visitante, 30)
         + "</div>"
     )
-    st.markdown(st.session_state.bets[key])
+    if fresh:
+        stream_out(st.session_state.bets[key])
+        st.toast("Estrategia lista", icon=":material/check_circle:")
+    else:
+        st.markdown(st.session_state.bets[key])
 
 
 b1, b2 = st.columns(2)

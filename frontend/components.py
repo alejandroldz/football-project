@@ -8,6 +8,7 @@ través de `common.py`, que reexporta todo.
 from __future__ import annotations
 
 import html
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -99,6 +100,18 @@ def anim_cls(page: str) -> str:
 def mark_seen(page: str) -> None:
     """Marca la página como ya vista; llamar al final de cada página."""
     st.session_state.setdefault("_seen", set()).add(page)
+
+
+def stream_out(text: str) -> None:
+    """Escribe texto con efecto máquina de escribir (respuestas IA nuevas)."""
+
+    def gen():
+        step = 14
+        for i in range(0, len(text), step):
+            yield text[i : i + step]
+            time.sleep(0.014)
+
+    st.write_stream(gen())
 
 
 def _idx(i: int | None) -> str:
@@ -506,9 +519,12 @@ def tri_bar(
     values = [max(0.0, float(v or 0) * 100) for v in (local, empate, visitante)]
     total = sum(values) or 1.0
     shares = [v / total * 100 for v in values]
+    winner = values.index(max(values)) if any(values) else -1
     segments = "".join(
-        f'<i style="width:{share:.2f}%;background:{color};"></i>'
-        for share, color in zip(shares, (OUTCOME_COLORS["H"], OUTCOME_COLORS["D"], OUTCOME_COLORS["A"]))
+        f'<i class="{"win" if index == winner else ""}" style="width:{share:.2f}%;background:{color};"></i>'
+        for index, (share, color) in enumerate(
+            zip(shares, (OUTCOME_COLORS["H"], OUTCOME_COLORS["D"], OUTCOME_COLORS["A"]))
+        )
     )
     labels = "".join(
         f"<span>{label} <b>{value:.0f}%</b></span>"
