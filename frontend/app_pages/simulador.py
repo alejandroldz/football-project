@@ -17,6 +17,7 @@ from common import (
     _base,
     _render_chart,
     anim_cls,
+    chart_sim_boxplot,
     crest,
     error_banner,
     load_simulacion,
@@ -162,6 +163,10 @@ for i, f in enumerate(equipos, 1):
         f'{numero(t, "t")}{numero(ch, "c")}{numero(eu, "e")}{numero(de, "d")}</div>'
     )
 st.html('<div class="sm-table">' + "".join(filas) + "</div>")
+
+st.write("")
+section("Rango esperado", "La vela cubre del P25 al P75; los bigotes, del P5 al P95; el punto es la posición media")
+chart_sim_boxplot(equipos, height=max(420, 26 * total + 70))
 
 st.write("")
 section("Distribución de posiciones", "Probabilidad de cada puesto final")

@@ -101,6 +101,7 @@ from charts import (  # noqa: F401,E402
     chart_line,
     chart_probabilities,
     chart_race,
+    chart_sim_boxplot,
     chart_score_heatmap,
     chart_radar,
     chart_ranking,
