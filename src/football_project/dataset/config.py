@@ -8,6 +8,7 @@ load_dotenv()
 class DatasetConfig:
     ANIO_INICIO = int(os.getenv("ANIO_INICIO", "2014"))
     PROVEEDOR = os.getenv("DATASET_PROVIVER", "football_data")
+    RESULTS_PROVIDER = os.getenv("DATASET_RESULTS_PROVIDER", "fixture_download")
     OUTPUT_RAW = os.getenv("DATASET_OUTPUT_RAW", "data/raw/laliga.csv")
     OUTPUT_ELO = os.getenv("DATASET_OUTPUT_ELO", "data/raw/laliga_elo.csv")
     OUTPUT_FEATURES = os.getenv("DATASET_OUTPUT_FEATURES", "data/processed/laliga_features.csv")

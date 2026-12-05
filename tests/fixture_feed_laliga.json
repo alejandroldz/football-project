@@ -1,0 +1,50 @@
+[
+ {
+  "MatchNumber": 1,
+  "RoundNumber": 1,
+  "DateUtc": "2026-08-15 17:30:00Z",
+  "Location": "Mendizorroza",
+  "HomeTeam": "Deportivo Alavés",
+  "AwayTeam": "Getafe CF",
+  "Group": null,
+  "HomeTeamScore": 3,
+  "AwayTeamScore": 0,
+  "Winner": "Deportivo Alavés"
+ },
+ {
+  "MatchNumber": 9,
+  "RoundNumber": 1,
+  "DateUtc": "2026-08-15 19:30:00Z",
+  "Location": "Ramón Sánchez-Pizjuán",
+  "HomeTeam": "Sevilla FC",
+  "AwayTeam": "Rayo Vallecano",
+  "Group": null,
+  "HomeTeamScore": 2,
+  "AwayTeamScore": 1,
+  "Winner": "Sevilla FC"
+ },
+ {
+  "MatchNumber": 7,
+  "RoundNumber": 1,
+  "DateUtc": "2026-08-16 15:00:00Z",
+  "Location": "El Sardinero",
+  "HomeTeam": "R. Racing Club",
+  "AwayTeam": "Villarreal CF",
+  "Group": null,
+  "HomeTeamScore": 2,
+  "AwayTeamScore": 2,
+  "Winner": "Draw"
+ },
+ {
+  "MatchNumber": 78,
+  "RoundNumber": 8,
+  "DateUtc": "2026-12-09 19:00:00Z",
+  "Location": "Estadio de Vallecas",
+  "HomeTeam": "Rayo Vallecano",
+  "AwayTeam": "Athletic Club",
+  "Group": null,
+  "HomeTeamScore": null,
+  "AwayTeamScore": null,
+  "Winner": ""
+ }
+]
