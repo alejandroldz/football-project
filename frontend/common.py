@@ -83,6 +83,7 @@ from components import (  # noqa: F401,E402
     signed,
     stream_out,
     team,
+    team_extras,
     team_code,
     thousands,
     topbar,

@@ -548,6 +548,42 @@ def tri_bar(
     return f'<div class="lali-tri">{segments}</div><div class="lali-tri-labels">{labels}</div>'
 
 
+def team_extras(historial: list[dict] | None) -> dict:
+    """Números extra de la temporada calculados del historial partido a partido.
+
+    Porterías a cero, xG por partido en casa y fuera, mejor racha de
+    victorias y racha actual sin perder.
+    """
+    partidos = historial or []
+    extras = {
+        "porterias_cero": 0,
+        "partidos": len(partidos),
+        "xg_casa": None,
+        "xg_fuera": None,
+        "mejor_racha_victorias": 0,
+        "sin_perder": 0,
+    }
+    if not partidos:
+        return extras
+    xg_casa = [float(p["xg_favor"]) for p in partidos if p.get("condicion") == "Local" and p.get("xg_favor") is not None]
+    xg_fuera = [float(p["xg_favor"]) for p in partidos if p.get("condicion") == "Visitante" and p.get("xg_favor") is not None]
+    extras["porterias_cero"] = sum(1 for p in partidos if p.get("goles_contra") == 0)
+    extras["xg_casa"] = sum(xg_casa) / len(xg_casa) if xg_casa else None
+    extras["xg_fuera"] = sum(xg_fuera) / len(xg_fuera) if xg_fuera else None
+    racha = mejor = 0
+    for p in partidos:
+        racha = racha + 1 if p.get("resultado") == "V" else 0
+        mejor = max(mejor, racha)
+    extras["mejor_racha_victorias"] = mejor
+    sin_perder = 0
+    for p in reversed(partidos):
+        if p.get("resultado") == "D":
+            break
+        sin_perder += 1
+    extras["sin_perder"] = sin_perder
+    return extras
+
+
 def claves_partido(item: dict, local_profile: dict | None, visitante_profile: dict | None) -> list[str]:
     """Píldoras de contexto del partido generadas por reglas (sin LLM).
 
