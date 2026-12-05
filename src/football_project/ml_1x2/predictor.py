@@ -52,10 +52,10 @@ class Predictor:
 def cargar_predictor(datos) -> Predictor:
     """Construye el predictor 1X2 con los modelos y el historial de `datos`."""
     sin_cuotas = None
-    repo = datos.modelos(MODELO_1X2_SIN_CUOTAS)
+    repo = datos.modelo(MODELO_1X2_SIN_CUOTAS)
     if repo.exists():
         try:
             sin_cuotas = MatchPredictor(repo)
         except Exception as error:
             logger.warning("Modelo sin cuotas no disponible, se omite: %s", error)
-    return Predictor(MatchPredictor(datos.modelos(MODELO_1X2)), datos.historial, sin_cuotas)
+    return Predictor(MatchPredictor(datos.modelo(MODELO_1X2)), datos.historial, sin_cuotas)

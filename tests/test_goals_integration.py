@@ -134,7 +134,7 @@ def test_predict_cli(monkeypatch, prediccion_goles):
             return pd.DataFrame({"a": [1]})
 
     monkeypatch.setattr(predict, "cargar_predictor", lambda modelos: FakePredictor())
-    monkeypatch.setattr(predict, "create_datos", lambda: SimpleNamespace(proximos=FakeRepo(), modelos=None))
+    monkeypatch.setattr(predict, "create_datos", lambda: SimpleNamespace(proximos=FakeRepo(), modelo=None))
     monkeypatch.setattr(sys, "argv", ["predict", "--limit", "1"])
     predict.run()
 

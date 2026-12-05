@@ -13,9 +13,7 @@ from tests.fakes import proveedores
 from football_project.repositories.datos import Datos
 from football_project.repositories.factory import create_medio
 from football_project.repositories.modelos import CARPETAS
-from football_project.repositories.stores.local import LocalStore
-from football_project.repositories.stores.memory import MemoryStore
-from football_project.repositories.stores.r2 import R2Store
+from football_project.repositories import ficheros, objetos_r2
 from tests.fakes import FakeR2
 
 REAL = pd.read_csv("data/raw/laliga.csv").tail(1500).reset_index(drop=True)
@@ -46,7 +44,7 @@ def _medios(tmp_path):
     return {
         "carpeta": lambda: create_medio("csv", root=tmp_path),
         "r2": lambda: create_medio("r2", client=FakeR2()),
-        "memoria": lambda: create_medio("memory", memoria=MemoryStore()),
+        "memoria": lambda: create_medio("memory"),
     }
 
 
@@ -68,7 +66,7 @@ def _datos(medio):
         proximos=medio.proximos("data/next/next_matches.csv"),
         estado=medio.estado("data"),
         historial=medio.historial("data/history/predictions.csv"),
-        modelos=lambda carpeta: _SinModelo(),
+        modelo=lambda carpeta: _SinModelo(),
     )
 
 
@@ -189,24 +187,38 @@ def test_reglas_del_historial_en_todos_los_almacenes(medio):
 def test_escritura_local_cambia_el_sello_y_no_deja_restos(tmp_path):
     import os
 
-    almacen = LocalStore(tmp_path)
-    almacen.write("data/a.csv", b"uno")
-    antes = almacen.stamp("data/a.csv")
-    os.utime(tmp_path / "data/a.csv", ns=(1, 1))
-    almacen.write("data/a.csv", b"dos")  # mismo tamaño
-    os.utime(tmp_path / "data/a.csv", ns=(1, 1))  # mismo mtime
-    assert almacen.stamp("data/a.csv") != antes
-    assert [p.name for p in (tmp_path / "data").iterdir()] == ["a.csv"]
+    ruta = tmp_path / "data/a.csv"
+    ficheros.escribir(ruta, b"uno")
+    antes = ficheros.sello(ruta)
+    os.utime(ruta, ns=(1, 1))
+    ficheros.escribir(ruta, b"dos")  # mismo tamaño
+    os.utime(ruta, ns=(1, 1))  # mismo mtime
+    assert ficheros.sello(ruta) != antes
+    assert [p.name for p in ruta.parent.iterdir()] == ["a.csv"]
 
 
-def test_sello_por_etag_en_r2_y_memoria():
-    for almacen in (R2Store(FakeR2()), MemoryStore()):
-        assert almacen.stamp("k") is None
-        almacen.write("k", b"uno")
-        primero = almacen.stamp("k")
-        almacen.write("k", b"dos")
-        assert almacen.stamp("k") != primero
-        assert almacen.read("k") == b"dos"
+def test_sello_por_etag_en_r2():
+    client = FakeR2()
+    assert objetos_r2.sello(client, "k") is None
+    objetos_r2.escribir(client, "k", b"uno")
+    primero = objetos_r2.sello(client, "k")
+    objetos_r2.escribir(client, "k", b"dos")
+    assert objetos_r2.sello(client, "k") != primero
+    assert objetos_r2.leer(client, "k") == b"dos"
+
+
+def test_mismo_formato_publicado_en_carpeta_y_r2(tmp_path):
+    """Las rutas y los bytes publicados no dependen del medio."""
+    client = FakeR2()
+    carpeta, r2 = create_medio("csv", root=tmp_path), create_medio("r2", client=client)
+    for medio_ in (carpeta, r2):
+        medio_.partidos("data/raw/laliga.csv").save(REAL.head(3))
+        medio_.estado("data").write("ultima", "x")
+        medio_.modelo("models").save({"x": 1}, {"name": "n"})
+    assert (tmp_path / "data/raw/laliga.csv").read_bytes() == objetos_r2.leer(client, "data/raw/laliga.csv")
+    assert (tmp_path / "data/ultima").read_bytes() == objetos_r2.leer(client, "data/ultima")
+    assert (tmp_path / "models/manifest.json").read_bytes() == objetos_r2.leer(client, "models/manifest.json")
+    assert sorted(client.objects) == ["data/raw/laliga.csv", "data/ultima", "models/manifest.json", "models/model.joblib"]
 
 
 def test_r2_repository_real_con_cliente_s3_simulado(monkeypatch):
@@ -215,7 +227,7 @@ def test_r2_repository_real_con_cliente_s3_simulado(monkeypatch):
     import boto3
     from botocore.exceptions import ClientError
 
-    from football_project.repositories.stores.r2_client import R2Client
+    from football_project.repositories.r2_client import R2Client
 
     class S3:
         def __init__(self):
@@ -241,12 +253,12 @@ def test_r2_repository_real_con_cliente_s3_simulado(monkeypatch):
         monkeypatch.setenv(nombre, "x")
     monkeypatch.setenv("R2_BUCKET", "b")
     monkeypatch.setattr(boto3, "client", lambda *a, **k: s3)
-    almacen = R2Store(R2Client(prefix="v1/"))
-    almacen.write("data/a.csv", b"uno")
-    almacen.write("data/a.csv", b"dos")
-    assert almacen.read("data/a.csv") == b"dos"
+    client = R2Client(prefix="v1/")
+    objetos_r2.escribir(client, "data/a.csv", b"uno")
+    objetos_r2.escribir(client, "data/a.csv", b"dos")
+    assert objetos_r2.leer(client, "data/a.csv") == b"dos"
     assert list(s3.objetos) == ["v1/data/a.csv"]
-    assert almacen.read("data/otro.csv") is None
+    assert objetos_r2.leer(client, "data/otro.csv") is None
 
 
 def test_contrato_de_modelos_en_todos_los_almacenes(medio):
@@ -262,20 +274,58 @@ def test_contrato_de_modelos_en_todos_los_almacenes(medio):
         antes = repo.stamp()
         assert repo.exists()
         assert repo.load() == ({"x": 1}, {"name": "n"})
-        assert repo.artifact == f"{CARPETAS[modelo]}/model.joblib"
         repo.save({"x": list(range(500))}, {"name": "n"})
         assert repo.stamp() != antes
+
+
+def _abridor(medio):
+    """Abre cada modelo por id, siempre el mismo repositorio (como hace create_datos)."""
+    abiertos = {}
+    return lambda id: abiertos.setdefault(id, medio.modelo(CARPETAS[id]))
 
 
 def test_entrenar_guardar_y_predecir_en_todos_los_almacenes(medio, goles_entrenado, partidos_goles):
     """El mismo modelo entrenado se guarda y se carga igual en carpeta, R2 y memoria."""
     from football_project.ml_goals.predictor import cargar_predictor
 
+    abrir = _abridor(medio)
     resultados, _ = goles_entrenado
     from football_project.ml_goals.trainers.goals_trainer import GoalsTrainer
 
-    GoalsTrainer("goles", "1").save_bundle(resultados, medio.modelo(CARPETAS["goals"]))
-    predictor = cargar_predictor(lambda modelo: medio.modelo(CARPETAS[modelo]))
+    GoalsTrainer("goles", "1").save_bundle(resultados, abrir("goals"))
+    predictor = cargar_predictor(lambda modelo: abrir(modelo))
     fila = partidos_goles.iloc[0]
-    esperado = cargar_predictor(lambda modelo: goles_entrenado[1] if modelo == "goals" else medio.modelo(CARPETAS[modelo])).predict(fila)
+    esperado = cargar_predictor(lambda modelo: goles_entrenado[1] if modelo == "goals" else abrir(modelo)).predict(fila)
     assert predictor.predict(fila) == esperado
+
+
+def test_las_quince_clases_implementan_todos_los_metodos_de_su_interfaz(tmp_path):
+    from football_project.repositories import folder, memory, r2
+    from football_project.repositories.interfaces.match_repository import MatchRepository
+    from football_project.repositories.interfaces.model_repository import ModelRepository
+    from football_project.repositories.interfaces.next_matches_repository import NextMatchesRepository
+    from football_project.repositories.interfaces.prediction_history_repository import PredictionHistoryRepository
+    from football_project.repositories.interfaces.state_repository import StateRepository
+
+    interfaces = {
+        "MatchRepository": MatchRepository, "NextMatchesRepository": NextMatchesRepository,
+        "PredictionHistoryRepository": PredictionHistoryRepository,
+        "StateRepository": StateRepository, "ModelRepository": ModelRepository,
+    }
+    clases = 0
+    for modulo in (folder, r2, memory):
+        for nombre, interfaz in interfaces.items():
+            clase = next(c for n, c in vars(modulo).items() if n.endswith(nombre) and isinstance(c, type) and c.__module__ == modulo.__name__)
+            assert interfaz in clase.__bases__, nombre
+            metodos = [m for m, v in vars(interfaz).items() if callable(v) and not m.startswith("_")]
+            assert metodos
+            for metodo in metodos:  # un Protocol no obliga: ninguna clase puede quedarse con el método vacío de la interfaz
+                assert getattr(clase, metodo) is not getattr(interfaz, metodo), (clase, metodo)
+            clases += 1
+    assert clases == 15
+
+
+def test_el_archivo_de_carpeta_es_legible_y_no_deja_temporales(tmp_path):
+    ficheros.escribir(tmp_path / "a" / "x.csv", b"1")
+    assert (tmp_path / "a" / "x.csv").stat().st_mode & 0o777 == 0o644
+    assert [p.name for p in (tmp_path / "a").iterdir()] == ["x.csv"]

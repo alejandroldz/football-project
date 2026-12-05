@@ -3,37 +3,30 @@ import hashlib
 import io
 from pathlib import Path
 
-from football_project.repositories.base.next_matches_repository import (
-    BaseNextMatchesRepository,
+from football_project.repositories.folder import (
+    FolderMatchRepository,
+    FolderModelRepository,
+    FolderNextMatchesRepository,
+    FolderPredictionHistoryRepository,
+    FolderStateRepository,
 )
-from football_project.repositories.base.prediction_history_repository import (
-    BasePredictionHistoryRepository,
-)
-from football_project.repositories.base.match_repository import BaseMatchRepository
-from football_project.repositories.base.model_repository import (
-    BaseModelRepository,
-)
-from football_project.repositories.base.state_repository import (
-    BaseStateRepository,
-)
-from football_project.repositories.stores.local import LocalStore
 
 
 def match_repo(path):
     path = Path(path)
-    return BaseMatchRepository(LocalStore(path.parent), path.name)
+    return FolderMatchRepository(path.name, path.parent)
 
 
 def next_repo(folder):
-    return BaseNextMatchesRepository(LocalStore(folder), "next_matches.csv")
+    return FolderNextMatchesRepository("next_matches.csv", folder)
 
 
 def history_repo(folder, **kwargs):
-    return BasePredictionHistoryRepository(LocalStore(folder), "predictions.csv", **kwargs)
+    return FolderPredictionHistoryRepository("predictions.csv", folder, **kwargs)
 
 
 def model_repo(folder, prefix="m"):
-    return BaseModelRepository(LocalStore(folder), prefix)
+    return FolderModelRepository(prefix, folder)
 
 
 def datos_modelos(folder, historial=None):
@@ -41,11 +34,11 @@ def datos_modelos(folder, historial=None):
     from types import SimpleNamespace
 
     prefijos = {"1x2": ".", "1x2/sin_cuotas": "sin_cuotas"}
-    return SimpleNamespace(modelos=lambda modelo: model_repo(folder, prefijos[modelo]), historial=historial)
+    return SimpleNamespace(modelo=lambda modelo: model_repo(folder, prefijos[modelo]), historial=historial)
 
 
 def state_repo(folder):
-    return BaseStateRepository(LocalStore(folder), ".")
+    return FolderStateRepository(".", folder)
 
 
 class FakeR2:

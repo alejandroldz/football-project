@@ -22,4 +22,4 @@ class Datos:
     proximos: NextMatchesRepository
     estado: StateRepository
     historial: PredictionHistoryRepository
-    modelos: Callable[[str], ModelRepository]
+    modelo: Callable[[str], ModelRepository]
