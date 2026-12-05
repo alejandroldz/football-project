@@ -227,12 +227,11 @@ football-project/
 │   ├── metrics.py
 │   ├── validate.py
 │   ├── dataset/
-│   │   ├── client.py
 │   │   ├── config.py
 │   │   ├── factory.py
 │   │   ├── main.py
 │   │   ├── descargar_laliga.py
-│   │   ├── descargar_completo.py
+│   │   ├── esquema.py        (columnas, tipos y reglas comunes)
 │   │   ├── devig.py
 │   │   ├── interfaces/match_data_provider.py
 │   │   ├── providers/football_data.py
@@ -242,6 +241,7 @@ football-project/
 │   │   └── scripts/{elo.py,equipos.py,metricas_acumuladas.py}
 │   ├── next_matches/        (calendario y cuotas de próximos partidos)
 │   ├── deployment/{service.py,update.py,maintenance.py}
+│   ├── composicion.py       (proveedores de cada ejecución)
 │   ├── pipeline.py
 │   ├── repositories/
 │   │   ├── config.py
@@ -425,7 +425,7 @@ Cada repositorio R2 lee y escribe sus propios archivos en el bucket. El pipeline
 - Render detiene la instancia tras 15 minutos sin peticiones. El monitor reduce las pausas por inactividad, aunque todavía puede haber reinicios. R2 conserva el estado entre arranques. [Render Free](https://render.com/docs/free)
 - Una instancia activa durante un mes de 31 días consume 744 de las 750 horas gratuitas del workspace. Los demás servicios gratuitos del mismo workspace también cuentan para esa cuota. [Cuota mensual](https://render.com/docs/free#monthly-usage-limits)
 - Streamlit, FastAPI y el pipeline comparten los 512 MB del servicio gratuito. Por eso la actualización ligera para la API mientras trabaja y la completa para toda la web. Detalle en [Decisiones de diseño](#decisiones-de-diseño). [Recursos del plan gratuito](https://render.com/articles/from-side-project-to-production-scaling-your-first-app)
-- Las versiones viejas de R2 no se borran solas.
+- Las versiones viejas de R2 no se borran solas. Hay que crear en Cloudflare una regla de ciclo de vida que borre los objetos del prefijo `football/versions/` a los 30 días (R2, Settings del bucket, Object lifecycle rules). Esa regla no está en el código: la configura el dueño del bucket.
 
 ## Decisiones de diseño
 
@@ -447,6 +447,7 @@ Streamlit, FastAPI y el trabajo de actualización juntos no caben. En una medici
 - La ligera hace antes una comprobación barata. Si no hay resultados nuevos, no copia nada ni para la API.
 - Si los hay, para solo la API mientras trabaja. Streamlit sigue vivo y la API vuelve al terminar.
 - La completa, que reentrena y es más pesada, para también la web y muestra la página de mantenimiento.
+- En una ejecución ligera real con los datos de producción, el proceso de actualización llegó a unos 376 MB. Con la API parada y Streamlit en unos 56 MB cabe en los 512 MB.
 - Los hilos de cálculo se limitan a uno (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`) y se devuelve la memoria al sistema tras recalcular las features.
 
 ### Ligera cada 30 minutos y completa cada semana
@@ -476,7 +477,7 @@ Entre completas, un partido nuevo no tiene xG, tiros ni córners, así que las f
 | 1X2 sin cuotas | 0,9236 | 0,9299 |
 | Goles (más de 2,5) | 0,6386 | 0,6412 |
 
-Es un empeoramiento de unos 0,006 de log-loss en el 1X2 (antes se estimó en 0,005) y de 0,003 en goles, y las predicciones se mueven menos de 0,5 puntos porcentuales. El pronóstico cambia en un 1 o 2 % de los partidos. Dos matices: los modelos ya habían visto esos partidos al entrenar, así que los valores absolutos son optimistas (la diferencia entre variantes sí es válida), y no se probó la variante con cuotas. Este backtest no está en el repositorio.
+Es un empeoramiento de unos 0,006 de log-loss en el 1X2 y de 0,003 en goles, y las predicciones se mueven menos de 0,5 puntos porcentuales. El pronóstico cambia en un 1 o 2 % de los partidos. Dos matices: los modelos ya habían visto esos partidos al entrenar, así que los valores absolutos son optimistas (la diferencia entre variantes sí es válida), y no se probó la variante con cuotas. Este backtest no está en el repositorio.
 
 ### Limitaciones conocidas
 
@@ -486,7 +487,8 @@ Es un empeoramiento de unos 0,006 de log-loss en el 1X2 (antes se estimó en 0,0
 - Si football-data.org y Fixture Download fallan, la ligera lo registra y no actualiza hasta el siguiente ciclo.
 - El plan gratis de football-data.org tiene retraso (menos de 24 h en la prueba) y un límite de 10 llamadas por minuto.
 - Un partido que llega por la ligera con un marcador distinto al guardado no lo cambia. Solo la completa corrige marcadores.
-- Las versiones antiguas de R2 no se borran solas.
+- Las versiones antiguas de R2 no se borran solas. Falta la regla de ciclo de vida de 30 días en Cloudflare (ver [Límites del plan gratuito](#límites-del-plan-gratuito)).
+- Pendiente: unificar la configuración en un único `Settings.from_env`. Hoy hay tres clases de configuración (datos, repositorios y modelo de lenguaje) que leen el entorno al importar.
 
 ## Qué haré en el Proyecto III
 
