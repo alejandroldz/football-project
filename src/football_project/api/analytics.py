@@ -540,14 +540,16 @@ def team_profile(df: pd.DataFrame, equipo: str, temporada: str, ultimos: int = 1
         }
 
     # Radar normalizado frente a la media de la liga
+    # Sin datos para un eje no se inventa un 0: el eje se omite del radar y
+    # las cotas y la media de liga solo cuentan a los equipos con dato.
     league_stats = {
         team: {
-            "ataque": values["goles_favor"] / values["partidos"] if values["partidos"] else 0,
-            "defensa": values["goles_contra"] / values["partidos"] if values["partidos"] else 0,
-            "xg": _mean(values["xg_favor"]) or 0,
-            "xga": _mean(values["xg_contra"]) or 0,
-            "tiros": _mean(values["tiros_favor"]) or 0,
-            "elo": values["elo"] if values["elo"] is not None else 1500,
+            "ataque": values["goles_favor"] / values["partidos"] if values["partidos"] else None,
+            "defensa": values["goles_contra"] / values["partidos"] if values["partidos"] else None,
+            "xg": _mean(values["xg_favor"]),
+            "xga": _mean(values["xg_contra"]),
+            "tiros": _mean(values["tiros_favor"]),
+            "elo": values["elo"],
         }
         for team, values in stats.items()
     }
@@ -559,18 +561,26 @@ def team_profile(df: pd.DataFrame, equipo: str, temporada: str, ultimos: int = 1
         ("tiros", "Tiros a puerta", False),
         ("elo", "Elo", False),
     ]
-
     raw_team = league_stats[equipo]
-    raw_league = {
-        key: float(np.mean([entry[key] for entry in league_stats.values()]))
-        for key in raw_team
-    }
+    available = [
+        (key, label, invert)
+        for key, label, invert in labels
+        if raw_team[key] is not None and not pd.isna(raw_team[key])
+    ]
+
+    def league_values(key: str) -> list[float]:
+        return [
+            entry[key]
+            for entry in league_stats.values()
+            if entry[key] is not None and not pd.isna(entry[key])
+        ]
+
     bounds = {
-        key: (
-            min(entry[key] for entry in league_stats.values()),
-            max(entry[key] for entry in league_stats.values()),
-        )
-        for key in raw_team
+        key: (min(league_values(key)), max(league_values(key)))
+        for key, _, _ in available
+    }
+    raw_league = {
+        key: float(np.mean(league_values(key))) for key, _, _ in available
     }
 
     def normalize(key: str, value: float, invert: bool) -> float:
@@ -581,9 +591,9 @@ def team_profile(df: pd.DataFrame, equipo: str, temporada: str, ultimos: int = 1
         return round(100 - score if invert else score, 1)
 
     radar = {
-        "etiquetas": [label for _, label, _ in labels],
-        "equipo": [normalize(key, raw_team[key], invert) for key, _, invert in labels],
-        "liga": [normalize(key, raw_league[key], invert) for key, _, invert in labels],
+        "etiquetas": [label for _, label, _ in available],
+        "equipo": [normalize(key, raw_team[key], invert) for key, _, invert in available],
+        "liga": [normalize(key, raw_league[key], invert) for key, _, invert in available],
     }
 
     recent = history[-ultimos:] if ultimos else history
