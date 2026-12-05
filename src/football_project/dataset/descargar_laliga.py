@@ -1,58 +1,123 @@
+import logging
 from pathlib import Path
 
 import pandas as pd
 
 from football_project.dataset.client import DatasetClient
 from football_project.dataset.config import DatasetConfig
+from football_project.dataset.factory import create_results_provider
+from football_project.dataset.providers.football_data import ENTERAS
 from football_project.repositories.factory import create_repository
 from football_project.dataset.scripts.equipos import normalizar_equipo
 
+log = logging.getLogger(__name__)
+
 OUTPUT_FILE = Path(DatasetConfig.OUTPUT_RAW)
 
-COLUMNAS_NUMERICAS_INT = [
-    "FTHG", "FTAG", "HTHG", "HTAG",
-    "HS", "AS", "HST", "AST",
-    "HF", "AF", "HC", "AC",
-    "HY", "AY", "HR", "AR",
-]
+CLAVES = ["fecha_partido", "equipo_local", "equipo_visitante"]
+MARCADOR = ["goles_local", "goles_visitante"]
 
-COLUMNAS_RENOMBRAR = {
-    "Date": "fecha_partido",
-    "Time": "hora_inicio",
-    "HomeTeam": "equipo_local",
-    "AwayTeam": "equipo_visitante",
-    "FTHG": "goles_local",
-    "FTAG": "goles_visitante",
-    "FTR": "resultado_final",
-    "HTHG": "goles_local_descanso",
-    "HTAG": "goles_visitante_descanso",
-    "HTR": "resultado_descanso",
-    "HxG": "goles_esperados_local",
-    "AxG": "goles_esperados_visitante",
-    "HS": "tiros_local",
-    "AS": "tiros_visitante",
-    "HST": "tiros_a_puerta_local",
-    "AST": "tiros_a_puerta_visitante",
-    "HF": "faltas_cometidas_local",
-    "AF": "faltas_cometidas_visitante",
-    "HC": "corners_local",
-    "AC": "corners_visitante",
-    "HY": "tarjetas_amarillas_local",
-    "AY": "tarjetas_amarillas_visitante",
-    "HR": "tarjetas_rojas_local",
-    "AR": "tarjetas_rojas_visitante",
-    "B365H": "cuota_local",
-    "B365D": "cuota_empate",
-    "B365A": "cuota_visitante",
-}
+
+def combinar(
+    existente: pd.DataFrame,
+    nuevos: pd.DataFrame,
+    sobrescribir_marcador: bool = False,
+) -> tuple[pd.DataFrame, bool]:
+    """Combina el histórico con partidos de otra fuente. Devuelve (df, hubo_cambios).
+
+    - Un partido nuevo (fecha + equipos no vistos) se añade.
+    - Un partido existente solo rellena las columnas que están vacías.
+    - Si el marcador ya guardado difiere: con sobrescribir_marcador=True
+      prevalece el nuevo (fuente de referencia) y se registra; si no, se
+      conserva el guardado.
+    """
+    existente = existente.copy()
+    nuevos = nuevos.copy()
+    existente["fecha_partido"] = pd.to_datetime(existente["fecha_partido"])
+    nuevos["fecha_partido"] = pd.to_datetime(nuevos["fecha_partido"])
+    nuevos = nuevos.drop_duplicates(CLAVES)
+
+    for columna in nuevos.columns:
+        if columna not in existente.columns:
+            existente[columna] = pd.NA
+
+    indice = {
+        clave: i
+        for i, clave in enumerate(existente[CLAVES].itertuples(index=False, name=None))
+    }
+
+    cambios = False
+    filas_nuevas = []
+    for fila in nuevos.itertuples(index=False):
+        clave = (fila.fecha_partido, fila.equipo_local, fila.equipo_visitante)
+        i = indice.get(clave)
+        if i is None:
+            filas_nuevas.append(fila)
+            cambios = True
+            continue
+
+        # El marcador se trata como una unidad: los dos goles a la vez.
+        if all(columna in nuevos.columns for columna in MARCADOR):
+            nuevo = [getattr(fila, columna) for columna in MARCADOR]
+            guardado = [existente.at[i, columna] for columna in MARCADOR]
+            if not any(pd.isna(g) for g in nuevo):
+                nuevo = [int(g) for g in nuevo]
+                if any(pd.isna(g) for g in guardado):
+                    existente.at[i, MARCADOR[0]], existente.at[i, MARCADOR[1]] = nuevo
+                    cambios = True
+                elif [int(g) for g in guardado] != nuevo:
+                    mensaje = (
+                        f"{clave[0].date()} {clave[1]}-{clave[2]}: "
+                        f"{int(guardado[0])}-{int(guardado[1])} -> {nuevo[0]}-{nuevo[1]}"
+                    )
+                    if sobrescribir_marcador:
+                        log.info("Marcador corregido %s", mensaje)
+                        existente.at[i, MARCADOR[0]], existente.at[i, MARCADOR[1]] = nuevo
+                        cambios = True
+                    else:
+                        log.warning("Marcador distinto %s; se conserva el guardado", mensaje)
+
+        for columna, valor in zip(nuevos.columns, fila):
+            if columna in CLAVES or columna in MARCADOR or pd.isna(valor):
+                continue
+            if pd.isna(existente.at[i, columna]):
+                existente.at[i, columna] = valor
+                cambios = True
+
+    if filas_nuevas:
+        anadidos = pd.DataFrame(filas_nuevas, columns=nuevos.columns)
+        existente = pd.concat([existente, anadidos], ignore_index=True)
+
+    existente = existente.sort_values(CLAVES).reset_index(drop=True)
+    return existente, cambios
+
+
+def _fijar_tipos(df: pd.DataFrame) -> pd.DataFrame:
+    for columna in ENTERAS:
+        if columna in df.columns:
+            df[columna] = df[columna].astype("Int64")
+    return df
+
+
+def _leer_existente() -> pd.DataFrame | None:
+    try:
+        df = create_repository(path=OUTPUT_FILE).get_all()
+    except FileNotFoundError:
+        return None
+    df["fecha_partido"] = pd.to_datetime(df["fecha_partido"])
+    if "equipo_local" in df.columns:
+        df["equipo_local"] = df["equipo_local"].map(normalizar_equipo)
+    if "equipo_visitante" in df.columns:
+        df["equipo_visitante"] = df["equipo_visitante"].map(normalizar_equipo)
+    return df
 
 
 def descargar_dataset(client: DatasetClient | None = None, incremental: bool | None = None) -> tuple[pd.DataFrame, bool]:
-    """Descarga el dataset crudo de partidos usando el proveedor configurado.
+    """Descarga partidos del proveedor completo (football-data) y los combina
+    con el histórico. Los providers ya devuelven el esquema canónico.
 
-    No calcula Elo ni métricas: solo devuelve el DataFrame crudo con todas las columnas.
-
-    Devuelve (df, hubo_cambios). hubo_cambios es True solo si se añadieron partidos nuevos.
+    En incremental solo se pide la temporada actual: las anteriores no cambian.
+    Devuelve (df, hubo_cambios).
     """
     if client is None:
         client = DatasetClient()
@@ -63,57 +128,20 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     fecha_hoy = pd.Timestamp(pd.Timestamp.now().date())
     anio_actual = fecha_hoy.year if fecha_hoy.month >= 8 else fecha_hoy.year - 1
 
-    df_existente = None
-    fecha_corte = None
-
-    if incremental:
-        try:
-            df_existente = create_repository(path=OUTPUT_FILE).get_all()
-        except FileNotFoundError:
-            pass
-
-    if df_existente is not None:
-        df_existente["fecha_partido"] = pd.to_datetime(df_existente["fecha_partido"])
-        # Normalizar nombres para consistencia con el proveedor (que ya normaliza).
-        if "equipo_local" in df_existente.columns:
-            df_existente["equipo_local"] = df_existente["equipo_local"].map(normalizar_equipo)
-        if "equipo_visitante" in df_existente.columns:
-            df_existente["equipo_visitante"] = df_existente["equipo_visitante"].map(normalizar_equipo)
-        fecha_corte = df_existente["fecha_partido"].max()
-        print(f"Dataset existente: {len(df_existente)} partidos hasta {fecha_corte.date()}")
+    df_existente = _leer_existente() if incremental else None
 
     anio_inicio = DatasetConfig.ANIO_INICIO
-    if fecha_corte is not None:
-        anio_inicio = max(DatasetConfig.ANIO_INICIO, fecha_corte.year - 1)
+    if df_existente is not None:
+        fecha_corte = df_existente["fecha_partido"].max()
+        print(f"Dataset existente: {len(df_existente)} partidos hasta {fecha_corte.date()}")
+        anio_inicio = max(DatasetConfig.ANIO_INICIO, anio_actual)
 
     df_nuevos = client.descargar_dataset(anio_inicio, anio_actual)
 
-    hubo_cambios = False
-
-    if fecha_corte is not None and not df_nuevos.empty:
-        # Margen: la fuente puede publicar con retraso un partido anterior al último ya guardado.
-        df_nuevos = df_nuevos.loc[df_nuevos["Date"] >= fecha_corte - pd.Timedelta(days=14)].copy()
-
-    # Renombrar los nuevos a los nombres que espera el resto del pipeline
-    if not df_nuevos.empty:
-        columnas_presentes = {k: v for k, v in COLUMNAS_RENOMBRAR.items() if k in df_nuevos.columns}
-        df_nuevos = df_nuevos.rename(columns=columnas_presentes)
-        if "equipo_local" in df_nuevos.columns:
-            df_nuevos["equipo_local"] = df_nuevos["equipo_local"].map(normalizar_equipo)
-        if "equipo_visitante" in df_nuevos.columns:
-            df_nuevos["equipo_visitante"] = df_nuevos["equipo_visitante"].map(normalizar_equipo)
-
-    if df_existente is not None and not df_nuevos.empty:
-        claves = ["fecha_partido", "equipo_local", "equipo_visitante"]
-        existentes = pd.MultiIndex.from_frame(df_existente[claves])
-        candidatas = pd.MultiIndex.from_frame(df_nuevos[claves])
-        df_nuevos = df_nuevos.loc[~candidatas.isin(existentes)].drop_duplicates(claves)
-        hubo_cambios = not df_nuevos.empty
-    if df_existente is not None and not hubo_cambios:
-        print("Sin partidos nuevos")
-
     if df_existente is not None:
-        df = pd.concat([df_existente, df_nuevos], ignore_index=True)
+        df, hubo_cambios = combinar(df_existente, df_nuevos, sobrescribir_marcador=True)
+        if not hubo_cambios:
+            print("Sin partidos nuevos")
     else:
         df = df_nuevos
         hubo_cambios = True
@@ -121,18 +149,35 @@ def descargar_dataset(client: DatasetClient | None = None, incremental: bool | N
     if df.empty:
         raise ValueError("No se descargó ningún partido.")
 
-    for columna in COLUMNAS_NUMERICAS_INT:
-        if columna in df.columns:
-            df[columna] = df[columna].astype("Int64")
-
-    if "equipo_local" in df.columns:
-        df["equipo_local"] = df["equipo_local"].map(normalizar_equipo)
-    if "equipo_visitante" in df.columns:
-        df["equipo_visitante"] = df["equipo_visitante"].map(normalizar_equipo)
-
-    df = df.sort_values(["fecha_partido", "equipo_local", "equipo_visitante"]).reset_index(drop=True)
+    df = _fijar_tipos(df)
 
     print(f"\nPartidos totales: {len(df)}")
     print(f"Con ambos xG: {df[['goles_esperados_local', 'goles_esperados_visitante']].notna().all(axis=1).sum()} de {len(df)}")
 
     return df, hubo_cambios
+
+
+def actualizar_resultados(proveedor=None) -> tuple[pd.DataFrame, bool]:
+    """Actualización ligera: solo resultados con marcador del proveedor de
+    resultados (fixturedownload por defecto), sin tocar football-data.
+
+    Los partidos nuevos quedan sin estadísticas ni xG hasta la descarga
+    completa semanal; un marcador distinto nunca pisa al ya guardado.
+    Devuelve (df, hubo_cambios).
+    """
+    df_existente = _leer_existente()
+    if df_existente is None:
+        raise FileNotFoundError(
+            "Se requiere el histórico existente: no se permite descarga completa"
+        )
+
+    if proveedor is None:
+        proveedor = create_results_provider()
+
+    df_nuevos = proveedor.resultados()
+    df, hubo_cambios = combinar(df_existente, df_nuevos, sobrescribir_marcador=False)
+
+    if df.empty:
+        raise ValueError("No se descargó ningún partido.")
+
+    return _fijar_tipos(df), hubo_cambios
