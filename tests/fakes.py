@@ -3,6 +3,8 @@ import hashlib
 import io
 from pathlib import Path
 
+from botocore.exceptions import ClientError
+
 from football_project.repositories.implementations.csv import (
     CsvMatchRepository,
     CsvModelRepository,
@@ -55,16 +57,21 @@ class FakeR2:
     def get(self, key, etag):
         info = self.head(key)
         if info is None or info["ETag"] != etag:
-            raise RuntimeError("PreconditionFailed")
+            raise self._conflicto("GetObject")
         return io.BytesIO(self.objects[key])
 
     def put(self, key, body, info, **options):
         actual = self.head(key)
-        if info is None and actual is not None:
-            raise RuntimeError("PreconditionFailed: IfNoneMatch")
-        if info is not None and (actual is None or actual["ETag"] != info["ETag"]):
-            raise RuntimeError("PreconditionFailed: IfMatch")
+        if info != actual:
+            raise self._conflicto("PutObject")
         self.objects[key] = bytes(body)
+
+    @staticmethod
+    def _conflicto(operacion):
+        return ClientError(
+            {"Error": {"Code": "PreconditionFailed"}, "ResponseMetadata": {"HTTPStatusCode": 412}},
+            operacion,
+        )
 
 
 class FakeRespuesta:

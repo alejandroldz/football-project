@@ -1,6 +1,7 @@
 from datetime import date
 from contextlib import asynccontextmanager
 from asyncio import to_thread
+from threading import Lock
 
 from football_project.analitica.cache import Cache
 
@@ -13,6 +14,7 @@ from football_project.api.deps import (
     get_analyst,
     get_goals_manifest,
     get_calendario,
+    get_datos,
     get_hoy,
     get_goals_predictor,
     get_goals_predictor_or_none,
@@ -89,6 +91,7 @@ def create_app(datos, llm, calendario=None) -> FastAPI:
 
     app = FastAPI(title="LaLiga_Insights", version="0.1.0", lifespan=lifespan)
     app.state.datos = datos
+    app.state.modelos_lock = Lock()
     app.state.llm = llm
     app.state.analyst = FootballAnalyst(llm)
     app.state.calendario = calendario
@@ -97,8 +100,9 @@ def create_app(datos, llm, calendario=None) -> FastAPI:
 
     @app.get("/", tags=["health"])
     @app.get("/health", tags=["health"])
-    def health():
-        return {"status": "ok"}
+    def health(datos=Depends(get_datos)):
+        version = getattr(datos, "version_publicada", None)
+        return {"status": "ok", "version": version} if version else {"status": "ok"}
 
     @app.get("/metrics", tags=["data"])
     def metrics(repository=Depends(get_repository)):

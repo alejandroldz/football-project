@@ -5,11 +5,17 @@ from football_project.repositories.implementations.r2.cliente import R2Client
 
 
 def leer(client: R2Client, key: str) -> bytes | None:
+    data, _ = leer_con_info(client, key)
+    return data
+
+
+def leer_con_info(client: R2Client, key: str) -> tuple[bytes | None, dict | None]:
+    """Devuelve el contenido junto con los metadatos de esa misma versión."""
     info = client.head(key)
     if info is None:
-        return None
+        return None, None
     with closing(client.get(key, info["ETag"])) as body:
-        return body.read()
+        return body.read(), info
 
 
 def escribir(client: R2Client, key: str, data: bytes) -> None:

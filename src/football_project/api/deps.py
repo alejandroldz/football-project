@@ -18,7 +18,12 @@ def get_hoy():
 
 def get_datos(request: Request):
     """Repositorios de datos y modelos, compuestos en api/main."""
-    return request.app.state.datos
+    cargar = getattr(request.app.state, "cargar_datos", None)
+    datos = cargar() if cargar else request.app.state.datos
+    esperada = request.headers.get("X-Data-Version")
+    if esperada and esperada != getattr(datos, "version_publicada", None):
+        raise HTTPException(status_code=409, detail="snapshot_changed")
+    return datos
 
 
 def get_repository(datos=Depends(get_datos)):
@@ -41,40 +46,43 @@ def get_prediction_history_repository(datos=Depends(get_datos)):
 
 def _cacheado(app, nombre, stamp, crear):
     """Guarda el último objeto creado para este stamp: se rehace solo si el modelo cambia."""
-    guardado = getattr(app.state, nombre, None)
-    if guardado is None or guardado[0] != stamp:
-        guardado = (stamp, crear())
-        setattr(app.state, nombre, guardado)
-    return guardado[1]
+    with app.state.modelos_lock:
+        guardado = getattr(app.state, nombre, None)
+        if guardado is None or guardado[0] != stamp:
+            guardado = (stamp, crear())
+            setattr(app.state, nombre, guardado)
+        return guardado[1]
 
 
-def predictor_de(app):
+def predictor_de(app, datos=None):
     """Predictor del modelo ML (recarga cuando el modelo cambia)."""
-    datos = app.state.datos
-    return _cacheado(app, "predictor", datos.modelo(MODELO_1X2).stamp(), lambda: cargar_predictor(datos))
+    datos = datos if datos is not None else app.state.datos
+    clave = (datos.modelo, datos.modelo(MODELO_1X2).stamp())
+    return _cacheado(app, "predictor", clave, lambda: cargar_predictor(datos))
 
 
-def get_predictor(request: Request):
-    return predictor_de(request.app)
+def get_predictor(request: Request, datos=Depends(get_datos)):
+    return predictor_de(request.app, datos)
 
 
-def goles_de(app):
+def goles_de(app, datos=None):
     """Predictor del modelo de goles (503 si aún no existe)."""
-    datos = app.state.datos
+    datos = datos if datos is not None else app.state.datos
     repository = datos.modelo(MODELO_GOLES)
     if not repository.exists():
         raise HTTPException(status_code=503, detail="Modelo de goles no disponible")
-    return _cacheado(app, "goles", repository.stamp(), lambda: cargar_predictor_goles(datos.modelo))
+    clave = (datos.modelo, repository.stamp())
+    return _cacheado(app, "goles", clave, lambda: cargar_predictor_goles(datos.modelo))
 
 
-def get_goals_predictor(request: Request):
-    return goles_de(request.app)
+def get_goals_predictor(request: Request, datos=Depends(get_datos)):
+    return goles_de(request.app, datos)
 
 
-def get_goals_predictor_or_none(request: Request):
+def get_goals_predictor_or_none(request: Request, datos=Depends(get_datos)):
     """Sin modelo de goles el chat sigue sin esas herramientas."""
     try:
-        return goles_de(request.app)
+        return goles_de(request.app, datos)
     except HTTPException:
         return None
 

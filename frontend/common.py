@@ -180,6 +180,7 @@ def _call(
     timeout: int = REQUEST_TIMEOUT,
 ) -> tuple[Any, str | None]:
     probe_started = time.monotonic() if path == "/health" else None
+    version = st.session_state.get("_data_version") if path != "/health" else None
     probe_result = "no response"
     try:
         response = requests.request(
@@ -188,6 +189,7 @@ def _call(
             json=payload,
             params=params,
             timeout=timeout,
+            **({"headers": {"X-Data-Version": version}} if version else {}),
         )
         probe_result = f"HTTP {response.status_code}"
         response.raise_for_status()
@@ -201,6 +203,9 @@ def _call(
             detail = str(exc.response.json().get("detail", ""))
         except Exception:  # noqa: BLE001
             detail = ""
+        if version and exc.response.status_code == 409 and detail == "snapshot_changed":
+            st.info("Se han publicado datos nuevos. Recarga la página para verlos.")
+            st.stop()
         return None, detail or f"HTTP {exc.response.status_code}"
     except requests.RequestException as exc:
         probe_result = f"{probe_result}; exception={type(exc).__name__}"
@@ -230,7 +235,7 @@ def cache_success(ttl: int):
     def decorate(func):
         @st.cache_data(ttl=ttl, show_spinner=False)
         @wraps(func)
-        def cached(*args, **kwargs):
+        def cached(version, *args, **kwargs):
             data, error = func(*args, **kwargs)
             if error is not None or data is None or data == {} or data == []:
                 raise _UncachedResult(data, error)
@@ -239,7 +244,7 @@ def cache_success(ttl: int):
         @wraps(func)
         def load(*args, **kwargs):
             try:
-                return cached(*args, **kwargs)
+                return cached(st.session_state.get("_data_version"), *args, **kwargs)
             except _UncachedResult as exc:
                 return exc.data, exc.error
 
@@ -327,7 +332,7 @@ def load_goles():
     return _call("/next-matches/goals", method="POST")
 
 
-@cache_success(ttl=1800)
+@cache_success(ttl=300)
 def load_simulacion():
     return _call("/simulation/season", timeout=240)
 
