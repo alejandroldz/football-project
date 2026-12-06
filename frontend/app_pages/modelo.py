@@ -282,7 +282,7 @@ def mostrar_modelo_goles():
                 ("MAE goles local", num(metrics.get("mae_goles_local"), 3), _ref("mae_goles_local")),
                 ("MAE goles visitante", num(metrics.get("mae_goles_visitante"), 3), _ref("mae_goles_visitante")),
                 ("Log score marcador", num(metrics.get("log_score_marcador"), 3), _ref("log_score_marcador")),
-                ("Log loss +2,5", num(metrics.get("log_loss_mas_2_5"), 3), _ref("log_loss_mas_2_5")),
+                ("ECE +2,5", num(metrics.get("ece_mas_2_5"), 3), _ref("ece_mas_2_5")),
             ]
         )
     )
@@ -353,13 +353,14 @@ def mostrar_modelo_goles():
 
     with st.expander("Cómo interpretar las métricas", icon=":material/info:"):
         st.markdown(
-            """
+            f"""
             - **MAE** es el error medio en goles: un 0,90 significa que el modelo se
               equivoca en algo menos de un gol por equipo y partido.
             - **Log score del marcador** y **log loss +2,5** miden la calidad de las
               probabilidades de marcadores y de la línea de 2,5 goles; más bajo es mejor.
             - **ECE** es el error de calibración: cuánto se separan las probabilidades
-              anunciadas de lo que acaba pasando. Cerca de 0 es muy buena señal.
+              anunciadas de lo que acaba pasando. Cerca de 0 es muy buena señal. El de
+              este modelo es {num(metrics.get('ece_mas_2_5'), 3)} (referencia {num(baseline.get('ece_mas_2_5'), 3)}).
             - La **desviación** compara lo bien que el modelo explica los goles reales
               frente a una distribución perfecta; más bajo es mejor.
             """
@@ -459,13 +460,19 @@ def mostrar_simulador():
         )
 
     st.write("")
-    _notes(
-        [
-            "Supera con claridad a «quedarse como está» en Champions, Europa y descenso. En el título, mirar quién lidera la tabla va igual de bien: el líder casi siempre gana.",
-            "Está bien calibrado en los extremos (un 98% pasa el 98% de las veces), pero es algo plano en el medio: infravalora a los favoritos (un 60% pasa cerca del 72%) y sobrevalora un poco a los equipos con opciones medias.",
-            "Son 9 temporadas y los dos cortes comparten temporada, así que conviene leerlo como una orientación, no como una garantía.",
-        ]
-    )
+    with st.expander("Cómo leer el backtest", icon=":material/info:"):
+        st.markdown(
+            """
+            - **Aciertos:** de las 9 temporadas probadas, cuántas veces acertó el campeón
+              y los tres descendidos, simulando desde la jornada 14 y desde la 25.
+            - **Brier:** qué tan finas son las probabilidades (menor = mejor). Cuanto más
+              avanzada la temporada, mejor.
+            - **Cómo leerlo:** en Champions, Europa y descenso acierta más que dejar la
+              tabla como está; para el campeón, el líder casi siempre gana. Los porcentajes
+              muy altos o muy bajos son fiables; los del medio son una orientación, porque
+              solo hay 9 temporadas de prueba.
+            """
+        )
 
 
 @st.fragment
