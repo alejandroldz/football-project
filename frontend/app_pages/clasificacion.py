@@ -249,7 +249,7 @@ def tabla_y_carrera(tabla: pd.DataFrame, season: str) -> None:
             label_visibility="collapsed",
         )
         take = {"Top 6": 6, "Top 10": 10, "Todos": None}.get(limit or "Top 10", 10)
-        chart_evolution(evolution["series"][:take], evolution["jornadas"], height=430)
+        chart_evolution(evolution["series"][:take], evolution["jornadas"], height=430, equipos_total=total_equipos)
     else:
         st.caption("No se pudo cargar la evolución de esta temporada.")
 

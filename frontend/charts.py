@@ -560,11 +560,15 @@ def chart_stacked_bars(
     )
 
 
-def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> None:
+def chart_evolution(
+    series: list[dict], jornadas: int, height: int = 420, equipos_total: int | None = None
+) -> None:
     """Bump chart: todas las líneas grises y el top-3 actual destacado.
 
     Eje Y invertido (1 arriba), bandas de Champions y descenso, sin leyenda y
-    etiquetas al final solo para los tres primeros.
+    etiquetas al final solo para los tres primeros. El eje cubre todas las
+    posiciones alcanzadas por las líneas mostradas para no recortarlas;
+    `equipos_total` (tamaño de la liga) fija la banda de descenso.
     """
     if not series:
         st.caption("Sin datos de evolución.")
@@ -609,7 +613,11 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
             linea["lineStyle"]["width"] = 3
         lineas.append(linea)
 
-    total = max(len(series), 2)
+    liga = max(equipos_total or 0, len(series), 2)
+    max_pos = max(
+        (int(pos) for item in series for pos in item["posiciones"] if pos),
+        default=liga,
+    )
     option = {
         "backgroundColor": "transparent",
         "textStyle": {"color": TEXT, "fontFamily": "Inter"},
@@ -633,7 +641,7 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
             "type": "value",
             "inverse": True,
             "min": 1,
-            "max": total,
+            "max": max(max_pos, 2),
             "name": "Posición",
             "nameLocation": "start",
             "nameTextStyle": {"color": MUTED, "fontSize": 11},
@@ -658,7 +666,7 @@ def chart_evolution(series: list[dict], jornadas: int, height: int = 420) -> Non
                     "silent": True,
                     "itemStyle": {"color": "rgba(248,113,113,0.07)"},
                     "label": {"show": False},
-                    "data": [[{"yAxis": total - 2}, {"yAxis": total}]],
+                    "data": [[{"yAxis": liga - 2}, {"yAxis": liga}]],
                 },
             },
         ],
@@ -790,9 +798,9 @@ def chart_sim_boxplot(equipos: list[dict], height: int = 560) -> None:
 def chart_race(series: list[dict], height: int = 520) -> None:
     """Carrera de barras animada: la clasificación jornada a jornada.
 
-    Timeline ECharts con autoplay: cada paso es una jornada. Como la API
-    de evolución solo expone posiciones, la barra vale (equipos + 1 -
-    posición): cuanto más larga, mejor clasificado.
+    Timeline ECharts con autoplay: cada paso es una jornada. La barra vale
+    (equipos + 1 - posición): cuanto más larga, mejor clasificado. El
+    tooltip se oculta porque el valor codificado no es un dato real.
     """
     if not series:
         st.caption("Sin datos de evolución para esta temporada.")
@@ -800,6 +808,7 @@ def chart_race(series: list[dict], height: int = 520) -> None:
     total = len(series)
     n_jornadas = max(len(s["posiciones"]) for s in series)
     base = _base(legend=False, tooltip="item")
+    base["tooltip"] = {"show": False}
     base["grid"] = {"left": 8, "right": 24, "top": 38, "bottom": 64, "containLabel": True}
     base["xAxis"] = {"type": "value", "show": False, "max": total + 1}
     base["yAxis"] = {
@@ -836,12 +845,19 @@ def chart_race(series: list[dict], height: int = 520) -> None:
             if idx >= len(posiciones) or not posiciones[idx]:
                 continue
             pos = int(posiciones[idx])
-            filas.append((team(item["equipo"]), pos, total + 1 - pos, team_tint(item["equipo"])))
+            puntos = item.get("puntos", [])
+            pts = puntos[idx] if idx < len(puntos) else None
+            filas.append((team(item["equipo"]), pos, total + 1 - pos, team_tint(item["equipo"]), pts))
         filas.sort(key=lambda fila: fila[1])
         pasos.append(
             {
                 "title": {"text": f"Jornada {idx + 1}", "textStyle": {"color": TEXT_2, "fontSize": 12}},
-                "yAxis": {"data": [f"{pos}. {nombre}" for nombre, pos, _, _ in filas]},
+                "yAxis": {
+                    "data": [
+                        f"{pos}. {nombre}" + (f" · {pts} pts" if pts is not None else "")
+                        for nombre, pos, _, _, pts in filas
+                    ]
+                },
                 "series": [
                     {
                         "data": [
@@ -852,7 +868,7 @@ def chart_race(series: list[dict], height: int = 520) -> None:
                                     "borderRadius": [0, 8, 8, 0],
                                 },
                             }
-                            for nombre, pos, valor, tint in filas
+                            for nombre, pos, valor, tint, _ in filas
                         ]
                     }
                 ],

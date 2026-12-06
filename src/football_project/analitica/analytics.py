@@ -351,27 +351,54 @@ def standings_evolution(df: pd.DataFrame, temporada: str) -> dict:
     if matches.empty:
         raise KeyError(f"No hay partidos para la temporada {temporada}")
 
-    stats: dict[str, dict] = {}
-    series: dict[str, dict] = {}
-
+    # Jornada de cada partido en orden cronológico: la ronda del equipo más
+    # adelantado + 1. Reconstruye las rondas sin columna de jornada y
+    # soporta aplazados y la jornada actual a medio jugar.
+    orden = [c for c in ("fecha_partido", "hora_inicio") if c in matches.columns]
+    matches = matches.sort_values(orden, kind="stable")
+    jugados: dict[str, int] = {}
+    rondas: list[int] = []
     for row in matches.itertuples(index=False):
-        local = row.equipo_local
-        visitante = row.equipo_visitante
-        goles_local = int(row.goles_local)
-        goles_visitante = int(row.goles_visitante)
-        home = stats.setdefault(local, _empty_stats())
-        away = stats.setdefault(visitante, _empty_stats())
-        _add_result(home, goles_local, goles_visitante, _match_result(goles_local, goles_visitante))
-        _add_result(away, goles_visitante, goles_local, _match_result(goles_visitante, goles_local))
+        rondas.append(
+            max(jugados.get(row.equipo_local, 0), jugados.get(row.equipo_visitante, 0))
+            + 1
+        )
+        jugados[row.equipo_local] = jugados.get(row.equipo_local, 0) + 1
+        jugados[row.equipo_visitante] = jugados.get(row.equipo_visitante, 0) + 1
+    matches = matches.assign(jornada=rondas)
 
-        ranking = _ranking(stats)
-        positions = {team: index + 1 for index, (team, _) in enumerate(ranking)}
-        for team in (local, visitante):
-            entry = series.setdefault(team, {"equipo": str(team), "posiciones": [], "puntos": []})
-            entry["posiciones"].append(positions[team])
-            entry["puntos"].append(stats[team]["puntos"])
+    # Tabla completa tras cada jornada: todos los equipos en todos los pasos.
+    equipos = sorted(jugados)
+    stats: dict[str, dict] = {equipo: _empty_stats() for equipo in equipos}
+    series: dict[str, dict] = {
+        equipo: {"equipo": equipo, "posiciones": [], "puntos": []} for equipo in equipos
+    }
+    for _, group in matches.groupby("jornada", sort=True):
+        for row in group.itertuples(index=False):
+            goles_local = int(row.goles_local)
+            goles_visitante = int(row.goles_visitante)
+            home = stats[row.equipo_local]
+            away = stats[row.equipo_visitante]
+            _add_result(
+                home,
+                goles_local,
+                goles_visitante,
+                _match_result(goles_local, goles_visitante),
+            )
+            _add_result(
+                away,
+                goles_visitante,
+                goles_local,
+                _match_result(goles_visitante, goles_local),
+            )
+        positions = {team: index + 1 for index, (team, _) in enumerate(_ranking(stats))}
+        for equipo in equipos:
+            series[equipo]["posiciones"].append(positions[equipo])
+            series[equipo]["puntos"].append(stats[equipo]["puntos"])
 
-    ordered = sorted(series.values(), key=lambda item: item["posiciones"][-1])
+    ordered = sorted(
+        series.values(), key=lambda item: (item["posiciones"][-1], -item["puntos"][-1])
+    )
     jornadas = max((len(item["posiciones"]) for item in ordered), default=0)
     return {"temporada": temporada, "jornadas": jornadas, "series": ordered}
 

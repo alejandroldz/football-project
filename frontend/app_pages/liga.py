@@ -299,7 +299,7 @@ with st.expander("Evolución de la clasificación", icon=":material/trending_up:
         )
         take = {"Top 6": 6, "Top 10": 10, "Todos": None}.get(limit or "Top 6", 6)
         series = evolution["series"][:take]
-        chart_evolution(series, evolution["jornadas"], height=360)
+        chart_evolution(series, evolution["jornadas"], height=360, equipos_total=len(evolution["series"]))
         st.write("")
         chart_leader_bands(evolution["series"], height=340)
     else:
