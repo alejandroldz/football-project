@@ -33,9 +33,9 @@ PAGES = {
         st.Page(_page("partido.py"), title="Centro de partido", icon=":material/stadium:"),
         st.Page(_page("goles.py"), title="Goles", icon=":material/sports_score:"),
         st.Page(_page("historial.py"), title="Historial", icon=":material/history:"),
+        st.Page(_page("simulador.py"), title="Simulador", icon=":material/casino:"),
     ],
     "Inteligencia": [
-        st.Page(_page("simulador.py"), title="Simulador", icon=":material/casino:"),
         st.Page(_page("modelo.py"), title="Modelo", icon=":material/memory:"),
         st.Page(_page("chat.py"), title="Analista IA", icon=":material/forum:"),
     ],
