@@ -714,7 +714,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 .lali-tri i.win { animation-name: tri-glow-soft; }
 @keyframes tri-glow-soft { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
 @media (max-width: 640px) {
-  .st-key-lali-topbar { margin-bottom: 0; top: 0; background: rgba(9, 14, 11, 0.96); }
+  .st-key-lali-topbar { margin-bottom: 0; top: 0; background: rgba(9, 14, 11, 0.96); width: calc(100% + 2rem); max-width: none; }
   header[data-testid="stHeader"] { display: none !important; }
   [data-testid="stLayoutWrapper"]:has(> .st-key-lali-topbar) { position: sticky; top: .5rem; z-index: 990; }
   [data-testid="stMainBlockContainer"] { padding-top: .75rem !important; }
