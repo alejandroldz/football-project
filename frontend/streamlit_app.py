@@ -19,16 +19,16 @@ if str(ROOT) not in sys.path:
 from common import LOADING_HTML, inject_css, wait_for_backend, wake_backend_in_browser  # noqa: E402
 from nav import navigation  # noqa: E402
 
+nav = navigation()
+
 st.set_page_config(
-    page_title="LaLiga Analytics",
+    page_title=f"{nav.title} · LaLiga Analytics",
     page_icon=str(ROOT / "static" / "logo.png"),
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
 inject_css()
-
-nav = navigation()
 
 loading = st.empty()
 loading.html(LOADING_HTML)
