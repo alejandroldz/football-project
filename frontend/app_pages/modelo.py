@@ -96,7 +96,7 @@ def _figure(label: str, value: str, color: str = PRIMARY, margin: str = ".6rem")
     """Cifra grande suelta en tarjeta (como el log loss de la vista 1X2)."""
     st.html(
         f'<div class="lali-match" style="margin-top:{margin};">'
-        f'<div class="lali-muted" style="font-size:.75rem;">{html.escape(label)}</div>'
+        f'<div class="lali-muted" style="font-size:0.8rem;">{html.escape(label)}</div>'
         f'<div style="font-size:1.9rem;font-weight:800;color:{color};line-height:1.1;">'
         f"{html.escape(str(value))}</div></div>"
     )
@@ -168,6 +168,7 @@ def mostrar_modelo_1x2():
                 color=PRIMARY,
                 height=560,
                 suffix="%",
+                label_width=230,
                 alt="Importancia de las features del modelo",
             )
         else:

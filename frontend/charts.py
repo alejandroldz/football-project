@@ -138,6 +138,7 @@ def chart_ranking(
     color: str = PRIMARY,
     height: int = 380,
     suffix: str = "",
+    label_width: int = 140,
     alt: str = "",
 ) -> None:
     data = df[[label_col, value_col]].dropna().copy()
@@ -148,7 +149,7 @@ def chart_ranking(
         "type": "category",
         "inverse": True,
         **_axis(TEXT),
-        "axisLabel": {"color": TEXT, "fontSize": 11, "width": 140, "overflow": "truncate"},
+        "axisLabel": {"color": TEXT, "fontSize": 11, "width": label_width, "overflow": "truncate"},
         "splitLine": {"show": False},
     }
     option["dataset"] = {"source": data}
@@ -276,6 +277,7 @@ def chart_line(
     area: bool = False,
     suffix: str = "",
     y_name: str = "",
+    scale: bool = False,
     alt: str = "",
 ) -> None:
     option = _base(legend=len(ys) > 1)
@@ -283,6 +285,7 @@ def chart_line(
     option["xAxis"] = {"type": "category", "boundaryGap": False, **_axis()}
     option["yAxis"] = {
         "type": "value",
+        "scale": scale,
         "name": y_name,
         "nameTextStyle": {"color": MUTED, "fontSize": 11},
         **_axis(),
@@ -466,6 +469,7 @@ def chart_scatter(
                 "fontSize": 10,
                 "formatter": "{@[2]}",
             },
+            "labelLayout": {"hideOverlap": True},
         }
     ]
     _render_chart(option, height=height, alt=alt or f"{y} frente a {x}")

@@ -107,7 +107,7 @@ st.html(
       background:rgba(13,21,16,0.55);
       font-size:.84rem; color:var(--text-2);
     }
-    .cl-row.head { background:none; border:none; font-size:.66rem; letter-spacing:.14em;
+    .cl-row.head { background:none; border:none; font-size:0.8rem; letter-spacing:.14em;
       text-transform:uppercase; color:var(--text-3); font-weight:700; padding-bottom:0; }
     .cl-row:not(.head) { transition: border-color 160ms ease, transform 160ms ease; }
     @media (hover:hover) { .cl-row:not(.head):hover { border-color:var(--border-accent); } }

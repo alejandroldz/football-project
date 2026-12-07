@@ -48,23 +48,23 @@ CSS = """
   border:1px solid var(--border-accent);
   background: linear-gradient(160deg, rgba(18,28,21,0.9), rgba(9,14,10,0.95)); }
 .sm-card::before { content:""; position:absolute; inset:0 0 auto 0; height:3px; background:var(--c); }
-.sm-card .k { min-height:2.3em; font-size:.7rem; letter-spacing:.14em; text-transform:uppercase; color:var(--text-2); font-weight:700; }
+.sm-card .k { min-height:2.3em; font-size:0.8rem; letter-spacing:.14em; text-transform:uppercase; color:var(--text-2); font-weight:700; }
 .sm-card .who { display:flex; align-items:center; gap:.7rem; margin:.7rem 0 .5rem; }
 .sm-card .nm { font-weight:800; color:var(--text-1); font-size:1.02rem; line-height:1.15; overflow-wrap:anywhere; }
 .sm-card .big { font-size:2.3rem; font-weight:800; line-height:1; color:var(--c); }
-.sm-card .sub { font-size:.78rem; color:var(--text-2); margin-top:.35rem; }
-.sm-legend { display:flex; flex-wrap:wrap; gap:.9rem; margin:.2rem 0 .8rem; font-size:.78rem; color:var(--text-2); }
+.sm-card .sub { font-size:0.8rem; color:var(--text-2); margin-top:.35rem; }
+.sm-legend { display:flex; flex-wrap:wrap; gap:.9rem; margin:.2rem 0 .8rem; font-size:0.8rem; color:var(--text-2); }
 .sm-legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:.4rem; }
 .sm-table { display:grid; gap:.35rem; }
 .sm-row { display:grid; grid-template-columns: 1.6rem minmax(150px,1.3fr) 4.2rem minmax(200px,3fr) repeat(4, 3.7rem);
   align-items:center; gap:.7rem; padding:.5rem .8rem; border-radius:14px;
   border:1px solid var(--border-1); background:rgba(13,21,16,0.7); font-size:.82rem; color:var(--text-2); }
-.sm-row.head { background:none; border:none; font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; color:var(--text-2); font-weight:700; padding-bottom:0; }
+.sm-row.head { background:none; border:none; font-size:0.8rem; letter-spacing:.1em; text-transform:uppercase; color:var(--text-2); font-weight:700; padding-bottom:0; }
 .sm-pos { font-weight:800; color:var(--text-2); text-align:center; }
 .sm-team { display:flex; align-items:center; gap:.6rem; min-width:0; font-weight:700; color:var(--text-1); }
 .sm-team span:last-child { overflow-wrap:anywhere; }
 .sm-pts b { color:var(--text-1); font-size:.95rem; }
-.sm-pts small { color:var(--text-2); display:block; font-size:.68rem; }
+.sm-pts small { color:var(--text-2); display:block; font-size:0.8rem; }
 .sm-bar { display:flex; height:12px; border-radius:999px; overflow:hidden; background:rgba(255,255,255,.05); }
 .sm-bar i { display:block; height:100%; }
 .sm-n { text-align:right; font-variant-numeric:tabular-nums; color:var(--text-3); }

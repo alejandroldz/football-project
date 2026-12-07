@@ -208,7 +208,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 }
 .lali-eyebrow {
   position: relative;
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--accent);
@@ -277,7 +277,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   padding: 0.3rem 0.65rem; border-radius: 999px;
   border: 1px solid var(--border-1);
   background: var(--glass);
-  font-size: 0.74rem; font-weight: 600; color: var(--text-2);
+  font-size: 0.8rem; font-weight: 600; color: var(--text-2);
   white-space: nowrap;
 }
 .lali-status i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
@@ -436,7 +436,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 .lali-prob-row {
   display: grid; grid-template-columns: 1.4rem 1fr 3.1rem;
   align-items: center; gap: 0.55rem;
-  font-size: 0.78rem; color: var(--text-2);
+  font-size: 0.8rem; color: var(--text-2);
 }
 .lali-prob-row b { text-align: right; color: var(--text-1); font-weight: 800; }
 .lali-track {
@@ -448,7 +448,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 /* --- Barra tripartita H/E/A -------------------------------------------------------------- */
 .lali-tri { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,0.06); margin-top: 0.6rem; }
 .lali-tri i { display: block; height: 100%; }
-.lali-tri-labels { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-2); margin-top: 0.3rem; }
+.lali-tri-labels { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-2); margin-top: 0.3rem; }
 .lali-tri-labels b { color: var(--text-1); font-weight: 800; }
 
 /* --- Forma V/E/D --------------------------------------------------------------------------- */
@@ -456,7 +456,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 .lali-form span {
   width: 20px; height: 20px; border-radius: 7px;
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: 0.66rem; font-weight: 800; color: #06120a;
+  font-size: 0.8rem; font-weight: 800; color: #06120a;
 }
 
 /* --- KV --------------------------------------------------------------------------------------- */
@@ -473,7 +473,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 .lali-badge {
   display: inline-flex; align-items: center; gap: 0.35rem;
   padding: 0.28rem 0.62rem; border-radius: 999px;
-  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.02em;
+  font-size: 0.8rem; font-weight: 800; letter-spacing: 0.02em;
 }
 .lali-score {
   font-family: var(--font-display);
@@ -509,7 +509,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   transition: transform var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
 }
 .lali-kpi:hover { transform: translateY(-2px); border-color: var(--border-accent); }
-.lali-kpi .k { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-3); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lali-kpi .k { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-3); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lali-kpi b {
   display: block;
   font-family: var(--font-display);
@@ -519,7 +519,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   color: var(--text-1);
   margin-top: 0.25rem;
 }
-.lali-kpi small { color: var(--text-2); font-size: 0.72rem; display: block; margin-top: 0.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lali-kpi small { color: var(--text-2); font-size: 0.8rem; display: block; margin-top: 0.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* --- Barra inferior móvil ---------------------------------------------------- */
 .st-key-lali-mnav { display: none; }
@@ -530,12 +530,12 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   transition: background var(--d-fast) var(--ease-out); }
 .lali-clave-link:hover { background: rgba(163, 217, 158, 0.16); }
 .lali-clave { border: 1px solid var(--border-accent); background: rgba(163, 217, 158, 0.07);
-  color: var(--text-1); border-radius: 999px; padding: .32rem .8rem; font-size: .78rem; line-height: 1.3; }
+  color: var(--text-1); border-radius: 999px; padding: .32rem .8rem; font-size: 0.8rem; line-height: 1.3; }
 
 /* --- Pie de marca ---------------------------------------------------------- */
 .lali-footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
   margin-top: 2.6rem; padding: .9rem .2rem 1.2rem; border-top: 1px solid var(--border-1);
-  font-size: .72rem; color: var(--text-3); letter-spacing: .04em; }
+  font-size: 0.8rem; color: var(--text-3); letter-spacing: .04em; }
 .lali-footer b { color: var(--text-2); font-weight: 700; }
 
 /* --- Cinta V/E/D de la temporada ---------------------------------------------- */
@@ -546,7 +546,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 .lali-scroll { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border-1); }
 .lali-scroll table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 0.8rem; color: var(--text-2); }
 .lali-scroll th, .lali-scroll td { padding: 0.42rem 0.7rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.lali-scroll thead th { font-size: 0.64rem; letter-spacing: 0.12em; text-transform: uppercase; color: #8A9B8F; background: #0D1510; }
+.lali-scroll thead th { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: #8A9B8F; background: #0D1510; }
 .lali-scroll tbody tr { border-top: 1px solid var(--border-1); }
 .lali-scroll tbody tr:hover { background: rgba(163, 217, 158, 0.04); }
 .lali-scroll .stk { position: sticky; left: 0; background: #0C120E; z-index: 1; text-align: center; min-width: 2.4rem; }
@@ -629,9 +629,9 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   .st-key-lali-mnav [data-testid="stPageLink-NavLink"] {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 1px; padding: 0.3rem 0.1rem; border-radius: 10px;
-    font-size: 0.62rem; min-height: 44px;
+    font-size: 0.8rem; min-height: 44px;
   }
-  .st-key-lali-mnav [data-testid="stPageLink-NavLink"] p { margin: 0; font-size: 0.62rem; }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"] p { margin: 0; font-size: 0.8rem; }
   .st-key-lali-mnav [data-testid="stPageLink-NavLink"][aria-current="page"] { color: var(--accent); }
   .st-key-lali-mnav [data-testid="stPageLink-NavLink"][aria-current="page"] svg { fill: var(--accent); }
 }
@@ -734,14 +734,14 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
     padding: .3rem 0;
     border-color: transparent;
     background: transparent;
-    font-size: .7rem;
+    font-size: 0.8rem;
   }
   /* Barra inferior: columnas de Streamlit apiladas por defecto, aquí en fila de 5 iguales */
   .st-key-lali-mnav [data-testid="stHorizontalBlock"] { width: 100% !important; display: flex !important; flex-wrap: nowrap !important; gap: 0 !important; }
   .st-key-lali-mnav [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
   .st-key-lali-mnav [data-testid="stElementContainer"], .st-key-lali-mnav [data-testid="stPageLink"] { width: 100% !important; }
   .st-key-lali-mnav [data-testid="stPageLink-NavLink"] { padding: 0.3rem 0 !important; width: 100%; text-align: center; }
-  .st-key-lali-mnav [data-testid="stPageLink-NavLink"] p { font-size: 0.62rem; white-space: nowrap; overflow: visible; }
+  .st-key-lali-mnav [data-testid="stPageLink-NavLink"] p { font-size: 0.8rem; white-space: nowrap; overflow: visible; }
   /* Partido de la jornada (Panel): fecha arriba, equipos en dos columnas con escudo sobre el nombre */
   .lali-feat-row { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem .8rem !important; }
   .lali-feat-date { grid-column: 1 / -1; grid-row: 1; }
@@ -771,7 +771,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   .lali-tile:hover { transform: translateY(-2px); border-color: var(--border-accent); }
 }
 .lali-tile .k {
-  font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
+  font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
   color: var(--text-3); font-weight: 700; overflow-wrap: anywhere;
 }
 .lali-tile b {
@@ -805,3 +805,35 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 }
 .lali-step b { display: block; color: var(--text-1); font-size: 0.9rem; margin-bottom: 0.25rem; }
 .lali-step p { margin: 0; color: var(--text-2); font-size: 0.8rem; line-height: 1.45; }
+
+/* --- Revisión móvil y accesibilidad ---------------------------------------------------------------- */
+/* En móvil la navegación es la barra inferior: el panel lateral nativo no se usa. */
+@media (max-width: 640px) {
+  [data-testid="stExpandSidebarButton"], [data-testid="stSidebar"] { display: none !important; }
+}
+
+/* Texto sobre el verde de los botones primarios: tinta oscura, no blanco. */
+[data-testid="stBaseButton-primary"],
+[data-testid="stBaseButton-primary"] p { color: var(--accent-ink) !important; }
+
+/* Foco de teclado visible. */
+button:focus-visible, a:focus-visible, input:focus-visible,
+[role="button"]:focus-visible, [role="tab"]:focus-visible, [data-baseweb="select"] [tabindex]:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+/* Objetivos táctiles de al menos 44px. */
+@media (pointer: coarse), (max-width: 640px) {
+  [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"],
+  [data-testid="stButtonGroup"] button, [data-testid="stPageLink-NavLink"],
+  [data-testid="stBaseButton-elementToolbar"] { min-height: 44px; }
+  [data-testid="stBaseButton-elementToolbar"] { min-width: 44px; }
+  [data-baseweb="select"] > div, [data-baseweb="select"] button, [data-baseweb="select"] input,
+  [data-testid="stTextInput"] input { min-height: 44px; }
+  [data-baseweb="select"] button, [data-testid="stChatInputSubmitButton"] { min-width: 44px; min-height: 44px; }
+  .lali-clave-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+/* Página no encontrada: Streamlit abre su aviso en inglés; solo se muestran nuestros diálogos. */
+[data-testid="stDialog"]:not(:has(.ai-head)) { display: none !important; }

@@ -48,7 +48,7 @@ CSS = """
 .gc-team.right { flex-direction:row-reverse; text-align:right; }
 .gc-name { font-family:var(--font-display); font-weight:700; text-transform:uppercase;
   font-size:clamp(1.2rem,3vw,1.7rem); color:var(--text-1); overflow-wrap:anywhere; line-height:1.05; }
-.gc-role { font-size:.75rem; color:var(--text-2); }
+.gc-role { font-size:0.8rem; color:var(--text-2); }
 .gc-mid { text-align:center; }
 .gc-date { font-size:1rem; font-weight:600; color:var(--text-2); }
 .gc-card { border:1px solid var(--border-1); border-radius:18px; padding:1rem 1.1rem;
@@ -57,20 +57,20 @@ CSS = """
 .gc-card h4 { margin:0 0 .7rem; font-size:.95rem; color:var(--text-1); font-family:var(--font-display);
   text-transform:uppercase; letter-spacing:.03em; }
 .gc-split { margin-bottom:.7rem; }
-.gc-split-top { display:flex; justify-content:space-between; font-size:.78rem; color:var(--text-2); margin-bottom:.25rem; }
+.gc-split-top { display:flex; justify-content:space-between; font-size:0.8rem; color:var(--text-2); margin-bottom:.25rem; }
 .gc-split-top b { color:var(--text-1); }
 .gc-bar { display:flex; height:9px; border-radius:999px; overflow:hidden; background:rgba(255,255,255,.06); }
 .gc-bar i { display:block; height:100%; }
 .gc-1x2 { display:grid; grid-template-columns: repeat(3,1fr); gap:.6rem; margin-top:.8rem; }
 .gc-1x2 div { text-align:center; border-radius:14px; padding:.6rem; background:rgba(255,255,255,.04); }
 .gc-1x2 b { display:block; font-family:var(--font-display); font-weight:700; font-size:1.4rem; color:var(--text-1); }
-.gc-1x2 span { font-size:.72rem; color:var(--text-2); }
+.gc-1x2 span { font-size:0.8rem; color:var(--text-2); }
 .gc-chips { display:flex; flex-wrap:wrap; gap:.6rem; }
 .gc-score { border-radius:16px; padding:.7rem 1.1rem; text-align:center; background:rgba(255,255,255,.05);
   border:1px solid var(--border-1); }
 .gc-score.top { background:var(--accent-soft); border-color:var(--border-accent); }
 .gc-score b { display:block; font-family:var(--font-display); font-weight:700; font-size:1.6rem; color:var(--text-1); }
-.gc-score span { font-size:.75rem; color:var(--text-2); }
+.gc-score span { font-size:0.8rem; color:var(--text-2); }
 @media (max-width: 760px) {
   .gc-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; padding: .8rem; }
   .gc-mid { grid-column: 1 / -1; grid-row: 1; }

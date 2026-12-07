@@ -11,6 +11,7 @@ import streamlit as st
 from common import (
     footer,
     BLUE,
+    CLOSE_CALL,
     OUTCOME_LABELS,
     PRIMARY,
     analyze_match,
@@ -123,8 +124,8 @@ st.html(
         {tri_bar(prob_local, prob_empate, prob_visitante)}
       </div>
       <div class="lali-chips" style="margin-top:.9rem;">
-        <span class="lali-chip">Pronóstico <b>{html.escape(OUTCOME_LABELS.get(str(item.get('pronostico')), '—'))}</b></span>
-        <span class="lali-chip">Confianza <b>{best * 100:.0f}%</b></span>
+        <span class="lali-chip">{"Pronóstico" if best >= CLOSE_CALL else "Igualado"} <b>{html.escape(OUTCOME_LABELS.get(str(item.get('pronostico')), '—'))}</b></span>
+        <span class="lali-chip">Probabilidad <b>{best * 100:.0f}%</b></span>
         <span class="lali-chip">Elo <b>{num(item.get('elo_local'), 0)} · {num(item.get('elo_visitante'), 0)}</b></span>
       </div>
     </div>
@@ -232,7 +233,7 @@ if marcadores:
         f'{"border-color:var(--border-accent);" if i == 0 else ""}">'
         f'<div class="lali-num" style="font-family:var(--font-display);font-size:1.8rem;font-weight:700;'
         f'color:var(--text-1);">{html.escape(m)}</div>'
-        f'<div class="lali-muted" style="font-size:.74rem;">{pct(p * 100, 1)}</div></div>'
+        f'<div class="lali-muted" style="font-size:0.8rem;">{pct(p * 100, 1)}</div></div>'
         for i, (m, p) in enumerate(marcadores.items())
     )
     st.html(
@@ -309,6 +310,8 @@ if h2h and h2h.get("partidos"):
                 hide_index=True,
                 width="stretch",
             )
+            if len(recent) < h2h["partidos"]:
+                st.caption(f"Se muestran los últimos {len(recent)} de {h2h['partidos']} enfrentamientos.")
 else:
     st.caption("Sin enfrentamientos directos registrados entre estos equipos.")
 
@@ -333,6 +336,7 @@ for column, profile, name, color in (
                 height=280,
                 area=True,
                 y_name="Elo",
+                scale=True,
                 alt=f"Evolución del Elo de {team(name)}",
             )
         else:

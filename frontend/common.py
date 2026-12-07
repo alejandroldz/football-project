@@ -27,6 +27,7 @@ from theme import (  # noqa: F401,E402
     ACCENT,
     ACCENT_2,
     BLUE,
+    CLOSE_CALL,
     GRAY,
     GRID,
     MUTED,

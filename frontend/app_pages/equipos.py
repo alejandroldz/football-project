@@ -140,7 +140,7 @@ def ficha(equipos: list, nombres: list) -> None:
                 #{resumen['posicion']} en la tabla · racha {html.escape(str(resumen['racha'] or '—'))}
               </div>
               {form_pills(resumen['forma'])}
-          <div class="lali-muted" style="font-size:.68rem;margin-top:.6rem;">Temporada partido a partido</div>
+          <div class="lali-muted" style="font-size:0.8rem;margin-top:.6rem;">Temporada partido a partido</div>
           {results_ribbon(profile.get('historial'))}
             </div>
           </div>
@@ -308,7 +308,7 @@ def ficha(equipos: list, nombres: list) -> None:
                 f'<div style="display:flex;justify-content:space-between;gap:.5rem;font-size:.8rem;">'
                 f'<span class="lali-strong">{html.escape(team(row["rival"]))}</span>'
                 f'<b class="lali-num">{int(row["goles_favor"])}-{int(row["goles_contra"])}</b></div>'
-                f'<div class="lali-muted" style="font-size:.72rem;margin-top:.15rem;">'
+                f'<div class="lali-muted" style="font-size:0.8rem;margin-top:.15rem;">'
                 f'{html.escape(short_date(row["fecha"]))} · {html.escape(str(row["condicion"]))}'
                 + (
                     f' · xG {num(row["xg_favor"])}:{num(row["xg_contra"])}'

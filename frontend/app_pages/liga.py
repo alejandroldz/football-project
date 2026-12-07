@@ -108,7 +108,7 @@ with left:
                   {crest(destacado['local'], 40)}
                   <span class="lali-strong" style="font-size:1.02rem;">{html.escape(team(destacado['local']))}</span>
                 </div>
-                <div class="lali-feat-date" style="text-align:center;color:var(--text-2);font-size:.74rem;flex:0 0 auto;">
+                <div class="lali-feat-date" style="text-align:center;color:var(--text-2);font-size:0.8rem;flex:0 0 auto;">
                   {html.escape(weekday(destacado['fecha']))}<br>
                   <b class="lali-strong">{html.escape(short_date(destacado['fecha']))}</b>
                 </div>
@@ -148,7 +148,7 @@ with right:
               <div class="lali-strong" style="font-size:1.05rem;">{html.escape(team(leader['equipo']))}</div>
               <div class="lali-num" style="font-family:var(--font-display);font-size:2.2rem;font-weight:700;
                    color:var(--accent);line-height:1.1;">{int(leader['puntos'])}</div>
-              <div class="lali-muted" style="font-size:.72rem;margin-bottom:.55rem;">puntos</div>
+              <div class="lali-muted" style="font-size:0.8rem;margin-bottom:.55rem;">puntos</div>
               {form_pills(leader['forma'])}
             </div>
             """

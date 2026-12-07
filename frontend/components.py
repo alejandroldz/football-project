@@ -806,7 +806,7 @@ def goals_detail_html(item: dict) -> str:
         mas = max(0.0, min(1.0, float(mas)))
         return (
             '<div style="margin:.35rem 0;">'
-            f'<div style="display:flex;justify-content:space-between;font-size:.74rem;color:{TEXT_2};">'
+            f'<div style="display:flex;justify-content:space-between;font-size:0.8rem;color:{TEXT_2};">'
             f'<span>Menos <b style="color:#F2F7F3;">{pct((1 - mas) * 100)}</b></span>'
             f"<span>{html.escape(label)}</span>"
             f'<span>Más <b style="color:#F2F7F3;">{pct(mas * 100)}</b></span></div>'
@@ -870,10 +870,10 @@ def match_card(
           {crest(local, 34)}
           <div style="line-height:1.1;">
             <div class="lali-strong" style="font-size:.95rem;">{html.escape(team(local))}</div>
-            <div class="lali-muted" style="font-size:.72rem;">local</div>
+            <div class="lali-muted" style="font-size:0.8rem;">local</div>
           </div>
         </div>
-        <div class="lali-match-date" style="text-align:center;color:{TEXT_2};font-size:.72rem;">
+        <div class="lali-match-date" style="text-align:center;color:{TEXT_2};font-size:0.8rem;">
           {html.escape(weekday(fecha))}<br>
           <span class="lali-strong">{html.escape(short_date(fecha))}</span>
         </div>
@@ -881,7 +881,7 @@ def match_card(
           {crest(visitante, 34)}
           <div style="line-height:1.1;text-align:right;">
             <div class="lali-strong" style="font-size:.95rem;">{html.escape(team(visitante))}</div>
-            <div class="lali-muted" style="font-size:.72rem;">visitante</div>
+            <div class="lali-muted" style="font-size:0.8rem;">visitante</div>
           </div>
         </div>
       </div>
