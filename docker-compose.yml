@@ -4,9 +4,6 @@ services:
     ports:
       - "8501:8501"
     env_file: .env
-    environment:
-      R2_BUCKET: ""
-      DATABASE_PROVIDER: csv
     volumes:
       - ./data:/app/data
       - ./models:/app/models

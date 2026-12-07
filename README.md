@@ -87,9 +87,9 @@ copy .env.example .env
 
 ## Capas y providers
 
-![Pipeline de actualización y capas de LaLiga Analytics en Render, desde las fuentes de datos hasta la interfaz y R2](pipeline-actual.png)
+![Pipeline de actualización y capas de LaLiga Analytics en Render, desde las fuentes de datos hasta la interfaz y R2](pipeline.png)
 
-[Diagrama editable en Draw.io](pipeline-actual.drawio)
+[Diagrama editable en Draw.io](pipeline.drawio)
 
 El proyecto está separado en capas sencillas:
 
@@ -278,8 +278,8 @@ football-project/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── render.yaml
-├── pipeline-actual.drawio
-├── pipeline-actual.png
+├── pipeline.drawio
+├── pipeline.png
 ├── AI_USAGE.md
 ├── pyproject.toml
 ├── requirements.txt

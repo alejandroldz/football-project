@@ -39,7 +39,6 @@ Thumbs.db
 # Documentación / misc
 README.md
 AI_USAGE.md
-pipeline.drawio.png
 tests/
 .coverage
 
