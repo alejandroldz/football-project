@@ -826,6 +826,15 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 @media (max-width: 640px) {
   [data-testid="stExpandSidebarButton"], [data-testid="stSidebar"] { display: none !important; }
 }
+/* Entre 641 y 767 px (escritorio en pantalla dividida) Streamlit pasa la navegación al panel
+   lateral; abierto empujaba el contenido y lo dejaba apretado. Aquí se superpone en vez de empujar. */
+@media (min-width: 641px) and (max-width: 767px) {
+  [data-testid="stSidebar"] {
+    position: fixed !important; top: 0 !important; left: 0 !important;
+    height: 100vh !important; z-index: 1000 !important;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+  }
+}
 
 /* Texto sobre el verde de los botones primarios: tinta oscura, no blanco. */
 [data-testid="stBaseButton-primary"],
