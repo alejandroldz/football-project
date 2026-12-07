@@ -450,6 +450,9 @@ def chart_scatter(
         "nameTextStyle": {"color": MUTED, "fontSize": 11, "align": "left"},
         **_axis(),
     }
+    if scale:
+        option["xAxis"]["boundaryGap"] = ["8%", "8%"]
+        option["yAxis"]["boundaryGap"] = ["12%", "12%"]
     option["series"] = [
         {
             "type": "scatter",
