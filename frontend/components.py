@@ -397,7 +397,7 @@ def topbar(connected: bool | None = None) -> None:
 _MOBILE_NAV = [
     ("liga", "app_pages/liga.py", "Panel", ":material/insights:"),
     ("clasificacion", "app_pages/clasificacion.py", "Tabla", ":material/leaderboard:"),
-    ("jornada", "app_pages/jornada.py", "Jornada", ":material/calendar_month:"),
+    ("partidos", "app_pages/jornada.py", "Partidos", ":material/calendar_month:"),
     ("chat", "app_pages/chat.py", "Analista", ":material/forum:"),
 ]
 _MOBILE_MORE = [

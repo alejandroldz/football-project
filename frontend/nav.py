@@ -29,7 +29,12 @@ PAGES = {
         st.Page(_page("equipos.py"), title="Equipos", icon=":material/shield:"),
     ],
     "Partidos": [
-        st.Page(_page("jornada.py"), title="Jornada", icon=":material/calendar_month:"),
+        st.Page(
+            _page("jornada.py"),
+            title="Próximos partidos",
+            icon=":material/calendar_month:",
+            url_path="partidos",
+        ),
         st.Page(_page("partido.py"), title="Centro de partido", icon=":material/stadium:"),
         st.Page(_page("goles.py"), title="Goles", icon=":material/sports_score:"),
         st.Page(_page("historial.py"), title="Historial", icon=":material/history:"),

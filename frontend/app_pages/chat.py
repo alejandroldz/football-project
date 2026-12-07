@@ -23,7 +23,7 @@ page_header(
     "Habla con el",
     "analista",
     "Pregunta por el estado de forma de un equipo, el pronóstico de un "
-    "partido, una comparación histórica o la mejor apuesta de la jornada. "
+    "partido, una comparación histórica o la mejor apuesta de los próximos partidos. "
     "El agente consulta los datos y el modelo en tiempo real.",
     anim=ANIM,
 )
@@ -51,7 +51,7 @@ if not st.session_state.messages:
     suggestions = {
         ":blue[:material/help:] ¿Cómo llega el Real Madrid?": "¿Cómo llega el Real Madrid a su próximo partido?",
         ":green[:material/analytics:] Pronóstico Barcelona vs Villarreal": "¿Cuál es el pronóstico del partido Barcelona vs Villarreal?",
-        ":orange[:material/attach_money:] Mejor apuesta de la jornada": "¿Cuál es la mejor apuesta para esta jornada?",
+        ":orange[:material/attach_money:] Mejor apuesta de los próximos partidos": "¿Cuál es la mejor apuesta para los próximos partidos?",
         ":violet[:material/history:] Historial Barcelona vs Real Madrid": "Resume el historial reciente entre Barcelona y Real Madrid.",
     }
     picked = st.pills(

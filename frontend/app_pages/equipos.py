@@ -45,7 +45,7 @@ ANIM = anim_cls(PAGE)
 topbar()
 mobile_nav(PAGE)
 st.page_link(
-    "app_pages/jornada.py", label="Volver a Jornada", icon=":material/arrow_back:"
+    "app_pages/jornada.py", label="Volver a Partidos", icon=":material/arrow_back:"
 )
 
 _skel = page_skeleton()

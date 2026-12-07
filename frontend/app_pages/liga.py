@@ -1,4 +1,4 @@
-"""Panel general de la liga: bento con próxima jornada, líder, KPIs y gráficos."""
+"""Panel general de la liga: bento con próximos partidos, líder, KPIs y gráficos."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ page_header(
 )
 
 # ---------------------------------------------------------------------------
-# Bento: próxima jornada (2/3) + líder (1/3)
+# Bento: próximos partidos (2/3) + líder (1/3)
 # ---------------------------------------------------------------------------
 
 jornada, _ = load_jornada()
@@ -87,7 +87,7 @@ left, right = st.columns([1.9, 1], gap="medium")
 with left:
     partidos = (jornada or {}).get("partidos", [])
     if partidos:
-        # Partido de la jornada: el de mayor Elo combinado; la cuenta atrás
+        # Partido destacado: el de mayor Elo combinado; la cuenta atrás
         # mira al primer partido por fecha.
         destacado = max(
             partidos,
@@ -100,17 +100,17 @@ with left:
             f"""
             <div id="cd" style="font:600 .8rem Inter,sans-serif;color:#A7B8AC;
                  letter-spacing:.06em;padding:.1rem 0 .45rem;">
-              La jornada empieza en…</div>
+              El próximo partido empieza en…</div>
             <script>
               const objetivo = new Date("{primero['fecha']}T{hora_primero}:00");
               const el = document.getElementById("cd");
               function tick() {{
                 let s = Math.floor((objetivo - new Date()) / 1000);
-                if (s <= 0) {{ el.textContent = "La jornada ya está en marcha"; return; }}
+                if (s <= 0) {{ el.textContent = "El próximo partido ya está en marcha"; return; }}
                 const d = Math.floor(s / 86400); s -= d * 86400;
                 const h = Math.floor(s / 3600); s -= h * 3600;
                 const m = Math.floor(s / 60); s -= m * 60;
-                el.textContent = "La jornada empieza en " +
+                el.textContent = "El próximo partido empieza en " +
                   (d ? d + "d " : "") + h + "h " + m + "m " + s + "s";
               }}
               tick(); setInterval(tick, 1000);
@@ -128,7 +128,7 @@ with left:
         st.html(
             f"""
             <div class="lali-match {ANIM}" style="--i:1;padding:1.2rem 1.3rem;height:100%;">
-              <div class="lali-micro">Partido de la jornada</div>
+              <div class="lali-micro">Partido destacado</div>
               <div class="lali-feat-row" style="display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin:.7rem 0 .2rem;">
                 <div class="lali-feat-team" style="display:flex;align-items:center;gap:.55rem;min-width:0;">
                   {crest(destacado['local'], 40)}
@@ -149,7 +149,7 @@ with left:
             """
         )
         if st.button(
-            "Ver la jornada completa",
+            "Ver todos los partidos",
             icon=":material/calendar_month:",
             key="panel_go_jornada",
         ):
@@ -157,7 +157,7 @@ with left:
     else:
         st.html(
             f'<div class="lali-match {ANIM}" style="--i:1;padding:1.2rem;">'
-            '<div class="lali-micro">Próxima jornada</div>'
+            '<div class="lali-micro">Próximos partidos</div>'
             '<p class="lali-muted" style="margin-top:.6rem;">No hay próximos partidos disponibles ahora mismo.</p></div>'
         )
 

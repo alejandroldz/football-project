@@ -153,7 +153,7 @@ def chart_over_under(datos: dict | None, titulo: str) -> None:
 topbar()
 mobile_nav(PAGE)
 st.page_link(
-    "app_pages/jornada.py", label="Volver a Jornada", icon=":material/arrow_back:"
+    "app_pages/jornada.py", label="Volver a Partidos", icon=":material/arrow_back:"
 )
 
 _skel = page_skeleton()
@@ -174,7 +174,7 @@ page_header(
     "Marcadores y",
     "líneas de gol",
     "Los marcadores más probables y la probabilidad de más o menos goles en "
-    "cada partido de la jornada.",
+    "cada uno de los próximos partidos.",
     anim=ANIM,
 )
 

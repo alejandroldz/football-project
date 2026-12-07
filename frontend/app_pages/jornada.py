@@ -1,4 +1,4 @@
-"""Próxima jornada: tarjetas con pronóstico, acceso al centro de partido e IA."""
+"""Próximos partidos: tarjetas con pronóstico, acceso al centro de partido e IA."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ from common import (
     topbar,
 )
 
-PAGE = "jornada"
+PAGE = "partidos"
 ANIM = anim_cls(PAGE)
 
 st.session_state.setdefault("analysis", {})
@@ -64,7 +64,7 @@ if not partidos:
     st.stop()
 
 page_header(
-    "Jornada",
+    "Partidos",
     "El próximo",
     "asalto",
     "Los diez siguientes partidos con el pronóstico 1X2, el contexto de cada "
@@ -218,14 +218,14 @@ for index, item in enumerate(partidos):
 st.write("")
 
 # ---------------------------------------------------------------------------
-# Vista de la jornada: lo secundario, plegado
+# Vista de los partidos: lo secundario, plegado
 # ---------------------------------------------------------------------------
 
-with st.expander("Vista de la jornada", icon=":material/bar_chart:"):
+with st.expander("Vista de los partidos", icon=":material/bar_chart:"):
     st.html(
         kpi_row(
             [
-                ("Partidos", kpis["total"], "en la jornada"),
+                ("Partidos", kpis["total"], "próximos"),
                 ("Confianza media", f"{kpis['confianza_media']:.1f}%", "del pronóstico más probable"),
                 ("Favoritos locales", kpis["favoritos_local"], f"empates {kpis['favoritos_empate']}"),
                 ("Favoritos visitantes", kpis["favoritos_visitante"], "victorias a domicilio"),
@@ -269,7 +269,7 @@ with st.expander("Vista de la jornada", icon=":material/bar_chart:"):
             ],
             center_label=str(kpis["total"]),
             height=300,
-            alt="Reparto de pronósticos favoritos de la jornada",
+            alt="Reparto de pronósticos favoritos de los próximos partidos",
         )
         st.caption("Número de partidos en los que el modelo favorece a cada resultado.")
 
@@ -303,7 +303,7 @@ with st.expander("Vista de la jornada", icon=":material/bar_chart:"):
         if item.get("xg_local") is not None and item.get("xg_visitante") is not None
     ]
     if xg_rows:
-        section("xG de la jornada", "Goles esperados (últimos 5) de local y visitante")
+        section("xG de los próximos partidos", "Goles esperados (últimos 5) de local y visitante")
         chart_grouped_bars(
             pd.DataFrame(xg_rows),
             "partido",
@@ -312,7 +312,7 @@ with st.expander("Vista de la jornada", icon=":material/bar_chart:"):
             height=min(460, 90 + len(xg_rows) * 36),
             suffix="",
             labels=False,
-            alt="xG de local y visitante en cada partido de la jornada",
+            alt="xG de local y visitante en cada uno de los próximos partidos",
         )
         st.caption("Códigos del eje X: iniciales del equipo local y del visitante.")
 
