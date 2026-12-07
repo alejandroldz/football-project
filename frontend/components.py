@@ -79,8 +79,8 @@ LOADING_HTML = """
   <div class="lali-skel w60"></div>
   <div class="lali-skel w40"></div>
   <div class="lali-msgs">
-    <p class="lali-msg">Los datos se están cargando.<br>El primer arranque puede tardar un poco.</p>
-    <p class="lali-msg">El servicio gratuito se duerme cuando nadie lo usa.<br>Ya está despertando, gracias por la paciencia.</p>
+    <p class="lali-msg">Cargando los datos…<br>Puede tardar unos segundos.</p>
+    <p class="lali-msg">Ya casi está.<br>Gracias por la paciencia.</p>
     <p class="lali-msg">Casi listo. Estamos preparando los datos<br>y calentando los modelos.</p>
   </div>
 </div>
@@ -384,10 +384,10 @@ def topbar(connected: bool | None = None) -> None:
         st.html(
             """
             <div class="lali-topbar" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
-              <div class="lali-brand">
+              <a href="/" target="_self" class="lali-brand" style="text-decoration:none;">
                 <img class="mark-img" src="/app/static/logo.png" alt="LaLiga Analytics" />
                 <div class="name">LaLiga <span>Analytics</span></div>
-              </div>
+              </a>
             </div>
             """
         )

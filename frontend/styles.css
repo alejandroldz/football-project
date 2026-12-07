@@ -726,6 +726,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   .st-key-lali-chat-back,
   [data-testid="stElementContainer"]:has(.lali-jornada-contexto) { display: block; }
   .lali-match:has(.lali-jornada-veredicto) .lali-kv { display: none; }
+  [data-testid="stTextInput"] input, [data-testid="stChatInput"] textarea, [data-testid="stSelectbox"] input { font-size: 16px !important; }
   .lali-jornada-contexto { color: var(--text-2); font-size: .82rem; padding: 0 .4rem .3rem; }
   .lali-jornada-contexto summary { cursor: pointer; min-height: 36px; align-content: center; }
   [data-testid="stBottom"]:has(.st-key-chat_input) {

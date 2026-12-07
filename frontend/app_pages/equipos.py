@@ -79,6 +79,8 @@ elif "team_selector" not in st.session_state:
     qp = st.query_params.get("equipo")
     if qp in nombres:
         st.session_state["team_selector"] = qp
+    elif "barcelona" in nombres:
+        st.session_state["team_selector"] = "barcelona"
 
 @st.fragment
 def ficha(equipos: list, nombres: list) -> None:
@@ -266,10 +268,12 @@ def ficha(equipos: list, nombres: list) -> None:
         history = pd.DataFrame(profile["historial"])
         if not history.empty:
             history["fecha_corta"] = history["fecha"].apply(short_date)
+            history["Goles a favor"] = history["goles_favor"]
+            history["Goles contra"] = history["goles_contra"]
             chart_grouped_bars(
                 history,
                 "fecha_corta",
-                ["goles_favor", "goles_contra"],
+                ["Goles a favor", "Goles contra"],
                 colors=(PRIMARY, RED),
                 height=340,
                 labels=False,
