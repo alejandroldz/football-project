@@ -50,7 +50,7 @@ if pregunta_url:
 if not st.session_state.messages:
     suggestions = {
         ":blue[:material/help:] ¿Cómo llega el Real Madrid?": "¿Cómo llega el Real Madrid a su próximo partido?",
-        ":green[:material/analytics:] Pronóstico Barcelona vs Villarreal": "¿Cuál es el pronóstico del partido Barcelona vs Villarreal?",
+        ":green[:material/analytics:] Pronóstico del próximo partido del Barça": "¿Cuál es el pronóstico del próximo partido del Barcelona?",
         ":orange[:material/attach_money:] Mejor apuesta de los próximos partidos": "¿Cuál es la mejor apuesta para los próximos partidos?",
         ":violet[:material/history:] Historial Barcelona vs Real Madrid": "Resume el historial reciente entre Barcelona y Real Madrid.",
     }
@@ -76,7 +76,7 @@ if prompt:
         thinking = st.empty()
         thinking.html(
             '<div class="lali-typing"><i></i><i></i><i></i>'
-            '<span class="lali-muted" style="font-size:.78rem;margin-left:.4rem;">'
+            '<span class="lali-muted" style="font-size:0.8rem;margin-left:.4rem;">'
             "Consultando el histórico y el modelo…</span></div>"
         )
         response, failure = chat_agent(st.session_state.messages)

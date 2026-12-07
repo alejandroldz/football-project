@@ -8,6 +8,7 @@ import streamlit as st
 from common import (
     footer,
     BLUE,
+    CLOSE_CALL,
     OUTCOME_LABELS,
     PRIMARY,
     analyze_match,
@@ -146,13 +147,14 @@ for index, item in enumerate(partidos):
     best = max(prob_local, prob_empate, prob_visitante)
     pronostico = item.get("pronostico")
     badge = OUTCOME_LABELS.get(str(pronostico), "Sin pronóstico")
+    lead = "Pronóstico" if best >= CLOSE_CALL else "Igualado"
     extra = (
         '<div class="lali-jornada-veredicto" style="margin-top:.7rem;display:flex;justify-content:space-between;'
         'align-items:center;gap:.5rem;">'
         '<span class="lali-badge" style="background:var(--accent-soft);'
-        'color:var(--accent);">Pronóstico · '
+        f'color:var(--accent);">{lead} · '
         f"{badge}</span>"
-        f'<span class="lali-muted" style="font-size:.75rem;">Confianza '
+        f'<span class="lali-muted" style="font-size:0.8rem;">Probabilidad '
         f"{best * 100:.0f}%</span></div>"
     )
     meta = [
@@ -226,7 +228,7 @@ with st.expander("Vista de los partidos", icon=":material/bar_chart:"):
         kpi_row(
             [
                 ("Partidos", kpis["total"], "próximos"),
-                ("Confianza media", f"{kpis['confianza_media']:.1f}%", "del pronóstico más probable"),
+                ("Probabilidad media", f"{kpis['confianza_media']:.1f}%", "del pronóstico más probable"),
                 ("Favoritos locales", kpis["favoritos_local"], f"empates {kpis['favoritos_empate']}"),
                 ("Favoritos visitantes", kpis["favoritos_visitante"], "victorias a domicilio"),
             ]
@@ -275,7 +277,7 @@ with st.expander("Vista de los partidos", icon=":material/bar_chart:"):
 
     st.write("")
 
-    section("Confianza", "Qué partidos son más predecibles")
+    section("Probabilidad del pronóstico", "Qué partidos son más predecibles")
     chart_ranking(
         pd.DataFrame(conf_rows),
         "partido",
@@ -283,10 +285,10 @@ with st.expander("Vista de los partidos", icon=":material/bar_chart:"):
         color=PRIMARY,
         height=min(460, 90 + len(conf_rows) * 36),
         suffix="%",
-        alt="Confianza del pronóstico en cada partido",
+        alt="Probabilidad del pronóstico en cada partido",
     )
     st.caption(
-        "Confianza: probabilidad del resultado más probable; no es una medida "
+        "Probabilidad del resultado más probable; por debajo del 40% el partido está igualado y no es una medida "
         "de acierto garantizado, sino de separación entre clases."
     )
 

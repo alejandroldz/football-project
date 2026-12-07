@@ -49,6 +49,8 @@ RESULT_LABELS = {"V": "Victoria", "E": "Empate", "D": "Derrota"}
 # 1X2 en gráficos categóricos (donut, apiladas)
 OUTCOME_COLORS = {"H": ACCENT, "D": ORANGE, "A": BLUE}
 OUTCOME_LABELS = {"H": "Local", "D": "Empate", "A": "Visitante"}
+# Por debajo de esta probabilidad el pronóstico se presenta como partido igualado
+CLOSE_CALL = 0.40
 # Zonas de la clasificación
 ZONE_COLORS = {
     "champions": BLUE,
