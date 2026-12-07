@@ -92,6 +92,8 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   overflow-x: auto;
   scrollbar-width: none;
   max-width: 100%;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 [data-testid="stButtonGroup"] [role="radiogroup"]::-webkit-scrollbar { display: none; }
 [data-testid="stButtonGroup"] [role="radiogroup"] button { flex: 0 0 auto; max-width: none; }
