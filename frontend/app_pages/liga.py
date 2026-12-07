@@ -187,6 +187,9 @@ left, right = st.columns([1.6, 1], gap="large")
 with left:
     if not seasons.empty:
         chart_season_goals(seasons, height=360)
+        st.caption(
+            f"{seasons['temporada'].iloc[-1]} es la temporada en curso: aún no está completa."
+        )
 with right:
     chart_donut(
         ["Victoria local", "Empate", "Victoria visitante"],
@@ -248,6 +251,7 @@ with right:
     elo = pd.DataFrame(overview.get("elo_top", []))
     if not elo.empty:
         elo["nombre"] = elo["equipo"].apply(team)
+        st.markdown("**Ranking Elo actual**")
         chart_ranking(
             elo,
             "nombre",

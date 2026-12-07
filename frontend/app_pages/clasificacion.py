@@ -189,7 +189,7 @@ def tabla_y_carrera(tabla: pd.DataFrame, season: str) -> None:
     )
     st.caption(
         "Borde izquierdo: Champions (1-4), Europa (5-6), Conference (7) y descenso "
-        "(últimos 3)."
+        "(últimos 3). PJ puede diferir entre equipos porque la jornada en curso no ha terminado."
     )
 
     if vista == "Completa":
