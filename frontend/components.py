@@ -423,6 +423,11 @@ def mobile_nav(active: str) -> None:
                 for slug, label, icon in _MOBILE_MORE:
                     st.page_link(f"app_pages/{slug}.py", label=label, icon=icon)
     href = next((h for slug, h in _MOBILE_NAV_HREFS if slug == active), None)
+    if href is None and any(slug == active for slug, *_ in _MOBILE_MORE):
+        st.html(
+            "<style>.st-key-lali-mnav [data-testid='stPopoverButton']{color:var(--accent)!important;}"
+            ".st-key-lali-mnav [data-testid='stPopoverButton'] svg{fill:var(--accent)!important;}</style>"
+        )
     if href is not None:
         st.html(
             f"<style>.st-key-lali-mnav a[href='{href}']{{color:var(--accent)!important;}}"
