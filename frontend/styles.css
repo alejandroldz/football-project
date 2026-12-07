@@ -96,6 +96,13 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 [data-testid="stButtonGroup"] [role="radiogroup"]::-webkit-scrollbar { display: none; }
+/* Sugerencias del chat: caben todas, en varias filas si hace falta */
+.st-key-chat_suggestions [role="radiogroup"] {
+  flex-wrap: wrap !important;
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 [data-testid="stButtonGroup"] [role="radiogroup"] button { flex: 0 0 auto; max-width: none; }
 [data-testid="stButtonGroup"] button { white-space: nowrap; }
 [data-testid="stButtonGroup"] button p,
@@ -715,6 +722,9 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 /* --- Móvil v2: correcciones tras revisión en 390px ------------------------------------------------ */
 .lali-tri i.win { animation-name: tri-glow-soft; }
 @keyframes tri-glow-soft { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+@media (min-width: 641px) {
+  .st-key-lali-topbar { margin-left: 0; margin-right: 0; padding: 0; }
+}
 @media (max-width: 640px) {
   .st-key-lali-topbar { margin-bottom: 0; top: 0; background: rgba(9, 14, 11, 0.96); width: calc(100% + 2rem); max-width: none; }
   header[data-testid="stHeader"] { display: none !important; }
