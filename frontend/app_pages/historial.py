@@ -28,7 +28,7 @@ PAGE = "historial"
 ANIM = anim_cls(PAGE)
 
 GOLES_LABELS = {"MAS_2_5": "Más de 2.5", "MENOS_2_5": "Menos de 2.5"}
-PAGE_SIZE = 30
+PAGE_SIZE = 20
 
 topbar()
 mobile_nav(PAGE)
