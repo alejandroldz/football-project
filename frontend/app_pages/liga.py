@@ -6,7 +6,6 @@ import html
 
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 
 from common import (
     footer,
@@ -87,37 +86,12 @@ left, right = st.columns([1.9, 1], gap="medium")
 with left:
     partidos = (jornada or {}).get("partidos", [])
     if partidos:
-        # Partido destacado: el de mayor Elo combinado; la cuenta atrás
-        # mira al primer partido por fecha.
+        # Partido destacado: el de mayor Elo combinado.
         destacado = max(
             partidos,
             key=lambda p: (p.get("elo_local") or 0) + (p.get("elo_visitante") or 0),
         )
         otros = [p for p in partidos if p is not destacado][:3]
-        primero = min(partidos, key=lambda p: str(p.get("fecha") or "9999"))
-        hora_primero = str(primero.get("hora") or "21:00")
-        components.html(
-            f"""
-            <div id="cd" style="font:600 .8rem Inter,sans-serif;color:#A7B8AC;
-                 letter-spacing:.06em;padding:.1rem 0 .45rem;">
-              El próximo partido empieza en…</div>
-            <script>
-              const objetivo = new Date("{primero['fecha']}T{hora_primero}:00");
-              const el = document.getElementById("cd");
-              function tick() {{
-                let s = Math.floor((objetivo - new Date()) / 1000);
-                if (s <= 0) {{ el.textContent = "El próximo partido ya está en marcha"; return; }}
-                const d = Math.floor(s / 86400); s -= d * 86400;
-                const h = Math.floor(s / 3600); s -= h * 3600;
-                const m = Math.floor(s / 60); s -= m * 60;
-                el.textContent = "El próximo partido empieza en " +
-                  (d ? d + "d " : "") + h + "h " + m + "m " + s + "s";
-              }}
-              tick(); setInterval(tick, 1000);
-            </script>
-            """,
-            height=30,
-        )
         otros_html = "".join(
             f'<div style="display:flex;justify-content:space-between;gap:.6rem;font-size:.8rem;'
             f'padding:.3rem 0;border-top:1px dashed rgba(163,230,53,.10);">'
