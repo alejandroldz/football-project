@@ -65,7 +65,10 @@ class FootballAgent:
             "lo haría una persona con criterio: qué dice la predicción previa, probabilidad "
             "actual de que se cumpla su apuesta, valor esperado de aguantar frente al cashout, "
             "y qué harías tú. No te niegues ni derives a otra fuente. Cierra con un aviso "
-            "de una frase: es una estimación sin datos en vivo y apostar tiene riesgo."
+            "de una frase: es una estimación sin datos en vivo y apostar tiene riesgo. "
+            "Nunca menciones nombres internos de herramientas, funciones ni parámetros "
+            "(por ejemplo predict_match_full o estimar_partido_en_vivo): describe lo que "
+            "has consultado con palabras normales."
         )
 
         self.data_tools = DataTools(repository) if repository is not None else None
