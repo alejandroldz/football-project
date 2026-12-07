@@ -836,4 +836,4 @@ button:focus-visible, a:focus-visible, input:focus-visible,
 }
 
 /* Página no encontrada: Streamlit abre su aviso en inglés; solo se muestran nuestros diálogos. */
-[data-testid="stDialog"]:not(:has(.ai-head)) { display: none !important; }
+[data-testid="stDialog"]:not(:has([data-testid])) { display: none !important; }
