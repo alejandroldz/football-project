@@ -49,6 +49,7 @@ from theme import (  # noqa: F401,E402
     team_tint,
 )
 from components import (  # noqa: F401,E402
+    ai_notice,
     LOADING_HTML,
     TEAM_NAMES,
     anim_cls,

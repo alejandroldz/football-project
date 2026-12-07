@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from common import anim_cls, chat_agent, footer, mark_seen, mobile_nav, page_header, stream_out, topbar
+from common import ai_notice, anim_cls, chat_agent, footer, mark_seen, mobile_nav, page_header, stream_out, topbar
 import streamlit.components.v1 as components
 
 PAGE = "chat"
@@ -28,6 +28,7 @@ page_header(
     anim=ANIM,
 )
 
+ai_notice()
 st.write("")
 
 for message in st.session_state.messages:

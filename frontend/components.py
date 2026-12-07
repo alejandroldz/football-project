@@ -897,6 +897,17 @@ def match_card(
     """
 
 
+def ai_notice() -> None:
+    """Aviso discreto: los modelos de IA son gratuitos y pueden no responder."""
+    st.html(
+        '<div class="ai-notice">'
+        '<i aria-hidden="true">i</i>'
+        "<span>Los modelos de IA que usamos son gratuitos y dependen de su disponibilidad, "
+        "así que a veces pueden no responder. Si pasa, inténtalo de nuevo más tarde.</span>"
+        "</div>"
+    )
+
+
 def error_banner(message: str | None = None) -> None:
     st.error(
         "No se pudieron cargar los datos. Inténtalo de nuevo en unos segundos.",

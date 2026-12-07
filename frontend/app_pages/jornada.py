@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from common import (
+    ai_notice,
     footer,
     BLUE,
     CLOSE_CALL,
@@ -80,6 +81,7 @@ def match_key(item: dict) -> str:
 
 @st.dialog("Análisis táctico", icon=":material/insights:")
 def analysis_dialog(item: dict) -> None:
+    ai_notice()
     key = match_key(item)
     fresh = key not in st.session_state.analysis
     if fresh:
@@ -108,6 +110,7 @@ def analysis_dialog(item: dict) -> None:
 
 @st.dialog("Estrategia de apuestas", icon=":material/attach_money:")
 def bets_dialog(item: dict) -> None:
+    ai_notice()
     key = match_key(item)
     fresh = key not in st.session_state.bets
     if fresh:

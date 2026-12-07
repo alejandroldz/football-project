@@ -9,6 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from common import (
+    ai_notice,
     footer,
     BLUE,
     CLOSE_CALL,
@@ -353,6 +354,7 @@ section("Lectura del analista", "Informe táctico y estrategia de mercados")
 
 @st.dialog("Análisis táctico", icon=":material/insights:")
 def analysis_dialog() -> None:
+    ai_notice()
     fresh = key not in st.session_state.analysis
     if fresh:
         with st.spinner("El analista está preparando el informe…"):
@@ -378,6 +380,7 @@ def analysis_dialog() -> None:
 
 @st.dialog("Estrategia de apuestas", icon=":material/attach_money:")
 def bets_dialog() -> None:
+    ai_notice()
     fresh = key not in st.session_state.bets
     if fresh:
         with st.spinner("Evaluando mercados…"):
@@ -401,6 +404,7 @@ def bets_dialog() -> None:
         st.markdown(st.session_state.bets[key])
 
 
+ai_notice()
 b1, b2 = st.columns(2)
 with b1:
     if st.button(
