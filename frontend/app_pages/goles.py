@@ -227,6 +227,8 @@ with derecha:
         for i, (m, p) in enumerate((elegido.get("marcadores_probables") or {}).items())
     )
     st.html(card("Marcadores más probables", f'<div class="gc-chips">{chips}</div>'))
+    st.html(card(f"Goles de {team(local)}", lineas(elegido.get("local_mas"), "Goles")))
+    st.html(card(f"Goles de {team(visitante)}", lineas(elegido.get("visitante_mas"), "Goles")))
 
 st.write("")
 section("Mapa de marcadores", "Probabilidad (%) de cada resultado exacto")
@@ -236,13 +238,6 @@ chart_score_heatmap(
     float(elegido.get("goles_esperados_local") or 0),
     float(elegido.get("goles_esperados_visitante") or 0),
 )
-
-st.write("")
-a, b = st.columns(2, gap="medium")
-with a:
-    st.html(card(f"Goles de {team(local)}", lineas(elegido.get("local_mas"), "Goles")))
-with b:
-    st.html(card(f"Goles de {team(visitante)}", lineas(elegido.get("visitante_mas"), "Goles")))
 
 footer()
 
