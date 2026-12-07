@@ -46,6 +46,24 @@ mobile_nav(PAGE)
 # ---------------------------------------------------------------------------
 
 
+_CLASES = {"H": "1", "D": "X", "A": "2"}
+_HIPERPARAMETROS = {
+    "colsample_bytree": "Columnas por árbol",
+    "learning_rate": "Tasa de aprendizaje",
+    "max_depth": "Profundidad máxima",
+    "n_estimators": "Nº de árboles",
+    "subsample": "Submuestra",
+    "min_child_weight": "Peso mínimo por hoja",
+    "reg_lambda": "Regularización L2",
+    "reg_alpha": "Regularización L1",
+    "gamma": "Gamma",
+}
+
+
+def _hp_name(key: str) -> str:
+    return _HIPERPARAMETROS.get(key, key.replace("_", " ").capitalize())
+
+
 def _tiles(items: list[tuple[str, object]]) -> None:
     """Rejilla de tarjetas pequeñas etiqueta-valor (hiperparámetros, etc.)."""
     cells = "".join(
@@ -133,7 +151,6 @@ def mostrar_modelo_1x2():
         ),
         chips=[
             ("Algoritmo", info.get("tipo") or "—"),
-            ("Features", thousands(info.get("features"))),
         ],
         anim=ANIM,
     )
@@ -149,7 +166,7 @@ def mostrar_modelo_1x2():
                 (
                     "Features",
                     thousands(info.get("features")),
-                    f"clases {' / '.join(info.get('clases', []))}",
+                    f"clases {' / '.join(_CLASES.get(c, c) for c in info.get('clases', []))}",
                 ),
             ]
         )
@@ -192,7 +209,7 @@ def mostrar_modelo_1x2():
     if best_params:
         _tiles(
             [
-                (str(key).replace("classifier__", ""), value)
+                (_hp_name(str(key).replace("classifier__", "")), value)
                 for key, value in best_params.items()
             ]
         )
@@ -205,7 +222,7 @@ def mostrar_modelo_1x2():
     _facts(
         [
             ("Algoritmo", info.get("tipo") or "—"),
-            ("Clases", ", ".join(info.get("clases", []))),
+            ("Clases", ", ".join(_CLASES.get(c, c) for c in info.get("clases", []))),
             ("Nº de features", info.get("features")),
         ],
         [
