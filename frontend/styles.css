@@ -714,7 +714,9 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 .lali-tri i.win { animation-name: tri-glow-soft; }
 @keyframes tri-glow-soft { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
 @media (max-width: 640px) {
-  .st-key-lali-topbar { margin-bottom: 0; }
+  .st-key-lali-topbar { margin-bottom: 0; top: 0; background: rgba(9, 14, 11, 0.96); }
+  header[data-testid="stHeader"] { display: none !important; }
+  [data-testid="stLayoutWrapper"]:has(> .st-key-lali-topbar) { position: sticky; top: .5rem; z-index: 990; }
   [data-testid="stMainBlockContainer"] { padding-top: .75rem !important; }
   .lali-pagehead { margin-bottom: .35rem; }
   .lali-pagehead p { margin-bottom: .25rem; }
@@ -727,7 +729,7 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
   .lali-jornada-contexto { color: var(--text-2); font-size: .82rem; padding: 0 .4rem .3rem; }
   .lali-jornada-contexto summary { cursor: pointer; min-height: 36px; align-content: center; }
   [data-testid="stBottom"]:has(.st-key-chat_input) {
-    bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(3.6rem + env(safe-area-inset-bottom, 0px));
   }
   .st-key-lali-mnav [data-testid="stPopoverButton"] {
     min-height: 44px;
