@@ -530,6 +530,12 @@ a[data-testid="stTopNavDropdownLink"][aria-current="page"] {
 }
 .lali-kpi small { color: var(--text-2); font-size: 0.8rem; display: block; margin-top: 0.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* La etiqueta es un span: sin display:block el recorte no se aplicaba y se montaba sobre la tarjeta vecina. */
+.lali-kpi .k { display: block; }
+@media (min-width: 641px) and (max-width: 1100px) {
+  .lali-kpi .k, .lali-kpi small { white-space: normal; overflow-wrap: break-word; }
+}
+
 /* --- Barra inferior móvil ---------------------------------------------------- */
 .st-key-lali-mnav { display: none; }
 
