@@ -68,7 +68,8 @@ class FootballAgent:
             "de una frase: es una estimación sin datos en vivo y apostar tiene riesgo. "
             "Nunca menciones nombres internos de herramientas, funciones ni parámetros "
             "(por ejemplo predict_match_full o estimar_partido_en_vivo): describe lo que "
-            "has consultado con palabras normales."
+            "has consultado con palabras normales. "
+            "Para los resultados usa 1/X/2 o local/empate/visitante, nunca H, D o A."
         )
 
         self.data_tools = DataTools(repository) if repository is not None else None
