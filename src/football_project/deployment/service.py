@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 APP = Path(__file__).resolve().parents[3]
 API_PORT = "8000"
 POLL_SECONDS = 60
-RETRY_SECONDS = 3600
+RETRY_SECONDS = 600
 PIPELINE_TIMEOUT = 1800
 
 
@@ -82,7 +82,7 @@ def stop(process):
             process.wait()
 
 
-def wait_for_api(process, timeout=60):
+def wait_for_api(process, timeout=180):
     deadline = time.monotonic() + timeout
     while process.poll() is None and time.monotonic() < deadline:
         try:

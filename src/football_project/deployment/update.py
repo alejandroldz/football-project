@@ -20,8 +20,8 @@ load_dotenv()
 ULTIMA_COMPLETA = "ultima_completa.txt"
 
 
-def _dias_reentreno() -> int:
-    return int(os.getenv("DIAS_REENTRENO", "7"))
+def _dias_reentreno() -> float:
+    return float(os.getenv("DIAS_REENTRENO", "3.5"))
 
 
 def _fecha_ultima_completa(estado) -> datetime | None:

@@ -45,10 +45,10 @@ El pipeline y los datos se ejecuta y actualizan en dos modos:
   empezar hace una comprobación barata (una llamada). Si no hay resultados
   nuevos, deja la API en marcha. Si los hay, para FastAPI durante el cálculo
   para liberar memoria. Streamlit sigue en marcha.
-- **Completa** (semanal): cada `DIAS_REENTRENO` días desde la última,
+- **Completa** (dos veces por semana): cada `DIAS_REENTRENO` días desde la última,
   descarga la temporada actual de football-data.co.uk (estadísticas y xG incluidos), reentrena
   los modelos y renueva las cuotas. Este proceso para la web y muestra el
-  aviso de mantenimiento, ya que se desactiva casi todo el backend y frontend para liberar memoria RAM y que no haya error OOM en render, ya que solo dispone de 512MB de RAM y realizar el reentrenamiento con todo operativo supera esa capacidad. Cadencia configurable con `DIAS_REENTRENO` (7 por
+  aviso de mantenimiento, ya que se desactiva casi todo el backend y frontend para liberar memoria RAM y que no haya error OOM en render, ya que solo dispone de 512MB de RAM y realizar el reentrenamiento con todo operativo supera esa capacidad. Cadencia configurable con `DIAS_REENTRENO` (3,5 por
   defecto) y forzable con `FORCE_FULL=true`.
 
 Un partido se identifica por temporada y equipos, así que un aplazado sigue siendo el mismo partido.
@@ -300,7 +300,7 @@ El test `integration` usa el CSV real incluido en `data/`.
 
 ## Actualización automática
 
-En Render, un proceso del contenedor (`deployment/service.py`) revisa cada 60 segundos si toca actualizar. Al arrancar actualiza enseguida. Después repite la ligera cada `MINUTOS_ENTRE_LIGERAS` minutos y, cuando han pasado `DIAS_REENTRENO` días desde la última completa, hace la completa (ver [Actualización continua](#actualización-continua)). La actualización trabaja sobre una copia de trabajo y, solo si algo cambió, publica una versión nueva en Cloudflare R2. Si una ejecución falla, conserva la versión anterior y lo vuelve a intentar pasada una hora. El pipeline también tiene un tiempo máximo de 30 minutos.
+En Render, un proceso del contenedor (`deployment/service.py`) revisa cada 60 segundos si toca actualizar. Al arrancar actualiza enseguida. Después repite la ligera cada `MINUTOS_ENTRE_LIGERAS` minutos y, cuando han pasado `DIAS_REENTRENO` días desde la última completa, hace la completa (ver [Actualización continua](#actualización-continua)). La actualización trabaja sobre una copia de trabajo y, solo si algo cambió, publica una versión nueva en Cloudflare R2. Si una ejecución falla, conserva la versión anterior y lo vuelve a intentar pasados 10 minutos. El pipeline también tiene un tiempo máximo de 30 minutos.
 
 Para ejecutar el pipeline sobre los archivos locales, comprueba primero que
 `DATABASE_PROVIDER=csv` en tu entorno. El proceso de actualización usa el
@@ -429,7 +429,7 @@ El servicio recupera la última publicación de R2 al arrancar o usa los archivo
 
 ### Por qué no se usa Football-Data.co.uk para todo
 
-Es la única fuente con estadísticas, xG y cuotas, y por eso es la base del histórico. Pero publica los resultados con días de retraso (el 29 de noviembre de 2026 seguía en el 23, por ejemplo) y su política solo permite una automatización ligera, hasta dos veces por semana. Por eso se usa una vez por semana, en la actualización completa. Los resultados de entre semana vienen de otra fuente. Antes de descubrir estos limites de uso, el pipeline funcionaba con esta únicamente con esta fuente, a pesar de hacer varias peticiones a diario. Debido al retraso de los resultados, y para respetar la política de uso y evitar baneos, decidí dividir la actualización en ligera y completa, y usar otra fuente para los resultados recientes.
+Es la única fuente con estadísticas, xG y cuotas, y por eso es la base del histórico. Pero publica los resultados con días de retraso (el 29 de noviembre de 2026 seguía en el 23, por ejemplo) y su política solo permite una automatización ligera, hasta dos veces por semana. Por eso se usa dos veces por semana (cada 3,5 días), en la actualización completa. Los resultados de entre semana vienen de otra fuente. Antes de descubrir estos limites de uso, el pipeline funcionaba con esta únicamente con esta fuente, a pesar de hacer varias peticiones a diario. Debido al retraso de los resultados, y para respetar la política de uso y evitar baneos, decidí dividir la actualización en ligera y completa, y usar otra fuente para los resultados recientes.
 
 ### Por qué football-data.org primero y Fixture Download de respaldo
 
@@ -448,11 +448,11 @@ Streamlit, FastAPI y el trabajo de actualización juntos no caben. En una medici
 - En una ejecución ligera real con los datos de producción, el proceso de actualización llegó a unos 376 MB. Con la API parada y Streamlit en unos 56 MB cabe en los 512 MB.
 
 
-### Ligera cada 30 minutos y completa cada semana
+### Ligera cada 30 minutos y completa dos veces por semana
 
 - **Ligera** (`MINUTOS_ENTRE_LIGERAS`, 30 por defecto): añade resultados con marcador, recalcula Elo y métricas, y predice con los modelos ya entrenados.
-- **Completa** (`DIAS_REENTRENO`, 7 por defecto): descarga la temporada de Football-Data, rellena estadísticas y xG, renueva cuotas y reentrena.
-- Recalcular todo cada 30 minutos daría datos más frescos, pero choca con el límite de memoria, con la política de Football-Data.co.uk y obligaría a parar la API cada vez. La completa semanal deja los datos consistentes.
+- **Completa** (`DIAS_REENTRENO`, 3,5 por defecto, dos veces por semana): descarga la temporada de Football-Data, rellena estadísticas y xG, renueva cuotas y reentrena.
+- Recalcular todo cada 30 minutos daría datos más frescos, pero choca con el límite de memoria, con la política de Football-Data.co.uk y obligaría a parar la API cada vez. La completa, dos veces por semana, deja los datos consistentes.
 
 
 ### Repositorios inyectados
