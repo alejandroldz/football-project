@@ -1,12 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net">
   <diagram id="laliga-pipeline" name="Arquitectura actual">
-    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1808" pageHeight="970" background="#FFFFFF" arrows="1" fold="1">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1808" pageHeight="1050" background="#FFFFFF" arrows="1" fold="1">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="background" parent="1" value="" style="rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#FFFFFF;strokeColor=none;strokeWidth=1.5;whiteSpace=wrap;" vertex="1">
-          <mxGeometry x="0" y="0" width="1808" height="970" as="geometry" />
+          <mxGeometry x="0" y="0" width="1808" height="1050" as="geometry" />
         </mxCell>
         <mxCell id="shape-1" parent="1" value="LaLiga Analytics" style="text;html=0;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=19;fontColor=#273B36;fontStyle=1;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
           <mxGeometry x="53" y="29" width="360" height="26" as="geometry" />
@@ -15,7 +15,7 @@
           <mxGeometry x="51" y="60" width="1200" height="49" as="geometry" />
         </mxCell>
         <mxCell id="render" parent="1" value="" style="rounded=1;absoluteArcSize=1;arcSize=7;fillColor=none;strokeColor=#BDC7C3;strokeWidth=1.4;dashed=1;" vertex="1">
-          <mxGeometry x="300" y="143" width="1186" height="791" as="geometry" />
+          <mxGeometry x="300" y="143" width="1186" height="879" as="geometry" />
         </mxCell>
         <mxCell id="shape-3" parent="1" value="Render · actualizaciones y aplicación web" style="text;html=0;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=17;fontColor=#273B36;fontStyle=1;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
           <mxGeometry x="325" y="156" width="704" height="24" as="geometry" />
@@ -59,10 +59,10 @@
         <mxCell id="full" parent="1" value="" style="shape=ellipse;fillColor=#FFFFFF;strokeColor=#182321;strokeWidth=1.35;whiteSpace=wrap;" vertex="1">
           <mxGeometry x="325" y="344" width="238" height="88" as="geometry" />
         </mxCell>
-        <mxCell id="shape-13" parent="full" value="Completa · cada 7 días" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=21;fontColor=#182321;fontStyle=1;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
-          <mxGeometry x="9" y="19.5" width="220" height="27" as="geometry" />
+        <mxCell id="shape-13" parent="full" value="Completa&#xa;2 veces por semana" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#182321;fontStyle=1;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
+          <mxGeometry x="9" y="8" width="220" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="shape-14" parent="full" value="Estadísticas y cuotas" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
+        <mxCell id="shape-14" parent="full" value="Estadísticas post partido" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
           <mxGeometry x="9" y="48.5" width="220" height="22" as="geometry" />
         </mxCell>
         <mxCell id="raw" parent="1" value="" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=13;fillColor=#FFFFFF;strokeColor=#182321;strokeWidth=1.35;whiteSpace=wrap;" vertex="1">
@@ -97,12 +97,6 @@
         </mxCell>
         <mxCell id="shape-21" parent="processed" value="laliga_features.csv" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
           <mxGeometry x="9" y="63.5" width="190" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="shape-22" parent="1" value="La ligera pausa FastAPI" style="text;html=0;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=15;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
-          <mxGeometry x="325" y="441" width="368" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="shape-23" parent="1" value="La completa muestra mantenimiento" style="text;html=0;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=15;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
-          <mxGeometry x="325" y="461" width="368" height="22" as="geometry" />
         </mxCell>
         <mxCell id="models" parent="1" value="" style="rounded=0;fillColor=#FFFFFF;strokeColor=#182321;strokeWidth=1.35;whiteSpace=wrap;" vertex="1">
           <mxGeometry x="749" y="452" width="199" height="66" as="geometry" />
@@ -170,9 +164,6 @@
         <mxCell id="shape-39" parent="publish" value="Solo si hay cambios" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
           <mxGeometry x="9" y="40.0" width="214" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="shape-40" parent="publish" value="Puntero por ETag" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
-          <mxGeometry x="9" y="61.0" width="214" height="22" as="geometry" />
-        </mxCell>
         <mxCell id="r2" parent="1" value="" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=13;fillColor=#FFFFFF;strokeColor=#182321;strokeWidth=1.35;whiteSpace=wrap;" vertex="1">
           <mxGeometry x="1534" y="540" width="222" height="122" as="geometry" />
         </mxCell>
@@ -187,9 +178,6 @@
         </mxCell>
         <mxCell id="shape-44" parent="r2" value="Activa y anterior" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
           <mxGeometry x="9" y="91.5" width="204" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="shape-45" parent="1" value="El worker lee y escribe en repositorios CSV de la copia de trabajo." style="text;html=0;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
-          <mxGeometry x="325" y="680" width="820" height="23" as="geometry" />
         </mxCell>
         <mxCell id="divide" parent="1" value="" style="rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#BDC7C3;strokeColor=none;strokeWidth=1.5;whiteSpace=wrap;" vertex="1">
           <mxGeometry x="325" y="724" width="1139" height="1" as="geometry" />
@@ -230,10 +218,10 @@
         <mxCell id="shape-53" parent="services" value="Servicios de aplicación" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=21;fontColor=#182321;fontStyle=1;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
           <mxGeometry x="9" y="16.5" width="246" height="27" as="geometry" />
         </mxCell>
-        <mxCell id="shape-54" parent="services" value="Analítica, historial y modelos" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
+        <mxCell id="shape-54" parent="services" value="Analítica e historial" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
           <mxGeometry x="9" y="45.5" width="246" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="shape-55" parent="services" value="Simulación y analista LLM" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
+        <mxCell id="shape-55" parent="services" value="1X2 · Goles · Simulador" style="text;html=0;align=center;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=16;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
           <mxGeometry x="9" y="66.5" width="246" height="22" as="geometry" />
         </mxCell>
         <mxCell id="repo" parent="1" value="" style="rounded=0;fillColor=#FFFFFF;strokeColor=#182321;strokeWidth=1.35;whiteSpace=wrap;" vertex="1">
@@ -339,6 +327,24 @@
         </mxCell>
         <mxCell id="shape-60" parent="1" value="Lee la versión activa" style="text;html=0;align=left;verticalAlign=top;spacing=0;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=14;fontColor=#46534F;fontStyle=0;whiteSpace=wrap;overflow=visible;connectable=0;" vertex="1">
           <mxGeometry x="1499" y="820" width="145" height="21" as="geometry" />
+        </mxCell>
+        <mxCell id="analyst" parent="1" value="Analista IA" style="rounded=0;fillColor=#FFFFFF;strokeColor=#182321;strokeWidth=1.5;fontFamily=Segoe UI;fontSize=21;fontStyle=1;fontColor=#182321;verticalAlign=top;spacingTop=7;" vertex="1">
+          <mxGeometry x="816" y="937" width="264" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="analyst-detail" parent="analyst" value="Tools de datos y pronósticos" style="text;html=0;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=15;fontColor=#46534F;connectable=0;" vertex="1">
+          <mxGeometry x="9" y="34" width="246" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="llm" parent="1" value="LLM" style="rounded=0;fillColor=#FFFFFF;strokeColor=#182321;strokeWidth=1.5;fontFamily=Segoe UI;fontSize=21;fontStyle=1;fontColor=#182321;verticalAlign=top;spacingTop=7;" vertex="1">
+          <mxGeometry x="1534" y="937" width="222" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="llm-detail" parent="llm" value="Genera la respuesta" style="text;html=0;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;fontFamily=Segoe UI;fontSize=15;fontColor=#46534F;connectable=0;" vertex="1">
+          <mxGeometry x="9" y="34" width="204" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="a-analyst" parent="1" value="" style="endArrow=block;endFill=1;strokeColor=#273B36;strokeWidth=1.6;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" source="services" target="analyst">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a-llm" parent="1" value="Consulta y explicación" style="startArrow=block;startFill=1;endArrow=block;endFill=1;strokeColor=#273B36;strokeWidth=1.6;fontFamily=Segoe UI;fontSize=15;fontColor=#46534F;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" source="analyst" target="llm">
+          <mxGeometry relative="1" y="-13" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
