@@ -1,5 +1,6 @@
 """Contrato: la lógica es la misma con cualquier almacén (carpeta, R2 o memoria)."""
 import io
+import os
 from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
@@ -328,5 +329,7 @@ def test_las_quince_clases_implementan_todos_los_metodos_de_su_interfaz(tmp_path
 
 def test_el_archivo_de_carpeta_es_legible_y_no_deja_temporales(tmp_path):
     ficheros.escribir(tmp_path / "a" / "x.csv", b"1")
-    assert (tmp_path / "a" / "x.csv").stat().st_mode & 0o777 == 0o644
+    assert (tmp_path / "a" / "x.csv").read_bytes() == b"1"
+    if os.name == "posix":
+        assert (tmp_path / "a" / "x.csv").stat().st_mode & 0o777 == 0o644
     assert [p.name for p in (tmp_path / "a").iterdir()] == ["x.csv"]

@@ -29,7 +29,7 @@ NOMBRES_FOOTBALL_DATA = {
 
 
 def _proveedor():
-    sesion = FakeSesion(FakeRespuesta(json.loads(FIXTURE.read_text())))
+    sesion = FakeSesion(FakeRespuesta(json.loads(FIXTURE.read_text(encoding="utf-8"))))
     feed = FixtureDownloadFeed(sesion, reloj("2026-12-05 12:00"))
     proveedor = FixtureDownloadResultsProvider(feed)
     return proveedor, proveedor.resultados()
